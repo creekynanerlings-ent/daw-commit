@@ -1,7 +1,11 @@
 <script lang="ts">
   // A dialog over the page: the dimmed backdrop (a click on it closes,
-  // unless closable is off) and the panel, with what's given inside.
+  // unless closable is off) and the panel, with what's given inside. From the
+  // keyboard: focus goes in when it opens (to an element marked
+  // data-autofocus, else the first control), Tab stays inside, Esc closes
+  // (unless closable is off), and focus goes back when it closes.
   import type { Snippet } from 'svelte'
+  import { dialog } from './dialog'
 
   let {
     label,
@@ -13,7 +17,8 @@
 </script>
 
 <div class="backdrop" role="presentation" onclick={() => closable && onclose()}></div>
-<div class="dialog" role="dialog" aria-modal="true" aria-label={label} style:--width="{width}px">
+<div class="dialog" role="dialog" aria-modal="true" aria-label={label} style:--width="{width}px"
+  use:dialog={{ onescape: closable ? onclose : undefined }}>
   {@render children()}
 </div>
 

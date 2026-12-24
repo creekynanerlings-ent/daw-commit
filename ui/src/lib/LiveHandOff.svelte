@@ -3,6 +3,7 @@
   // its set open: ask first (Live will close the set and open it again), then
   // show the hand-off until the set closes (the plug-in's window goes with it).
   import SaveAdvice from './SaveAdvice.svelte'
+  import { dialog } from './dialog'
   import { app } from './state.svelte'
 
   const steps: Record<string, string> = {
@@ -14,7 +15,8 @@
 
 {#if app.asking}
   <div class="scrim" role="presentation">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="handoff-title">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="handoff-title"
+      use:dialog={{ onescape: () => app.asking?.answer(false) }}>
       <h2 id="handoff-title">{app.asking.what}: Live closes “{app.asking.set}” for a moment</h2>
       <p>
         Live has the set open and would save over the files, so Live closes it, DAW Commit does this, and Live
@@ -23,7 +25,7 @@
       <SaveAdvice action={app.asking.action} set={app.asking.set} />
       <div class="buttons">
         <button class="ghost" onclick={() => app.asking?.answer(false)}>Cancel</button>
-        <button class="primary" onclick={() => app.asking?.answer(true)}>Continue</button>
+        <button class="primary" data-autofocus onclick={() => app.asking?.answer(true)}>Continue</button>
       </div>
     </div>
   </div>
