@@ -91,6 +91,7 @@ export class AppState {
   confirming = $state<Confirm | null>(null) // "are you sure?" (ConfirmDialog.svelte)
   backup = $state<BackupJob | null>(null) // a collect-all copy running in the engine
   toasts = $state<Toast[]>([])
+  toastsHeld = $state(false) // the pointer or focus is on them: don't take any away
   private nextToast = 1
   private openWhenBackedUp = new Set<string>() // projects whose copy opens in Live when done
   private followingBackup = false
@@ -336,10 +337,20 @@ export class AppState {
     return yes
   }
 
+  /** A message in the corner. An error stays until it's dismissed (it says
+   * what to do next, and a musician mid-take may not read it at once);
+   * others go after a few seconds, but not while they're pointed at or
+   * focused. */
   toast(kind: Toast['kind'], text: string, hint = ''): void {
     const id = this.nextToast++
     this.toasts = [...this.toasts, { id, kind, text, hint }]
-    setTimeout(() => this.dismiss(id), kind === 'error' ? 9000 : 4500)
+    if (kind !== 'error') this.expire(id, AppState.TOAST_MS)
+  }
+
+  static TOAST_MS = 4500
+
+  private expire(id: number, ms: number): void {
+    setTimeout(() => (this.toastsHeld ? this.expire(id, 1500) : this.dismiss(id)), ms)
   }
 
   dismiss(id: number): void {
