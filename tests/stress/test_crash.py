@@ -1,0 +1,105 @@
+"""Stopping the engine part-way through saving, switching, merging and
+discarding (a crash, or a power cut), at every step of its disk work or a
+spread of them, loses nothing: the project still checks out, and the
+change not saved as a version is still there (SQLite's crash tests do the
+same, step by step)."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+
+import pytest
+
+from . import project
+from .faults import Crash, Faults, points, steps
+from .project import check_sound, dcm, must
+
+# (name, command, what to check after)
+ACTIONS = {
+    "save": ["commit", "-m", "Notes"],
+    "switch": ["switch", "idea"],
+    "merge": ["merge", "idea"],
+    "discard": ["discard"],
+}
+
+MOST = 30  # points tried per action (all with DCM_STRESS=full)
+
+
+@pytest.fixture(scope="module")
+def template(tmp_path_factory):
+    if not project.LIVE.exists():
+        pytest.skip("upstream/r3v submodule not checked out")
+    return project.make(str(tmp_path_factory.mktemp("template")))
+
+
+def _prepare(template, root, action):
+    p = project.copy(template, root)
+    if action == "merge":
+        must(p, "commit", "-m", "Notes")  # (merging with nothing unsaved)
+    return p
+
+
+def _after(p, action):
+    check_sound(p)
+    if action != "merge":
+        project.unsaved_kept(p)
+    check_sound(p)
+    # It can go on: the action again (or the next one) works.
+    if action == "save":
+        code, _ = dcm(p, "commit", "-m", "Notes")
+        assert code == 0 or dcm(p, "status")[1]["result"]["changes"] == []
+    elif action == "merge":
+        must(p, "merge", "idea")
+    check_sound(p)
+
+
+@pytest.mark.parametrize("kind", ["crash", "power"])
+@pytest.mark.parametrize("action", list(ACTIONS))
+def test_stopped_part_way_loses_nothing(template, tmp_path, action, kind):
+    first = _prepare(template, str(tmp_path / "count"), action)
+    n = steps(lambda: must(first, *ACTIONS[action]))
+    assert n > 3, n
+    for i in points(n, MOST):
+        p = _prepare(template, str(tmp_path / f"{i}"), action)
+        f = Faults(i, kind)
+        with f.active():
+            try:
+                dcm(p, *ACTIONS[action])
+            except Crash:
+                pass
+        assert f.hit, (i, n)
+        try:
+            _after(p, action)
+        except AssertionError as e:
+            raise AssertionError(f"{action}: stopped ({kind}) at step {i} of {n}: {e}") from None
+
+
+def test_a_real_crash(template, tmp_path):
+    """The same with the process killed for real (os._exit, no clean-up),
+    at a few steps of a switch."""
+    first = project.copy(template, str(tmp_path / "count"))
+    n = steps(lambda: must(first, "switch", "idea"))
+    for i in points(n, 5):
+        p = project.copy(template, str(tmp_path / f"{i}"))
+        code = subprocess.run([sys.executable, "-c", _CHILD, p, str(i)], cwd=os.path.dirname(os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__))))).returncode
+        assert code == 137, code
+        _after(p, "switch")
+
+
+_CHILD = """
+import os, sys
+sys.path.insert(0, os.getcwd())
+from tests.stress.faults import Crash, Faults
+from tests.stress.project import dcm
+p, at = sys.argv[1], int(sys.argv[2])
+f = Faults(at)
+with f.active():
+    try:
+        dcm(p, "switch", "idea")
+    except Crash:
+        os._exit(137)
+os._exit(0)
+"""
