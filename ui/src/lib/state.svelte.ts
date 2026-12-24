@@ -37,6 +37,17 @@ export function saveAdvice(action: Handover['action'] | string): { pick: 'save' 
   }
 }
 
+/** A yes-or-no question before something that can't be taken back. The app
+ * asks it in its own dialog (ConfirmDialog.svelte): the browser's confirm()
+ * does nothing in the plug-in's Mac window, where WebKit answers Cancel. */
+export interface Confirm {
+  title: string
+  text: string
+  yes: string // the button that goes ahead, e.g. "Discard"
+  danger?: boolean // it throws something away
+  answer: (yes: boolean) => void
+}
+
 export interface Toast {
   id: number
   kind: 'ok' | 'error' | 'info'
@@ -77,6 +88,7 @@ export class AppState {
   now = $state(new Date()) // (times like "5 min ago" are counted from this)
   handoff = $state<HandOff | null>(null) // Live closing and reopening the set for an action
   asking = $state<Asking | null>(null) // a question for the person (LiveHandOff.svelte)
+  confirming = $state<Confirm | null>(null) // "are you sure?" (ConfirmDialog.svelte)
   backup = $state<BackupJob | null>(null) // a collect-all copy running in the engine
   toasts = $state<Toast[]>([])
   private nextToast = 1
@@ -314,6 +326,14 @@ export class AppState {
     if (h.action === 'discard') return 'Discarded'
     if (h.action === 'parked') return 'Done with the parked changes'
     return 'Done'
+  }
+
+  /** Asks before going ahead: true for the yes button, false for Cancel or Esc. */
+  async confirm(q: Omit<Confirm, 'answer'>): Promise<boolean> {
+    this.confirming?.answer(false) // (only one question at a time)
+    const yes = await new Promise<boolean>(answer => (this.confirming = { ...q, answer }))
+    this.confirming = null
+    return yes
   }
 
   toast(kind: Toast['kind'], text: string, hint = ''): void {

@@ -23,7 +23,9 @@
   }
 
   async function remove(p: string) {
-    if (!confirm('Take this project off the list? Its folder and versions stay as they are.')) return
+    const name = app.projects.find(x => x.path === p)?.name ?? p
+    if (!(await app.confirm({ title: `Take ${name} off the list?`, yes: 'Take it off',
+      text: 'Its folder and its versions stay as they are. You can add it again any time.' }))) return
     app.projects = await api.removeProject(p)
     if (app.project === p) await app.open(app.projects.find(x => !x.missing)?.path ?? '')
   }

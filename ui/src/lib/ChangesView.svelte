@@ -15,7 +15,8 @@
   }
 
   async function discard(c: Change) {
-    if (!confirm(`Throw away your changes to ${c.path}? This can't be undone.`)) return
+    if (!(await app.confirm({ title: `Discard your changes to ${c.path}?`, yes: 'Discard', danger: true,
+      text: 'The file goes back to how it was in the last version. This can’t be undone.' }))) return
     await app.act('Discarding', () => api.discard(app.project, [c.path]), () => `Discarded ${c.path}`,
       { action: 'discard', body: { paths: [c.path] } })
   }
@@ -26,7 +27,8 @@
   }
 
   async function dropParked(place: string) {
-    if (!confirm('Throw these parked changes away? This can\'t be undone.')) return
+    if (!(await app.confirm({ title: 'Discard these parked changes?', yes: 'Discard', danger: true,
+      text: 'The changes waiting there are thrown away. This can’t be undone.' }))) return
     await app.act('Discarding parked changes', () => api.discardParked(app.project, place), () => 'Parked changes discarded',
       { action: 'parked', body: { op: 'discard', place } })
   }
