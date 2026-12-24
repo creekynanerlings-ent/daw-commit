@@ -37,7 +37,7 @@ const APP_WORDS: Record<string, (e: ApiError) => [string, string]> = {
     e.set ? `“${e.set.replace(/\.als$/i, '')}” is open in Live.` : 'A set of this project is open in Live.',
     'Save it, then open another set in Live (File › New Live Set) and try again: Live would save over the files.',
   ],
-  unsaved_changes: () => ['You have changes that aren’t committed yet.', 'Commit them (or discard them) first.'],
+  unsaved_changes: () => ['You have changes you haven’t saved as a version yet.', 'Save a version (or discard them) first.'],
   project_busy: () => ['DAW Commit is busy with this project.', 'Try again in a moment.'],
   on_older_version: () => ['You’re on an older version.', 'Go back to the latest version first (History).'],
   changes_parked_here: () => ['There are parked changes on this version.', 'Bring them back or discard them first (Changes).'],
@@ -98,7 +98,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, params: Record<stri
   try {
     res = await fetcher(url, init)
   } catch {
-    throw new ApiError(0, { code: 'unreachable', message: "Can't reach DAW Commit: is `dcm serve` running?" })
+    throw new ApiError(0, { code: 'unreachable', message: 'Can’t reach DAW Commit’s engine.' })
   }
   let body: any
   try {

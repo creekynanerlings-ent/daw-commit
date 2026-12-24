@@ -247,12 +247,12 @@ something risky.
    a **Details** box under it if you want to write more.
 4. Press **Enter** (or click **Save version**).
 
-   ![A note typed in What changed?, with the Commit button highlighted](images/changes-note.png)
+   ![A note typed in What changed?, with the Save version button highlighted](images/changes-note.png)
 
 Your version is saved. A message at the bottom says so, and the version is
 now in the **History** tab.
 
-![Changes is empty again and a message says the version was committed](images/changes-committed.png)
+![Changes is empty again and a message says the version was saved](images/changes-committed.png)
 
 **Tip:** Short, clear notes make old versions easy to find later.
 "Louder chorus, new hi-hats" beats "stuff".
