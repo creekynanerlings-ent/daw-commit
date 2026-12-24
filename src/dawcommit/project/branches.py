@@ -21,6 +21,10 @@ if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
 
 BRANCHES_DIR = "branches"
+# While a switch to a branch runs: "<branch>\n<version it left>". If the
+# switch stops after the files and HEAD moved but before the branch was
+# saved, finish_branch_switch saves it (R3V has no record of this).
+SWITCHING_BRANCH_FILE = "switching-branch"
 
 
 ARCHIVED_DIR = "branches-archived"
@@ -162,6 +166,8 @@ class BranchMixin:
         frm = self.head()
         if self.latest():
             self.set_branch_head(self.branch_name(), self.latest())
+        marker = os.path.join(self.dir, SWITCHING_BRANCH_FILE)
+        write_atomic(marker, f"{name}\n{frm}\n".encode())
         if force:
             _, notes = self.checkout(target, True)
             park = None
@@ -170,8 +176,37 @@ class BranchMixin:
         self.config.branch = name
         self.config.tip = ""
         self.save_config()
+        os.remove(marker)
         self.arrived()
         return {"from": frm, "to": target, "relinked": notes, "park": park}
+
+    def finish_branch_switch(self: Repo) -> bool:
+        """Finishes a switch to a branch that stopped after the project's
+        files and version were the branch's, but before the branch was
+        saved: it's saved now. A switch that stopped earlier is put back by
+        recover_switch, and only its record goes here.
+
+        Returns:
+            Whether the branch was saved.
+        """
+        path = os.path.join(self.dir, SWITCHING_BRANCH_FILE)
+        try:
+            with open(path, encoding="utf-8") as f:
+                name, _, frm = f.read().strip().partition("\n")
+        except OSError:
+            return False
+        if self.unfinished_switch():
+            return False  # (the files are being put back first)
+        done = False
+        target = self.branch_heads().get(name)
+        if name and target and target == self.head() and target != frm.strip() and name != self.config.branch:
+            self.config.branch, self.config.tip = name, ""
+            self.save_config()
+            done = True
+        os.remove(path)
+        if done:
+            self.arrived()
+        return done
 
     def archive_branch(self: Repo, name: str) -> None:
         """Archives a branch: it leaves the list, its versions stay.

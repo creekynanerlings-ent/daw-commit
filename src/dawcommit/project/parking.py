@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import gojson
 from ..store.manifest import Manifest
-from ..store.store import write_atomic
+from ..store.store import sync_file, write_atomic
 from .merging import MergeConflict, MergeOptions
 from .repo import NothingToSnapshot, R3VError, now_rfc3339
 
@@ -166,6 +166,7 @@ class ParkingMixin:
             os.makedirs(os.path.join(self.dir, PARKED_DIR), exist_ok=True)
             with open(os.path.join(self.dir, PARKED_DIR, ARRIVED_FILE), "w") as f:
                 f.write(_parked_file(back["branch"], back.get("at", "")) + " " + target.id + "\n")
+                sync_file(f)
         notes = self.put_files(files, target.id, marker)
         if back is not None:
             keep = [back["version"]] + ([files.id] if out.get("merged") else [])
@@ -227,6 +228,7 @@ class ParkingMixin:
             pass
         with open(path, "w") as f:
             f.write(keep)
+            sync_file(f)
 
     def bring_parked(self: Repo, branch: str, at: str, opts: MergeOptions) -> list[str]:
         """Brings a parked set into the project where it is, merged with the

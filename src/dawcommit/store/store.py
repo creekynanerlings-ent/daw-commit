@@ -10,6 +10,7 @@ import hashlib
 import os
 import shutil
 import stat
+import sys
 import tempfile
 import time
 from typing import BinaryIO
@@ -66,9 +67,10 @@ class Store:
                     f.write(b)
                     h.update(b)
                     n += len(b)
-            hash = h.hexdigest()
-            if self.has(hash):
-                return hash, n
+                hash = h.hexdigest()
+                if self.has(hash):
+                    return hash, n
+                sync_file(f)
             dst = self.path(hash)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             try:
@@ -76,6 +78,7 @@ class Store:
             except OSError:
                 if not self.has(hash):
                     raise
+            sync_dir(os.path.dirname(dst))
             return hash, n
         finally:
             try:
@@ -143,8 +146,49 @@ class Store:
         return out
 
 
+def sync(fd: int) -> None:
+    """Makes sure what was written to fd is on the disk, not only in the
+    system's memory: a power cut then can't leave the file empty or half
+    written. On macOS that takes F_FULLFSYNC (fsync there doesn't flush the
+    drive's own cache)."""
+    if sys.platform == "darwin":
+        import fcntl
+
+        try:
+            fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
+            return
+        except OSError:
+            pass  # (a file system without it: fsync is the best there is)
+    os.fsync(fd)
+
+
+def sync_file(f) -> None:
+    """Flushes a file object, then syncs it (see sync)."""
+    f.flush()
+    sync(f.fileno())
+
+
+def sync_dir(folder: str) -> None:
+    """Makes a rename or a new file in folder last a power cut (POSIX; on
+    Windows the file system does it)."""
+    if os.name == "nt":
+        return
+    try:
+        fd = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def write_atomic(path: str, r: BinaryIO | bytes) -> None:
-    """Writes r to path via a temp file in the same folder."""
+    """Writes r to path via a temp file in the same folder, synced before
+    it's put in place: after a crash or a power cut, path is either as it was
+    or all of r."""
     folder = os.path.dirname(path) or "."
     os.makedirs(folder, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".r3v-", dir=folder)
@@ -154,7 +198,9 @@ def write_atomic(path: str, r: BinaryIO | bytes) -> None:
                 f.write(r)
             else:
                 shutil.copyfileobj(r, f, _BUF)
+            sync_file(f)
         replace(tmp, path)
+        sync_dir(folder)
     finally:
         try:
             os.remove(tmp)
@@ -177,7 +223,13 @@ def copy_atomic(src: str, path: str) -> None:
         os.chmod(tmp, 0o644)
         now = time.time()
         os.utime(tmp, (now, now))
+        fd = os.open(tmp, os.O_RDWR)
+        try:
+            sync(fd)
+        finally:
+            os.close(fd)
         replace(tmp, path)
+        sync_dir(folder)
     finally:
         try:
             os.remove(tmp)

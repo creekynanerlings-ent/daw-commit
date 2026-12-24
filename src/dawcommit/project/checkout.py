@@ -16,7 +16,7 @@ from ..als.als import LiveSet
 from ..als.xmltree import Node
 from ..store.manifest import FileEntry, Manifest
 from ..store.store import remove as store_remove
-from ..store.store import write_atomic
+from ..store.store import sync_dir, sync_file, write_atomic
 from .index import Index
 from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, now_rfc3339, short
 
@@ -63,14 +63,16 @@ def check_space(folder: str, needed: int) -> None:
                        f"{_size(HEADROOM)} must stay free; {_size(free)} is free")
 
 
-def relink_set(path: str, fix: Callable[[Node], tuple[bool, str]], devices: bool = False) -> tuple[bool, list[str]]:
+def relink_set(path: str, fix: Callable[[Node], tuple[bool, str]], devices: bool = False,
+               keep: Callable[[bytes], object] | None = None) -> tuple[bool, list[str]]:
     """Runs fix on each sample reference of the set at path, and saves the
     set if one changed: whether it did, and fix's notes. SampleRefs, and
     with devices also the files Max for Live devices use (the device's own
     .amxd, MxPatchRef, and files dropped into it, MxDFullFileDrop), as a
     backup needs. Other FileRefs (preset or device sources) record paths on
     the content author's computer, and stay as they are. (R3V's checkout
-    relinks SampleRefs only: devices is for backups.)"""
+    relinks SampleRefs only: devices is for backups.) keep, if given, gets
+    the set's new content before it's written."""
     s = LiveSet.load(path)
     changed, notes = False, []
     for fr in _file_refs(s.root, devices):
@@ -79,7 +81,10 @@ def relink_set(path: str, fix: Callable[[Node], tuple[bool, str]], devices: bool
         if note:
             notes.append(note)
     if changed:
-        s.save(path)
+        data = s.gzip()
+        if keep is not None:
+            keep(data)
+        write_atomic(path, data)
     return changed, notes
 
 
@@ -160,6 +165,8 @@ class CheckoutMixin:
         # right next time (see recover_switch).
         with open(os.path.join(self.dir, SWITCHING_FILE), "w") as fh:
             fh.write(switching + "\n")
+            sync_file(fh)  # (on the disk before any file changes)
+        sync_dir(self.dir)
         # Content whose only copy here is a file about to be overwritten is
         # kept in .r3v first.
         overwritten = {self.abs(f.path) for f in m.files or [] if f.path in have and have[f.path] != f.hash}
@@ -338,7 +345,10 @@ class CheckoutMixin:
             if not is_set(f.path):
                 continue
             abs = self.abs(f.path)
-            changed, said = relink_set(abs, lambda fr: self.relink_ref(fr, external))
+            # (the rewritten set is stored first: if the switch stops before
+            # the index is saved, recover_switch knows it as R3V's, not as a
+            # change of the user's; see changed_since_switch)
+            changed, said = relink_set(abs, lambda fr: self.relink_ref(fr, external), keep=self.store.put_bytes)
             notes += [f"{f.path}: {n}" for n in said]
             if changed:
                 ix.record(abs, f.path, f.hash, f.size)
