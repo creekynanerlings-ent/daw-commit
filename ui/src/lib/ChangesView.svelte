@@ -56,7 +56,7 @@
     <div class="card">
       <h3>Parked changes</h3>
       <p class="muted small">Changes you had when you went to another branch or version: they wait for you there.</p>
-      {#each app.status.parked as p}
+      {#each app.status.parked as p (p.branch + '@' + (p.at ?? ''))}
         {@const place = p.at ? `${p.branch}@${p.at}` : p.branch}
         <div class="parked">
           <span>On <b>{p.branch}</b>{p.at ? ` @ ${short(p.at)}` : ''} · {p.files} file{p.files === 1 ? '' : 's'}</span>
