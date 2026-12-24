@@ -68,7 +68,7 @@ input,
 textarea,
 select {
   background: var(--bg-sunken);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-input);
   border-radius: var(--r-sm);
   padding: 6px 9px;
   outline: none;
