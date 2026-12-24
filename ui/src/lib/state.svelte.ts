@@ -53,6 +53,8 @@ export interface Toast {
   kind: 'ok' | 'error' | 'info'
   text: string
   hint?: string
+  /** A button in the message, e.g. Undo after a discard. */
+  action?: { label: string; run: () => void }
 }
 
 const STORE_KEY = 'dcm.project'
@@ -312,7 +314,8 @@ export class AppState {
     this.handoff = null
     if (!h) return
     await api.liveActionState(this.project, true).catch(() => null)
-    if (h.state === 'done') this.toast('ok', AppState.handOffNote(h))
+    if (h.state === 'done' && h.action === 'discard' && h.result?.result?.can_undo) this.discarded('Discarded')
+    else if (h.state === 'done') this.toast('ok', AppState.handOffNote(h))
     else if (h.state === 'cancelled') this.toast('info', h.message)
     else this.toast('error', h.message || 'That didn’t work')
     if (h.state === 'done' && h.message) this.toast('info', h.message)
@@ -324,7 +327,7 @@ export class AppState {
     if ((h.action === 'switch' || h.action === 'goto') && r) return AppState.moveNote(r as Move)
     if (h.action === 'merge') return r?.action === 'up-to-date' ? 'Nothing new to merge' : 'Merged'
     if (h.action === 'undo') return 'Took that version back'
-    if (h.action === 'discard') return 'Discarded'
+    if (h.action === 'discard') return h.result?.result?.undone ? 'Put back' : 'Discarded'
     if (h.action === 'parked') return 'Done with the parked changes'
     return 'Done'
   }
@@ -341,13 +344,32 @@ export class AppState {
    * what to do next, and a musician mid-take may not read it at once);
    * others go after a few seconds, but not while they're pointed at or
    * focused. */
-  toast(kind: Toast['kind'], text: string, hint = ''): void {
+  toast(kind: Toast['kind'], text: string, hint = '', action?: Toast['action']): void {
     const id = this.nextToast++
-    this.toasts = [...this.toasts, { id, kind, text, hint }]
-    if (kind !== 'error') this.expire(id, AppState.TOAST_MS)
+    this.toasts = [...this.toasts, { id, kind, text, hint, action }]
+    if (kind !== 'error') this.expire(id, action ? AppState.ACTION_TOAST_MS : AppState.TOAST_MS)
   }
 
   static TOAST_MS = 4500
+  static ACTION_TOAST_MS = 12000 // (time to read it and change your mind)
+
+  /** Says a discard happened, with Undo: puts back what it threw away. */
+  discarded(text: string): void {
+    this.toast('ok', text, '', {
+      label: 'Undo',
+      run: () => void this.act('Putting it back', () => api.undoDiscard(this.project), () => 'Put back',
+        { action: 'discard', body: { undo: true } }).catch(() => {}),
+    })
+  }
+
+  /** Says parked changes were thrown away, with Undo: they're parked again. */
+  discardedParked(place: string): void {
+    this.toast('ok', 'Parked changes discarded', '', {
+      label: 'Undo',
+      run: () => void this.act('Bringing them back', () => api.restoreParked(this.project, place),
+        () => 'The parked changes are back').catch(() => {}),
+    })
+  }
 
   private expire(id: number, ms: number): void {
     setTimeout(() => (this.toastsHeld ? this.expire(id, 1500) : this.dismiss(id)), ms)

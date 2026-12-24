@@ -152,8 +152,10 @@ export const api = {
     call<UndoResult>('POST', 'undo', { project, ref, ...opts }),
   bringParked: (project: string, place: string) => call('POST', 'parked', { project, op: 'bring', place }),
   discardParked: (project: string, place: string) => call('POST', 'parked', { project, op: 'discard', place }),
+  restoreParked: (project: string, place: string) => call('POST', 'parked', { project, op: 'restore', place }),
+  undoDiscard: (project: string) => call<{ undone: boolean; paths: string[] }>('POST', 'discard', { project, undo: true }),
   discard: (project: string, paths: string[] = [], force = false) =>
-    call<{ discarded: Change[] }>('POST', 'discard', { project, paths, force }),
+    call<{ discarded: Change[]; can_undo?: boolean }>('POST', 'discard', { project, paths, force }),
   /** Just the set: done when it answers. collect: a job copying in the background. */
   backup: (project: string, ref: string, collect: boolean) =>
     call<BackupResult | BackupJob>('POST', 'backup', { project, ref, collect }),

@@ -310,7 +310,13 @@ def cmd_parked(args, out: o.Out) -> int:
         if args.op == "discard":
             r.discard_parked(branch, at)
             out.result("parked", {"op": "discard", "branch": branch, "at": at},
-                       lambda: out.text(f"discarded the changes parked on {args.place}"))
+                       lambda: out.text(f"discarded the changes parked on {args.place}"
+                                        f" (dcm parked restore {args.place} brings them back)"))
+            return 0
+        if args.op == "restore":
+            r.restore_parked(branch, at)
+            out.result("parked", {"op": "restore", "branch": branch, "at": at},
+                       lambda: out.text(f"the changes parked on {args.place} are back"))
             return 0
         guard_live(r, args.force, "bringing parked changes rewrites the project's files")
         notes = r.bring_parked(branch, at, merge_options(args))
@@ -329,6 +335,14 @@ def cmd_discard(args, out: o.Out) -> int:
     Returns:
         The exit status (0).
     """
+    if args.undo:
+        with Session(args, out, True, "discard") as r:
+            guard_live(r, args.force, "putting discarded changes back rewrites the project's files")
+            rec = r.undo_discard(force=args.force)
+            back = [f["path"] for f in rec.get("files", [])] + list(rec.get("removed", []))
+            out.result("discard", {"undone": True, "paths": back},
+                       lambda: out.lines([f"put back {p}" for p in back], "nothing to put back"))
+        return 0
     with Session(args, out, not args.preview, "discard") as r:
         changes = r.status(read_only=args.preview)
         if args.paths:
@@ -338,8 +352,9 @@ def cmd_discard(args, out: o.Out) -> int:
         listed = [{"path": c.path, "status": c.status, **({"from": c.from_} if c.from_ else {})} for c in changes]
         if not args.preview:
             guard_live(r, args.force, "discarding rewrites the project's files")
-            r.discard_changes(changes)
+            r.discard_changes(changes, keep=not args.no_keep)
         verb = "would discard" if args.preview else "discarded"
-        out.result("discard", {"discarded": listed, "preview": args.preview},
+        out.result("discard", {"discarded": listed, "preview": args.preview,
+                               "can_undo": bool(changes) and not args.preview and not args.no_keep},
                    lambda: out.lines([f"{verb} {c['status']} {c['path']}" for c in listed], "nothing to discard"))
     return 0

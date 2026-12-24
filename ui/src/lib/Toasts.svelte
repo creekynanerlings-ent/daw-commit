@@ -15,6 +15,10 @@
       <div>{t.text}</div>
       {#if t.hint}<div class="hint">{t.hint}</div>{/if}
     </div>
+    {#if t.action}
+      {@const a = t.action}
+      <button class="undo" onclick={() => { app.dismiss(t.id); a.run() }}>{a.label}</button>
+    {/if}
     <button class="ghost" aria-label="Dismiss" onclick={() => app.dismiss(t.id)}>×</button>
   </div>
 {/snippet}
@@ -89,7 +93,14 @@
     font-size: var(--fs-sm);
   }
 
-  .toast button {
+  .toast button.undo {
+    padding: 2px 10px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .toast button:not(.undo) {
     padding: 0 6px;
     font-size: var(--fs-lg);
     line-height: 1;

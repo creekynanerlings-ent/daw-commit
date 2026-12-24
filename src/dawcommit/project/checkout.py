@@ -6,6 +6,7 @@ Ported from R3V internal/project (checkout.go, goto.go, files.go).
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -15,8 +16,9 @@ from ..als.als import LiveSet
 from ..als.xmltree import Node
 from ..store.manifest import FileEntry, Manifest
 from ..store.store import remove as store_remove
+from ..store.store import write_atomic
 from .index import Index
-from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, short
+from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, now_rfc3339, short
 
 if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
@@ -121,6 +123,9 @@ EXTERNAL_DIR = "external"
 # stopped (".r3v-" and digits; write_atomic's and copy_atomic's).
 _LEFTOVER = re.compile(r"^\.r3v-[^/\\]+$")
 
+
+# The record of the last discard, in the .r3v folder (undo_discard).
+DISCARDED_FILE = "discarded.json"
 
 class CheckoutMixin:
     """The Repo's checkout: writing a version's files, relinking samples, and exporting."""
@@ -622,13 +627,96 @@ class CheckoutMixin:
             self.relink(one, ix)
         ix.save()
 
-    def discard_changes(self: Repo, changes: list[Change]) -> None:
+    def discard_changes(self: Repo, changes: list[Change], keep: bool = True) -> None:
         """Puts the files of changes back as they are in the version the
-        project is on: an added file is removed, a moved one goes back."""
+        project is on: an added file is removed, a moved one goes back.
+
+        Args:
+            changes: The changes to throw away.
+            keep: Keep what's thrown away first, so undo_discard can put it
+                back (only the last discard is kept).
+        """
+        if keep and changes:
+            self._keep_discarded(changes)
         for c in changes:
             self.restore_file(c.path)
             if c.from_:
                 self.restore_file(c.from_)
+
+    def _discarded_path(self: Repo) -> str:
+        """The record of the last discard (what undo_discard puts back)."""
+        return os.path.join(self.dir, DISCARDED_FILE)
+
+    def _keep_discarded(self: Repo, changes: list[Change]) -> None:
+        """Stores the working files changes would lose, and records them.
+
+        Each path is either a file the discard overwrites or removes (its
+        content is stored), or one it brings back that the working files
+        don't have (undo removes it again).
+        """
+        files: list[dict] = []
+        removed: list[str] = []
+        seen: set[str] = set()
+        for c in changes:
+            for p in [c.path] + ([c.from_] if c.from_ else []):
+                if p in seen:
+                    continue
+                seen.add(p)
+                if os.path.isfile(self.abs(p)):
+                    h, size = self.store_file(self.abs(p))
+                    files.append({"path": p, "hash": h, "size": size})
+                else:
+                    removed.append(p)
+        rec = {"head": self.head(), "branch": self.branch_name(), "since": now_rfc3339(),
+               "files": files, "removed": removed}
+        write_atomic(self._discarded_path(), (json.dumps(rec, indent=2) + "\n").encode())
+
+    def discarded(self: Repo) -> dict | None:
+        """The record of the last discard, or None."""
+        try:
+            with open(self._discarded_path(), encoding="utf-8") as f:
+                return json.load(f)
+        except (FileNotFoundError, ValueError):
+            return None
+
+    def undo_discard(self: Repo, force: bool = False) -> dict:
+        """Puts back what the last discard threw away.
+
+        Args:
+            force: Even when those files changed again since.
+
+        Returns:
+            The discard's record (its files and the paths removed again).
+
+        Raises:
+            R3VError: Nothing to put back, the project is on another version
+                or branch since, or (without force) the files changed again.
+        """
+        rec = self.discarded()
+        if rec is None:
+            raise R3VError("there's no discard to take back")
+        if rec.get("head") != self.head() or rec.get("branch") != self.branch_name():
+            raise R3VError("the project is on another version or branch since that discard, so it can't be taken back")
+        paths = {f["path"] for f in rec.get("files", [])} | set(rec.get("removed", []))
+        if not force:
+            touched = {p for c in self.status() for p in (c.path, c.from_) if p}
+            again = sorted(paths & touched)
+            if again:
+                raise R3VError(f"{again[0]} changed again since it was discarded")
+        self.ensure_hashes([f["hash"] for f in rec.get("files", [])])
+        ix = self.load_index()
+        for f in rec.get("files", []):
+            self.export_object(f["hash"], self.abs(f["path"]))
+            ix.record(self.abs(f["path"]), f["path"], f["hash"], f["size"])
+        for p in rec.get("removed", []):
+            try:
+                store_remove(self.abs(p))
+            except FileNotFoundError:
+                pass
+            self.remove_empty_folders(p)
+        ix.save()
+        os.remove(self._discarded_path())
+        return rec
 
 
 class HistoryMixin:

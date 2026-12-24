@@ -276,8 +276,12 @@ yours.
 ### Throwing away changes
 
 In the **Changes** tab you can **Discard** changes you don't want, to put the
-song back as it was in your last version. Be careful: discarded changes that
-were never saved as a version are gone.
+song back as it was in your last version. Point at a file (or press Tab to
+reach it) to see its **Discard** button.
+
+Changed your mind? The message that says it's discarded has an **Undo**
+button: it puts your changes back. Only the last discard can be undone, and
+only until you save a version, switch, or change those files again.
 
 ---
 
@@ -343,7 +347,8 @@ gives you three ways on:
 
 If you had unsaved changes when you went back, they wait under
 **Parked changes** in the **Changes** tab. **Bring here** brings them into
-where you are now; **Discard** throws them away.
+where you are now; **Discard** throws them away (with **Undo** in the
+message, in case you didn't mean to).
 
 ![Parked changes in the Changes tab: On main, 1 file, with Bring here and Discard](images/parked-changes.png)
 

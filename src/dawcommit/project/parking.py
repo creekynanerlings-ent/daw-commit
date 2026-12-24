@@ -20,6 +20,8 @@ if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
 
 PARKED_DIR = "parked"
+# The record of the parked changes thrown away last, in the .r3v folder.
+DISCARDED_PARKED_FILE = "discarded-parked.json"
 
 
 ARRIVED_FILE = "arrived"
@@ -262,7 +264,9 @@ class ParkingMixin:
         return notes
 
     def discard_parked(self: Repo, branch: str, at: str) -> None:
-        """Throws away the changes parked at a place, and their snapshot.
+        """Throws away the changes parked at a place. The last ones thrown
+        away are kept, so restore_parked can bring them back; the ones
+        before them go for good, with their snapshot.
 
         Args:
             branch: The branch.
@@ -274,11 +278,46 @@ class ParkingMixin:
         p = self.parked_at(branch, at)
         if p is None:
             raise R3VError("nothing is parked there")
+        old = self.discarded_parked()
+        if old is not None and old.get("version") != p["version"]:
+            try:
+                os.remove(self.snapshot_path(old["version"]))
+            except FileNotFoundError:
+                pass
+        write_atomic(os.path.join(self.dir, DISCARDED_PARKED_FILE), (gojson.marshal_indent(p) + "\n").encode())
         self.drop_parked(p)
+
+    def discarded_parked(self: Repo) -> dict | None:
+        """The record of the parked changes thrown away last, or None."""
         try:
-            os.remove(self.snapshot_path(p["version"]))
-        except FileNotFoundError:
-            pass
+            with open(os.path.join(self.dir, DISCARDED_PARKED_FILE), encoding="utf-8") as f:
+                return json.load(f)
+        except (FileNotFoundError, ValueError):
+            return None
+
+    def restore_parked(self: Repo, branch: str, at: str) -> dict:
+        """Brings back the parked changes thrown away last, at their place.
+
+        Args:
+            branch: The branch they were parked on.
+            at: The version ("" for the branch's latest).
+
+        Returns:
+            Their record.
+
+        Raises:
+            R3VError: The last ones thrown away weren't parked there, or
+                other changes are parked there now.
+        """
+        p = self.discarded_parked()
+        if p is None or p.get("branch") != branch or p.get("at", "") != at:
+            raise R3VError("there are no discarded parked changes from there to bring back")
+        if self.parked_at(branch, at) is not None:
+            raise ParkedHere()
+        os.makedirs(os.path.join(self.dir, PARKED_DIR), exist_ok=True)
+        self._write_parked(p)
+        os.remove(os.path.join(self.dir, DISCARDED_PARKED_FILE))
+        return p
 
 
 def _parked_file(branch: str, at: str) -> str:

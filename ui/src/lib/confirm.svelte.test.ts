@@ -44,7 +44,7 @@ describe('app.confirm', () => {
   })
 })
 
-describe('asking before throwing things away', () => {
+describe('throwing things away', () => {
   function changed() {
     app.project = '/p'
     app.status = {
@@ -54,38 +54,32 @@ describe('asking before throwing things away', () => {
     } as unknown as Status
   }
 
-  it('discards a change only after a yes', async () => {
+  it('discards a change at once, with Undo in the message', async () => {
     changed()
-    const act = vi.spyOn(app, 'act').mockResolvedValue(undefined)
+    const act = vi.spyOn(app, 'act').mockResolvedValue({ discarded: [], can_undo: true })
+    const said = vi.spyOn(app, 'discarded')
     render(ChangesView)
     render(ConfirmDialog)
     await fireEvent.click(screen.getAllByRole('button', { name: 'Discard' })[0])
     await tick()
-    expect(screen.getByRole('dialog', { name: 'Discard your changes to Song.als?' })).toBeTruthy()
-    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await tick()
-    expect(act).not.toHaveBeenCalled()
-
-    await fireEvent.click(screen.getAllByRole('button', { name: 'Discard' })[0])
-    await tick()
-    const dlg = screen.getByRole('dialog')
-    await fireEvent.click(dlg.querySelector('button.danger') as HTMLElement)
-    await tick()
-    expect(act).toHaveBeenCalledWith('Discarding', expect.any(Function), expect.any(Function), expect.anything())
+    expect(screen.queryByRole('dialog')).toBeNull() // (no "Are you sure?")
+    expect(act).toHaveBeenCalledWith('Discarding', expect.any(Function), undefined,
+      { action: 'discard', body: { paths: ['Song.als'] } })
+    expect(said).toHaveBeenCalledWith('Discarded your changes to Song.als')
   })
 
-  it('discards parked changes only after a yes', async () => {
+  it('discards parked changes at once, with Undo in the message', async () => {
     changed()
-    const act = vi.spyOn(app, 'act').mockResolvedValue(undefined)
+    const act = vi.spyOn(app, 'act').mockResolvedValue({})
+    const said = vi.spyOn(app, 'discardedParked')
     render(ChangesView)
     render(ConfirmDialog)
     const buttons = screen.getAllByRole('button', { name: 'Discard' })
     await fireEvent.click(buttons[buttons.length - 1])
     await tick()
-    expect(screen.getByRole('dialog', { name: 'Discard these parked changes?' })).toBeTruthy()
-    await fireEvent.click(screen.getByRole('dialog').querySelector('button.danger') as HTMLElement)
-    await tick()
-    expect(act).toHaveBeenCalledWith('Discarding parked changes', expect.any(Function), expect.any(Function), expect.anything())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(act).toHaveBeenCalledWith('Discarding parked changes', expect.any(Function), undefined, expect.anything())
+    expect(said).toHaveBeenCalledWith('idea')
   })
 
   it('puts a branch away only after a yes', async () => {

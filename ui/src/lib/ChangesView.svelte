@@ -14,11 +14,13 @@
       r.saved ? `Saved version ${short(r.saved.id)} · ${title}` : 'Nothing changed since the last version')
   }
 
+  // No "Are you sure?" for discards: they can be taken back (Undo in the
+  // message), which people read; a question they learn to click through.
   async function discard(c: Change) {
-    if (!(await app.confirm({ title: `Discard your changes to ${c.path}?`, yes: 'Discard', danger: true,
-      text: 'The file goes back to how it was in the last version. This can’t be undone.' }))) return
-    await app.act('Discarding', () => api.discard(app.project, [c.path]), () => `Discarded ${c.path}`,
-      { action: 'discard', body: { paths: [c.path] } })
+    const r = await app.act('Discarding', () => api.discard(app.project, [c.path]), undefined,
+      { action: 'discard', body: { paths: [c.path] } }).catch(() => undefined)
+    if (r?.can_undo) app.discarded(`Discarded your changes to ${c.path}`)
+    else if (r) app.toast('ok', `Discarded ${c.path}`)
   }
 
   async function bring(place: string) {
@@ -27,10 +29,9 @@
   }
 
   async function dropParked(place: string) {
-    if (!(await app.confirm({ title: 'Discard these parked changes?', yes: 'Discard', danger: true,
-      text: 'The changes waiting there are thrown away. This can’t be undone.' }))) return
-    await app.act('Discarding parked changes', () => api.discardParked(app.project, place), () => 'Parked changes discarded',
-      { action: 'parked', body: { op: 'discard', place } })
+    const r = await app.act('Discarding parked changes', () => api.discardParked(app.project, place), undefined,
+      { action: 'parked', body: { op: 'discard', place } }).catch(() => undefined)
+    if (r !== undefined) app.discardedParked(place)
   }
 </script>
 
