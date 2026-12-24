@@ -66,7 +66,7 @@
   }
 
   h2 {
-    font-size: 15px;
+    font-size: var(--fs-lg);
     margin: 0 0 10px;
   }
 

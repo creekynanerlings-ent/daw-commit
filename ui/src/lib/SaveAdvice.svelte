@@ -61,7 +61,7 @@
   }
 
   .in-live {
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--muted);
   }
 
@@ -71,7 +71,7 @@
 
   .btn {
     pointer-events: none;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     padding: 2px 12px;
     border-radius: 999px;
     border: 1px solid var(--line);
@@ -94,7 +94,7 @@
 
   .why {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     color: var(--muted);
   }
 
