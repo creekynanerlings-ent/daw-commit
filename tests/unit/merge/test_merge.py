@@ -367,3 +367,31 @@ def test_need_names_what_a_damaged_set_lacks():
     s.live_set().remove(s.live_set().need("Tracks"))
     with pytest.raises(ValueError, match="<LiveSet> has no Tracks"):
         s.tracks()
+
+
+def _tempo(bpm: str) -> LiveSet:
+    ls = fixture("SampleAbletonProject_v2.als")
+    ls.live_set().find("MainTrack/DeviceChain/Mixer/Tempo/Manual").set("Value", bpm)
+    return ls
+
+
+def test_tempo_both_changed_shows_both_tempos():
+    """The tempo lives on the main track: a clash there says so, with both
+    values to pick from, not a bare "main" (which reads like the branch)."""
+    base = fixture("SampleAbletonProject_v2.als")
+    r = must_merge(base, _tempo("124"), _tempo("128"), "fail")
+    (c,) = r.conflicts
+    assert c.key == "section:main" and c.unit == "Main track"
+    assert (c.setting, c.ours_value, c.theirs_value) == ("Tempo", "124 BPM", "128 BPM")
+    assert c.description == "both changed the tempo"
+    got = must_merge(base, _tempo("124"), _tempo("128"), "fail", {c.key: "theirs"}).merged
+    assert got.tempo() == "128"
+
+
+def test_main_track_both_changed_same_tempo_is_named():
+    base = fixture("SampleAbletonProject_v2.als")
+    o, t = _tempo("124"), _tempo("124")
+    o.live_set().find("MainTrack/DeviceChain/Mixer/Volume/Manual").set("Value", "0.5")
+    t.live_set().find("MainTrack/DeviceChain/Mixer/Volume/Manual").set("Value", "0.7")
+    (c,) = must_merge(base, o, t, "fail").conflicts
+    assert c.unit == "Main track" and c.description == "both changed the main track" and c.setting == ""
