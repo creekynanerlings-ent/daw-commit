@@ -192,7 +192,7 @@ You do this once per song.
 
 7. The **Changes** tab opens and lists the files in your project. Save your
    first version: type a note like *"First version"* in **"What changed?"**
-   and press **Enter** (or click **Commit**). See [Save a version](#save-a-version).
+   and press **Enter** (or click **Save version**). See [Save a version](#save-a-version).
 
    ![The Changes tab right after tracking starts, listing the project's files](images/first-tracked.png)
 
@@ -245,7 +245,7 @@ something risky.
 
 3. Type a short note in **"What changed?"**, like *"new drum groove"*. There's
    a **Details** box under it if you want to write more.
-4. Press **Enter** (or click **Commit**).
+4. Press **Enter** (or click **Save version**).
 
    ![A note typed in What changed?, with the Commit button highlighted](images/changes-note.png)
 

@@ -384,7 +384,7 @@ def create_app(api: API) -> FastAPI:
                 return _ran(env)
         if not os.path.isdir(os.path.join(path, ".r3v")):
             return _answer(404, _error("not_a_project", f"{path} isn't tracked yet: add it with init",
-                                       hint="tick “start tracking it” to run dcm init there"))
+                                       hint="tick “Start tracking it” to start keeping its versions"))
         registry.add(path)
         return _ok({"projects": registry.listed()})
 

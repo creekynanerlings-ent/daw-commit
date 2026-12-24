@@ -10,8 +10,8 @@
   let older = $derived(app.status?.on_older_version ?? false)
 
   async function commit(title: string, details: string) {
-    await app.act('Committing', () => api.commit(app.project, title, details), r =>
-      r.saved ? `Committed ${short(r.saved.id)} · ${title}` : 'Nothing changed since the last version')
+    await app.act('Saving a version', () => api.commit(app.project, title, details), r =>
+      r.saved ? `Saved version ${short(r.saved.id)} · ${title}` : 'Nothing changed since the last version')
   }
 
   async function discard(c: Change) {

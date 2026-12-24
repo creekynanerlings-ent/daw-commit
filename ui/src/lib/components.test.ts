@@ -34,7 +34,7 @@ describe('CommitBox', () => {
   it('commits a title and details, then clears them', async () => {
     const oncommit = vi.fn(async () => {})
     render(CommitBox, { oncommit })
-    const button = screen.getByRole('button', { name: 'Commit' }) as HTMLButtonElement
+    const button = screen.getByRole('button', { name: 'Save version' }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: ' New groove ' } })
     await fireEvent.input(screen.getByLabelText('Details'), { target: { value: 'Swing 58%' } })
@@ -49,7 +49,7 @@ describe('CommitBox', () => {
     render(CommitBox, { oncommit, compact: true })
     expect(screen.queryByLabelText('Details')).toBeNull()
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: 'x' } })
-    await fireEvent.click(screen.getByRole('button', { name: 'Commit' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
     expect((screen.getByLabelText('What changed') as HTMLInputElement).value).toBe('x')
   })
 

@@ -109,7 +109,7 @@
         </button>
       </li>
     {:else}
-      <li class="muted empty">No versions yet: commit your first one.</li>
+      <li class="muted empty">No versions yet: save your first one from the Changes tab.</li>
     {/each}
   </ol>
   </div>

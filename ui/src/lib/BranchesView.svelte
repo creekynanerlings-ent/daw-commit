@@ -46,7 +46,7 @@
   </form>
   <p class="muted small">
     A branch is a place to try something: it starts from the version you're on and takes your changes with it.
-    Switching back parks what you haven't committed until you return.
+    Switching back parks what you haven't saved as a version until you return.
   </p>
   {/if}
 
