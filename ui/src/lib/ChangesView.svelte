@@ -1,6 +1,7 @@
 <script lang="ts">
   import ChangeList from './ChangeList.svelte'
   import CommitBox from './CommitBox.svelte'
+  import TodoList from './TodoList.svelte'
   import { api } from './api'
   import { changeSummary, short } from './format'
   import { app } from './state.svelte'
@@ -8,9 +9,12 @@
 
   let changes = $derived(app.status?.changes ?? [])
   let older = $derived(app.status?.on_older_version ?? false)
+  // The version you're on: its open to-dos show here, for when you come back to the song.
+  let here = $derived(app.allVersions.concat(app.versions).find(v => v.id === app.status?.version))
+  let openTodos = $derived((here?.todos ?? []).filter(t => !t.done).length)
 
-  async function commit(title: string, details: string) {
-    await app.act('Saving a version', () => api.commit(app.project, title, details), r =>
+  async function commit(title: string, details: string, next: string) {
+    await app.act('Saving a version', () => api.commit(app.project, title, details, [], next), r =>
       r.saved ? `Saved version ${short(r.saved.id)} · ${title}` : 'Nothing changed since the last version')
   }
 
@@ -48,6 +52,13 @@
       <p class="empty muted">Save your set in Live (⌘S / Ctrl+S) and your changes show up here.</p>
     {/if}
   </div>
+
+  {#if here && openTodos}
+    <div class="card">
+      <h3>To do <span class="faint">· from {short(here.id)}</span></h3>
+      <TodoList version={here.id} todos={here.todos} openOnly canAdd={false} />
+    </div>
+  {/if}
 
   <div class="card">
     <CommitBox disabled={!changes.length || older || !!app.working} oncommit={commit} />

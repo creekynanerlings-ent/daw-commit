@@ -3,6 +3,7 @@
   import FileHistory from './FileHistory.svelte'
   import SetChanges from './SetChanges.svelte'
   import UndoDialog from './UndoDialog.svelte'
+  import VersionLabels from './VersionLabels.svelte'
   import { api } from './api'
   import { branchColors, layout } from './graph'
   import { ago, details, isMerge, short, title } from './format'
@@ -49,10 +50,26 @@
 
   // The tree: every branch (or just this one), lanes beside the versions.
   let every = $state(true)
-  let shown = $derived(every && app.allVersions.length ? app.allVersions : app.versions)
+  let milestones = $state(false) // only the versions with a milestone tag
+  let scoped = $derived(every && app.allVersions.length ? app.allVersions : app.versions)
+  let shown = $derived(milestones ? scoped.filter(v => v.tags?.length) : scoped)
+  let anyTagged = $derived(scoped.some(v => v.tags?.length))
+  $effect(() => {
+    if (!anyTagged) milestones = false
+  })
   let graph = $derived(layout(shown))
   let colorOf = $derived(branchColors(app.allVersions.length ? app.allVersions : shown))
   let byId = $derived(new Map(app.allVersions.concat(app.versions).map(v => [v.id, v])))
+  // The picked version as last read: its tags, note and to-dos change in place.
+  let current = $derived(selected ? (byId.get(selected.id) ?? selected) : null)
+  const openTodos = (v: Version) => (v.todos ?? []).filter(t => !t.done).length
+
+  // The tags the app suggests (Demo, Mix, Master, ...), from the engine.
+  let suggested = $state<string[]>([])
+  $effect(() => {
+    const project = app.project
+    if (project) api.tags(project).then(r => { if (app.project === project) suggested = r.suggested }, () => {})
+  })
   $effect(() => {
     if (selected && !shown.some(v => v.id === selected?.id)) selected = null // (hidden by "This branch")
   })
@@ -74,10 +91,17 @@
 
 <section class="history">
   <div class="list">
-  {#if app.allVersions.length && (branched || !every)}
-    <div class="scope" role="radiogroup" aria-label="Which versions">
-      <button role="radio" aria-checked={every} class:picked={every} onclick={() => (every = true)}>All branches</button>
-      <button role="radio" aria-checked={!every} class:picked={!every} onclick={() => (every = false)}>This branch</button>
+  {#if (app.allVersions.length && (branched || !every)) || anyTagged}
+    <div class="scope">
+      {#if app.allVersions.length && (branched || !every)}
+        <div class="group" role="radiogroup" aria-label="Which versions">
+          <button role="radio" aria-checked={every} class:picked={every} onclick={() => (every = true)}>All branches</button>
+          <button role="radio" aria-checked={!every} class:picked={!every} onclick={() => (every = false)}>This branch</button>
+        </div>
+      {/if}
+      {#if anyTagged}
+        <button aria-pressed={milestones} class:picked={milestones} onclick={() => (milestones = !milestones)}>Milestones only</button>
+      {/if}
     </div>
   {/if}
   <ol class="versions">
@@ -104,18 +128,20 @@
                 {#each v.branches as b}<span class="tag" style:--c="var(--lane-{colorOf(b)})">{b}</span>{/each}
               {/if}
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
+              {#each v.tags ?? [] as t}<span class="milestone">{t}</span>{/each}
+              {#if openTodos(v)}<span class="todo-count" title="Open to-dos">☐ {openTodos(v)}<span class="sr">open to-dos</span></span>{/if}
             </span>
           </span>
         </button>
       </li>
     {:else}
-      <li class="muted empty">No versions yet: save your first one from the Changes tab.</li>
+      <li class="muted empty">{milestones ? 'No milestones here.' : 'No versions yet: save your first one from the Changes tab.'}</li>
     {/each}
   </ol>
   </div>
 
   <aside class="detail">
-    {#if selected}
+    {#if selected && current}
       <h2>{title(selected.message)}</h2>
       {#if details(selected.message)}<p class="body">{details(selected.message)}</p>{/if}
       <p class="faint meta">{short(selected.id)} · {selected.author} · {new Date(selected.time).toLocaleString()}</p>
@@ -131,6 +157,7 @@
             title="A new version that takes back what this one changed; everything after it stays">Undo this version</button>
         {/if}
       </div>
+      <VersionLabels version={current} {suggested} part="tags" />
       <h3>What it changed</h3>
       {#if loadingDiff}
         <p class="muted">Reading…</p>
@@ -153,6 +180,7 @@
       {:else}
         <p class="muted">{selected.parents.length ? 'No file changes.' : 'The first version: the project as it was then.'}</p>
       {/if}
+      <VersionLabels version={current} part="notes" />
     {:else}
       <p class="muted pick">Pick a version to see what it changed, go back to it, or back it up as a Live Set.</p>
     {/if}
@@ -216,6 +244,13 @@
   }
 
   .scope {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .group {
     display: flex;
     gap: 4px;
   }
@@ -295,6 +330,31 @@
     background: color-mix(in srgb, var(--c, var(--accent)) 14%, transparent);
     border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 60%, transparent);
     color: var(--text);
+  }
+
+  .milestone {
+    display: inline-block;
+    white-space: nowrap;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    color: var(--text);
+  }
+
+  .todo-count {
+    margin-left: 6px;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .tag.here {

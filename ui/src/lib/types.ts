@@ -10,6 +10,28 @@ export interface Version {
   branches?: string[]
   merged_count?: number
   wip?: boolean
+  // Kept beside the history (.r3v/labels.json): only those it has.
+  tags?: string[] // milestones: "Demo", "Mix", "Master", ...
+  note?: string
+  todos?: Todo[]
+}
+
+export interface Todo {
+  text: string
+  done: boolean
+}
+
+/** A version's labels, as the tag, note and todo routes answer. */
+export interface Labels {
+  version: string
+  tags?: string[]
+  note?: string
+  todos?: Todo[]
+}
+
+export interface Tags {
+  tags: { name: string; versions: string[] }[] // newest first
+  suggested: string[]
 }
 
 export type Weight = 'noise' | 'tidy' | 'mix' | 'sound' | 'arrangement'

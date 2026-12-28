@@ -2,10 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type {
-  BackupJob, BackupResult, BackupSize, Branch, HandOff, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, Live, MergePreview, MergeResult, Move, UndoPreview, UndoResult, Project, ProjectCheck, Shown, Status,
-  Version,
-} from './types'
+import type { BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, UndoPreview, UndoResult, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -120,7 +117,7 @@ export const api = {
   openApp: (tab = '') => call('POST', 'open-app', { tab }),
 
   status: (project: string) => call<Status>('GET', 'status', { project }),
-  log: (project: string, opts: { n?: number; all?: boolean; branch?: string } = {}) =>
+  log: (project: string, opts: { n?: number; all?: boolean; branch?: string; tag?: string } = {}) =>
     call<{ versions: Version[] }>('GET', 'log', { project, ...opts }).then(r => r.versions),
   branches: (project: string) => call<{ branches: Branch[] }>('GET', 'branches', { project }).then(r => r.branches),
   diff: (project: string, from = '', to = '') =>
@@ -132,8 +129,16 @@ export const api = {
     call<{ file: string; history: FileVersion[] }>('GET', 'file-history', { project, file }).then(r => r.history),
   check: (project: string) => call<ProjectCheck>('GET', 'check', { project }),
 
-  commit: (project: string, message: string, details = '', paths: string[] = []) =>
-    call<CommitResult>('POST', 'commit', { project, message, details, paths }),
+  /** next: what to try next, the new version's first to-do. */
+  commit: (project: string, message: string, details = '', paths: string[] = [], next = '') =>
+    call<CommitResult>('POST', 'commit', { project, message, details, paths, next }),
+  tags: (project: string) => call<Tags>('GET', 'tags', { project }),
+  tag: (project: string, ref: string, name: string, remove = false) =>
+    call<Labels>('POST', 'tag', { project, ref, name, remove }),
+  setNote: (project: string, ref: string, text: string) => call<Labels>('POST', 'note', { project, ref, text }),
+  /** add: arg is the text; done, undone, remove: arg is its number, from 1. */
+  todo: (project: string, ref: string, op: 'add' | 'done' | 'undone' | 'remove', arg: string) =>
+    call<Labels>('POST', 'todo', { project, ref, op, arg }),
   newBranch: (project: string, name: string, from = '') =>
     call<{ op: string; head: string; move?: Move }>('POST', 'branch', { project, op: 'new', name, from }),
   archiveBranch: (project: string, name: string) => call('POST', 'branch', { project, op: 'archive', name }),

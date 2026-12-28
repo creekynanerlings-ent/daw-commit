@@ -26,7 +26,7 @@ describe('api', () => {
     const [url, init] = f.mock.calls[0]
     expect(url).toBe('/api/commit')
     expect((init?.headers as Record<string, string>)['Content-Type']).toBe('application/json')
-    expect(JSON.parse(String(init?.body))).toEqual({ project: '/p', message: 'Drums', details: 'More', paths: ['a.wav'] })
+    expect(JSON.parse(String(init?.body))).toEqual({ project: '/p', message: 'Drums', details: 'More', paths: ['a.wav'], next: '' })
   })
 
   it('throws the command error with its code, hint and conflicts', async () => {
