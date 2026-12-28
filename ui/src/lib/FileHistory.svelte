@@ -21,7 +21,7 @@
   const WORD: Record<string, string> = { added: 'added', modified: 'changed', deleted: 'deleted', renamed: 'moved' }
 </script>
 
-<div class="file-history" aria-label="History of {path}">
+<section class="file-history" aria-label="History of {path}">
   {#if failed}
     <p class="muted small">{failed}</p>
   {:else if !history}
@@ -43,7 +43,7 @@
       {/each}
     </ol>
   {/if}
-</div>
+</section>
 
 {#snippet line(h: FileVersion)}
   <span class="st {h.status}">{WORD[h.status] ?? h.status}</span>

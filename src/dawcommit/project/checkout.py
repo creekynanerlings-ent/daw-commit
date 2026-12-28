@@ -6,6 +6,7 @@ Ported from R3V internal/project (checkout.go, goto.go, files.go).
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -15,8 +16,9 @@ from ..als.als import LiveSet
 from ..als.xmltree import Node
 from ..store.manifest import FileEntry, Manifest
 from ..store.store import remove as store_remove
+from ..store.store import sync_dir, sync_file, write_atomic
 from .index import Index
-from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, short
+from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, now_rfc3339, short
 
 if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
@@ -61,14 +63,16 @@ def check_space(folder: str, needed: int) -> None:
                        f"{_size(HEADROOM)} must stay free; {_size(free)} is free")
 
 
-def relink_set(path: str, fix: Callable[[Node], tuple[bool, str]], devices: bool = False) -> tuple[bool, list[str]]:
+def relink_set(path: str, fix: Callable[[Node], tuple[bool, str]], devices: bool = False,
+               keep: Callable[[bytes], object] | None = None) -> tuple[bool, list[str]]:
     """Runs fix on each sample reference of the set at path, and saves the
     set if one changed: whether it did, and fix's notes. SampleRefs, and
     with devices also the files Max for Live devices use (the device's own
     .amxd, MxPatchRef, and files dropped into it, MxDFullFileDrop), as a
     backup needs. Other FileRefs (preset or device sources) record paths on
     the content author's computer, and stay as they are. (R3V's checkout
-    relinks SampleRefs only: devices is for backups.)"""
+    relinks SampleRefs only: devices is for backups.) keep, if given, gets
+    the set's new content before it's written."""
     s = LiveSet.load(path)
     changed, notes = False, []
     for fr in _file_refs(s.root, devices):
@@ -77,7 +81,10 @@ def relink_set(path: str, fix: Callable[[Node], tuple[bool, str]], devices: bool
         if note:
             notes.append(note)
     if changed:
-        s.save(path)
+        data = s.gzip()
+        if keep is not None:
+            keep(data)
+        write_atomic(path, data)
     return changed, notes
 
 
@@ -122,6 +129,9 @@ EXTERNAL_DIR = "external"
 _LEFTOVER = re.compile(r"^\.r3v-[^/\\]+$")
 
 
+# The record of the last discard, in the .r3v folder (undo_discard).
+DISCARDED_FILE = "discarded.json"
+
 class CheckoutMixin:
     """The Repo's checkout: writing a version's files, relinking samples, and exporting."""
     def checkout(self: Repo, ref: str, force: bool) -> tuple[Manifest, list[str]]:
@@ -155,6 +165,8 @@ class CheckoutMixin:
         # right next time (see recover_switch).
         with open(os.path.join(self.dir, SWITCHING_FILE), "w") as fh:
             fh.write(switching + "\n")
+            sync_file(fh)  # (on the disk before any file changes)
+        sync_dir(self.dir)
         # Content whose only copy here is a file about to be overwritten is
         # kept in .r3v first.
         overwritten = {self.abs(f.path) for f in m.files or [] if f.path in have and have[f.path] != f.hash}
@@ -333,7 +345,10 @@ class CheckoutMixin:
             if not is_set(f.path):
                 continue
             abs = self.abs(f.path)
-            changed, said = relink_set(abs, lambda fr: self.relink_ref(fr, external))
+            # (the rewritten set is stored first: if the switch stops before
+            # the index is saved, recover_switch knows it as R3V's, not as a
+            # change of the user's; see changed_since_switch)
+            changed, said = relink_set(abs, lambda fr: self.relink_ref(fr, external), keep=self.store.put_bytes)
             notes += [f"{f.path}: {n}" for n in said]
             if changed:
                 ix.record(abs, f.path, f.hash, f.size)
@@ -622,13 +637,96 @@ class CheckoutMixin:
             self.relink(one, ix)
         ix.save()
 
-    def discard_changes(self: Repo, changes: list[Change]) -> None:
+    def discard_changes(self: Repo, changes: list[Change], keep: bool = True) -> None:
         """Puts the files of changes back as they are in the version the
-        project is on: an added file is removed, a moved one goes back."""
+        project is on: an added file is removed, a moved one goes back.
+
+        Args:
+            changes: The changes to throw away.
+            keep: Keep what's thrown away first, so undo_discard can put it
+                back (only the last discard is kept).
+        """
+        if keep and changes:
+            self._keep_discarded(changes)
         for c in changes:
             self.restore_file(c.path)
             if c.from_:
                 self.restore_file(c.from_)
+
+    def _discarded_path(self: Repo) -> str:
+        """The record of the last discard (what undo_discard puts back)."""
+        return os.path.join(self.dir, DISCARDED_FILE)
+
+    def _keep_discarded(self: Repo, changes: list[Change]) -> None:
+        """Stores the working files changes would lose, and records them.
+
+        Each path is either a file the discard overwrites or removes (its
+        content is stored), or one it brings back that the working files
+        don't have (undo removes it again).
+        """
+        files: list[dict] = []
+        removed: list[str] = []
+        seen: set[str] = set()
+        for c in changes:
+            for p in [c.path] + ([c.from_] if c.from_ else []):
+                if p in seen:
+                    continue
+                seen.add(p)
+                if os.path.isfile(self.abs(p)):
+                    h, size = self.store_file(self.abs(p))
+                    files.append({"path": p, "hash": h, "size": size})
+                else:
+                    removed.append(p)
+        rec = {"head": self.head(), "branch": self.branch_name(), "since": now_rfc3339(),
+               "files": files, "removed": removed}
+        write_atomic(self._discarded_path(), (json.dumps(rec, indent=2) + "\n").encode())
+
+    def discarded(self: Repo) -> dict | None:
+        """The record of the last discard, or None."""
+        try:
+            with open(self._discarded_path(), encoding="utf-8") as f:
+                return json.load(f)
+        except (FileNotFoundError, ValueError):
+            return None
+
+    def undo_discard(self: Repo, force: bool = False) -> dict:
+        """Puts back what the last discard threw away.
+
+        Args:
+            force: Even when those files changed again since.
+
+        Returns:
+            The discard's record (its files and the paths removed again).
+
+        Raises:
+            R3VError: Nothing to put back, the project is on another version
+                or branch since, or (without force) the files changed again.
+        """
+        rec = self.discarded()
+        if rec is None:
+            raise R3VError("there's no discard to take back")
+        if rec.get("head") != self.head() or rec.get("branch") != self.branch_name():
+            raise R3VError("the project is on another version or branch since that discard, so it can't be taken back")
+        paths = {f["path"] for f in rec.get("files", [])} | set(rec.get("removed", []))
+        if not force:
+            touched = {p for c in self.status() for p in (c.path, c.from_) if p}
+            again = sorted(paths & touched)
+            if again:
+                raise R3VError(f"{again[0]} changed again since it was discarded")
+        self.ensure_hashes([f["hash"] for f in rec.get("files", [])])
+        ix = self.load_index()
+        for f in rec.get("files", []):
+            self.export_object(f["hash"], self.abs(f["path"]))
+            ix.record(self.abs(f["path"]), f["path"], f["hash"], f["size"])
+        for p in rec.get("removed", []):
+            try:
+                store_remove(self.abs(p))
+            except FileNotFoundError:
+                pass
+            self.remove_empty_folders(p)
+        ix.save()
+        os.remove(self._discarded_path())
+        return rec
 
 
 class HistoryMixin:

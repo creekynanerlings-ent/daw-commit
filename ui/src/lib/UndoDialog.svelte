@@ -63,7 +63,7 @@
       {preview.changes.length} file{preview.changes.length === 1 ? '' : 's'}{/if}. Everything done after it stays.
     </p>
     <ul class="incoming">
-      {#each preview.changes as c}<li><span class="faint">{c.status}</span> {c.path}</li>{/each}
+      {#each preview.changes as c (c.path)}<li><span class="faint">{c.status}</span> {c.path}</li>{/each}
     </ul>
     {#if preview.conflicts.length}
       <h3>Changed again later</h3>

@@ -139,14 +139,17 @@
     color: var(--muted);
   }
 
+  /* Shown when the row is pointed at or tabbed into. Hidden with opacity,
+     not visibility, so keyboards and screen readers can still reach it. */
   .discard {
     font-size: var(--fs-xs);
     color: var(--faint);
-    visibility: hidden;
+    opacity: 0;
   }
 
-  .row:hover .discard {
-    visibility: visible;
+  .row:hover .discard,
+  .row:focus-within .discard {
+    opacity: 1;
   }
 
   .detail {

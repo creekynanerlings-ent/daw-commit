@@ -12,10 +12,13 @@
   import { short } from './format'
   import { app } from './state.svelte'
   import { bridge } from './bridge'
+  import { onArrows } from './arrows'
 
   let { onchange }: { onchange?: () => void } = $props()
 
   type Tab = 'changes' | 'history' | 'branches'
+  const TABS: Tab[] = ['changes', 'history', 'branches']
+  let tablist: HTMLElement
   const askedTab = new URLSearchParams(location.search).get('tab')
   let tab = $state<Tab>(askedTab === 'history' || askedTab === 'branches' ? askedTab : 'changes')
   let changes = $derived(app.status?.changes.length ?? 0)
@@ -67,17 +70,21 @@
   <div class="older-slot"><OlderVersionNotice /></div>
 {/if}
 
-<div class="tabs" role="tablist">
-  <button role="tab" aria-selected={tab === 'changes'} class:on={tab === 'changes'} onclick={() => (tab = 'changes')}>
-    Changes {#if changes}<span class="count">{changes}</span>{/if}
-  </button>
-  <button role="tab" aria-selected={tab === 'history'} class:on={tab === 'history'} onclick={() => (tab = 'history')}>History</button>
-  <button role="tab" aria-selected={tab === 'branches'} class:on={tab === 'branches'} onclick={() => (tab = 'branches')}>
-    Branches <span class="count soft">{app.branches.length}</span>
-  </button>
+<!-- Tabs (WAI-ARIA's pattern): Tab reaches the chosen one; arrow keys,
+     Home and End move between them. -->
+<div class="tabs" role="tablist" aria-label="Project" bind:this={tablist}>
+  {#each TABS as t (t)}
+    <button role="tab" id="tab-{t}" aria-controls="panel-{t}" aria-selected={tab === t} tabindex={tab === t ? 0 : -1}
+      class:on={tab === t} onclick={() => (tab = t)}
+      onkeydown={e => onArrows(e, [...tablist.querySelectorAll<HTMLElement>('[role=tab]')], i => (tab = TABS[i]))}>
+      {#if t === 'changes'}Changes {#if changes}<span class="count">{changes}</span>{/if}
+      {:else if t === 'history'}History
+      {:else}Branches <span class="count soft">{app.branches.length}</span>{/if}
+    </button>
+  {/each}
 </div>
 
-<div class="content">
+<div class="content" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
   {#if tab === 'changes'}
     <ChangesView />
   {:else if tab === 'history'}

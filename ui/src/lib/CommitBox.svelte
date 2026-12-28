@@ -29,14 +29,14 @@
 <form class="commit" class:compact onsubmit={submit}>
   <input
     aria-label="What changed"
-    placeholder={compact ? 'What changed? (Enter to commit)' : 'What changed? e.g. “new drum groove”'}
+    placeholder={compact ? 'What changed? (Enter to save)' : 'What changed? e.g. “new drum groove”'}
     bind:value={title}
     disabled={disabled || busy} />
   {#if !compact}
     <textarea aria-label="Details" placeholder="Details (optional)" rows="2" bind:value={details} disabled={disabled || busy}></textarea>
   {/if}
   <button class="primary" type="submit" disabled={disabled || busy || !title.trim()}>
-    {busy ? 'Committing…' : 'Commit'}
+    {busy ? 'Saving…' : 'Save version'}
   </button>
 </form>
 

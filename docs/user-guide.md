@@ -192,7 +192,7 @@ You do this once per song.
 
 7. The **Changes** tab opens and lists the files in your project. Save your
    first version: type a note like *"First version"* in **"What changed?"**
-   and press **Enter** (or click **Commit**). See [Save a version](#save-a-version).
+   and press **Enter** (or click **Save version**). See [Save a version](#save-a-version).
 
    ![The Changes tab right after tracking starts, listing the project's files](images/first-tracked.png)
 
@@ -245,14 +245,14 @@ something risky.
 
 3. Type a short note in **"What changed?"**, like *"new drum groove"*. There's
    a **Details** box under it if you want to write more.
-4. Press **Enter** (or click **Commit**).
+4. Press **Enter** (or click **Save version**).
 
-   ![A note typed in What changed?, with the Commit button highlighted](images/changes-note.png)
+   ![A note typed in What changed?, with the Save version button highlighted](images/changes-note.png)
 
 Your version is saved. A message at the bottom says so, and the version is
 now in the **History** tab.
 
-![Changes is empty again and a message says the version was committed](images/changes-committed.png)
+![Changes is empty again and a message says the version was saved](images/changes-committed.png)
 
 **Tip:** Short, clear notes make old versions easy to find later.
 "Louder chorus, new hi-hats" beats "stuff".
@@ -276,8 +276,12 @@ yours.
 ### Throwing away changes
 
 In the **Changes** tab you can **Discard** changes you don't want, to put the
-song back as it was in your last version. Be careful: discarded changes that
-were never saved as a version are gone.
+song back as it was in your last version. Point at a file (or press Tab to
+reach it) to see its **Discard** button.
+
+Changed your mind? The message that says it's discarded has an **Undo**
+button: it puts your changes back. Only the last discard can be undone, and
+only until you save a version, switch, or change those files again.
 
 ---
 
@@ -343,7 +347,8 @@ gives you three ways on:
 
 If you had unsaved changes when you went back, they wait under
 **Parked changes** in the **Changes** tab. **Bring here** brings them into
-where you are now; **Discard** throws them away.
+where you are now; **Discard** throws them away (with **Undo** in the
+message, in case you didn't mean to).
 
 ![Parked changes in the Changes tab: On main, 1 file, with Bring here and Discard](images/parked-changes.png)
 

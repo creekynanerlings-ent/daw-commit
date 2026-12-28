@@ -393,6 +393,55 @@ def test_discard(repo):
     assert not os.path.exists(os.path.join(repo.root, "new.txt"))
 
 
+def test_undo_discard_puts_back_what_it_threw_away(repo):
+    snap(repo, "a")
+    write(repo.root, "new.txt", "x")
+    write(repo.root, "Song.als", "edited")
+    changed = sorted(c.path for c in repo.status())
+    repo.discard_changes(repo.status())
+    assert_clean(repo)
+    repo.undo_discard()
+    assert sorted(c.path for c in repo.status()) == changed
+    assert read(repo.root, "new.txt") == "x" and read(repo.root, "Song.als") == "edited"
+    with pytest.raises(R3VError, match="no discard to take back"):
+        repo.undo_discard()
+
+
+def test_undo_discard_brings_a_deleted_file_back_to_deleted(repo):
+    snap(repo, "a")
+    os.remove(os.path.join(repo.root, "Song.als"))
+    repo.discard_changes(repo.status())
+    assert os.path.exists(os.path.join(repo.root, "Song.als"))
+    repo.undo_discard()
+    assert not os.path.exists(os.path.join(repo.root, "Song.als"))
+
+
+def test_undo_discard_refuses_when_changed_again_or_moved_on(repo):
+    snap(repo, "a")
+    write(repo.root, "new.txt", "x")
+    repo.discard_changes(repo.status())
+    write(repo.root, "new.txt", "y")
+    with pytest.raises(R3VError, match="new.txt changed again"):
+        repo.undo_discard()
+    repo.undo_discard(force=True)
+    assert read(repo.root, "new.txt") == "x"
+    repo.discard_changes(repo.status())
+    write(repo.root, "other.txt", "z")
+    snap(repo, "b")
+    with pytest.raises(R3VError, match="another version or branch"):
+        repo.undo_discard()
+
+
+def test_discard_without_keep_leaves_the_last_undo(repo):
+    snap(repo, "a")
+    write(repo.root, "new.txt", "x")
+    repo.discard_changes(repo.status())
+    write(repo.root, "Song.als", "resaved")
+    repo.discard_changes(repo.status(), keep=False)
+    repo.undo_discard()
+    assert read(repo.root, "new.txt") == "x"
+
+
 def test_go_reads_and_writes_same_layout(repo):
     """What R3V finds where: HEAD, snapshots, trees, objects, index.bin."""
     m = snap(repo, "a")

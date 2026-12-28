@@ -45,6 +45,15 @@ AUTO_NUMBER_RE = re.compile(r"^\d+-")
 NONE = ""
 
 
+# The set-wide sections, as people know them in Live.
+SECTION_LABELS = {
+    "main": "Main track",
+    "transport": "Transport",
+    "locators": "Locators",
+    "scenes": "Scenes",
+    "grooves": "Groove pool",
+}
+
 @dataclass
 class Conflict:
     """A merge unit both sides changed differently, and how it was settled.
@@ -238,7 +247,8 @@ class _Merger:
         """Adds a line to the merge's log."""
         self.result.log.append(msg)
 
-    def conflict(self, key: str, unit: str, description: str, resolution: str) -> None:
+    def conflict(self, key: str, unit: str, description: str, resolution: str,
+                 setting: str = "", ours_value: str = "", theirs_value: str = "") -> None:
         """Records a conflict and the resolution it got.
 
         Args:
@@ -246,8 +256,12 @@ class _Merger:
             unit: The unit, for people.
             description: What both sides did.
             resolution: The side taken.
+            setting: The one setting it's about, if it's one (e.g. ``Tempo``).
+            ours_value: That setting on our side, for people.
+            theirs_value: That setting on their side, for people.
         """
-        self.result.conflicts.append(Conflict(key, unit, description, resolution, self.choice(key) == "fail"))
+        self.result.conflicts.append(Conflict(key, unit, description, resolution, self.choice(key) == "fail",
+                                              setting, ours_value, theirs_value))
 
     def choice(self, key: str) -> str:
         """The strategy for one conflict."""
@@ -375,7 +389,14 @@ class _Merger:
             if decision == "conflict":
                 key = "section:" + sec.name
                 decision = self.resolve(key)
-                self.conflict(key, sec.name, "changed on both sides", decision)
+                label = SECTION_LABELS.get(sec.name, sec.name)
+                ours_tempo, their_tempo = self.ours.tempo(), self.theirs.tempo()
+                if sec.name == "main" and ours_tempo != their_tempo:
+                    # (the tempo lives on the main track: say it, with both values)
+                    self.conflict(key, label, "both changed the tempo", decision,
+                                  "Tempo", f"{ours_tempo} BPM", f"{their_tempo} BPM")
+                else:
+                    self.conflict(key, label, f"both changed the {label.lower()}", decision)
             elif decision == "theirs":
                 self.log(f"{sec.name}: took theirs")
             if decision == "theirs":

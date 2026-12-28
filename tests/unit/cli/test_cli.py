@@ -12,7 +12,7 @@ from dawcommit.cli import main as climain
 from dawcommit.cli import output as o
 from dawcommit.platform import livecheck
 
-from ...conftest import LIVE, write
+from ...conftest import LIVE, read, write
 
 
 def run(*args, folder=None) -> tuple[int, str, str]:
@@ -249,8 +249,12 @@ def test_discard_and_verify_and_export(proj, tmp_path):
     code, r = js("discard", "--preview", folder=proj)
     assert r["result"]["discarded"] == [{"path": "junk.txt", "status": "added"}] and os.path.exists(
         os.path.join(proj, "junk.txt"))
+    code, r = js("discard", folder=proj)
+    assert r["result"]["can_undo"] and not os.path.exists(os.path.join(proj, "junk.txt"))
+    code, r = js("discard", "--undo", folder=proj)
+    assert code == 0 and r["result"] == {"undone": True, "paths": ["junk.txt"]}
+    assert read(proj, "junk.txt") == "x"
     js("discard", folder=proj)
-    assert not os.path.exists(os.path.join(proj, "junk.txt"))
     code, r = js("verify", folder=proj)
     assert code == 0 and r["result"]["open_problems"] == 0 and r["result"]["versions"] == 1
     out = tmp_path / "copy"
@@ -578,6 +582,9 @@ def test_parked_on_an_older_version_by_branch_at_version(proj):
     code, out, _ = run("parked", "discard", "main@HEAD~1", folder=proj)
     assert code == 0 and "discarded the changes parked on main@HEAD~1" in out
     assert js("parked", folder=proj)[1]["result"]["parked"] == []
+    code, r = js("parked", "restore", "main@HEAD~1", folder=proj)
+    assert code == 0 and r["result"]["op"] == "restore"
+    assert len(js("parked", folder=proj)[1]["result"]["parked"]) == 1
 
 
 def test_discard_only_the_paths_named(proj):

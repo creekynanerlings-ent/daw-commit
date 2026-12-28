@@ -37,7 +37,7 @@ const APP_WORDS: Record<string, (e: ApiError) => [string, string]> = {
     e.set ? `“${e.set.replace(/\.als$/i, '')}” is open in Live.` : 'A set of this project is open in Live.',
     'Save it, then open another set in Live (File › New Live Set) and try again: Live would save over the files.',
   ],
-  unsaved_changes: () => ['You have changes that aren’t committed yet.', 'Commit them (or discard them) first.'],
+  unsaved_changes: () => ['You have changes you haven’t saved as a version yet.', 'Save a version (or discard them) first.'],
   project_busy: () => ['DAW Commit is busy with this project.', 'Try again in a moment.'],
   on_older_version: () => ['You’re on an older version.', 'Go back to the latest version first (History).'],
   changes_parked_here: () => ['There are parked changes on this version.', 'Bring them back or discard them first (Changes).'],
@@ -98,7 +98,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, params: Record<stri
   try {
     res = await fetcher(url, init)
   } catch {
-    throw new ApiError(0, { code: 'unreachable', message: "Can't reach DAW Commit: is `dcm serve` running?" })
+    throw new ApiError(0, { code: 'unreachable', message: 'Can’t reach DAW Commit’s engine.' })
   }
   let body: any
   try {
@@ -152,8 +152,10 @@ export const api = {
     call<UndoResult>('POST', 'undo', { project, ref, ...opts }),
   bringParked: (project: string, place: string) => call('POST', 'parked', { project, op: 'bring', place }),
   discardParked: (project: string, place: string) => call('POST', 'parked', { project, op: 'discard', place }),
+  restoreParked: (project: string, place: string) => call('POST', 'parked', { project, op: 'restore', place }),
+  undoDiscard: (project: string) => call<{ undone: boolean; paths: string[] }>('POST', 'discard', { project, undo: true }),
   discard: (project: string, paths: string[] = [], force = false) =>
-    call<{ discarded: Change[] }>('POST', 'discard', { project, paths, force }),
+    call<{ discarded: Change[]; can_undo?: boolean }>('POST', 'discard', { project, paths, force }),
   /** Just the set: done when it answers. collect: a job copying in the background. */
   backup: (project: string, ref: string, collect: boolean) =>
     call<BackupResult | BackupJob>('POST', 'backup', { project, ref, collect }),

@@ -3,6 +3,7 @@
   import ProjectMain from './lib/ProjectMain.svelte'
   import Sidebar from './lib/Sidebar.svelte'
   import Toasts from './lib/Toasts.svelte'
+  import ConfirmDialog from './lib/ConfirmDialog.svelte'
   import { app } from './lib/state.svelte'
 
   // ?view=plugin: the VST3's window (one project, the plugin's); else the
@@ -50,6 +51,7 @@
     </main>
   </div>
 {/if}
+<ConfirmDialog />
 <Toasts />
 
 <style>

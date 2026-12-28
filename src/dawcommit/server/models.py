@@ -113,6 +113,7 @@ class Discard(ProjectBody):
     """POST /api/discard: the paths to throw away (none: all)."""
 
     paths: list[str] = []
+    undo: bool = False  # put back what the last discard threw away
     force: bool = False
 
 

@@ -191,9 +191,35 @@ def test_bring_and_discard_parked(repo):
     repo.switch_branch("main")
     p = repo.parked_at("idea", "")
     repo.discard_parked("idea", "")
-    assert repo.parked_sets() == [] and not repo.has_snapshot(p["version"])
+    assert repo.parked_sets() == [] and repo.has_snapshot(p["version"])  # kept for Undo
     with pytest.raises(R3VError, match="nothing is parked"):
         repo.discard_parked("idea", "")
+    # Undo: they're parked again, and come back like any.
+    with pytest.raises(R3VError, match="no discarded parked changes from there"):
+        repo.restore_parked("main", "")
+    repo.restore_parked("idea", "")
+    assert repo.parked_at("idea", "")["version"] == p["version"] and repo.discarded_parked() is None
+    # Only the last ones thrown away are kept: the ones before go for good.
+    repo.discard_parked("idea", "")
+    repo.switch_branch("idea")
+    write(repo.root, "draft.txt", "third time")
+    repo.switch_branch("main")
+    q = repo.parked_at("idea", "")
+    repo.discard_parked("idea", "")
+    assert not repo.has_snapshot(p["version"]) and repo.has_snapshot(q["version"])
+
+
+def test_restore_parked_refuses_a_taken_place(repo):
+    snap(repo, "a")
+    repo.create_branch("idea")
+    write(repo.root, "draft.txt", "one")
+    repo.switch_branch("main")
+    repo.discard_parked("idea", "")
+    repo.switch_branch("idea")
+    write(repo.root, "draft.txt", "two")
+    repo.switch_branch("main")
+    with pytest.raises(ParkedHere):
+        repo.restore_parked("idea", "")
 
 
 def test_parked_brought_back_merged(repo):

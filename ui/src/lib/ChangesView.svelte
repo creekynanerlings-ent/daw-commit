@@ -10,14 +10,17 @@
   let older = $derived(app.status?.on_older_version ?? false)
 
   async function commit(title: string, details: string) {
-    await app.act('Committing', () => api.commit(app.project, title, details), r =>
-      r.saved ? `Committed ${short(r.saved.id)} · ${title}` : 'Nothing changed since the last version')
+    await app.act('Saving a version', () => api.commit(app.project, title, details), r =>
+      r.saved ? `Saved version ${short(r.saved.id)} · ${title}` : 'Nothing changed since the last version')
   }
 
+  // No "Are you sure?" for discards: they can be taken back (Undo in the
+  // message), which people read; a question they learn to click through.
   async function discard(c: Change) {
-    if (!confirm(`Throw away your changes to ${c.path}? This can't be undone.`)) return
-    await app.act('Discarding', () => api.discard(app.project, [c.path]), () => `Discarded ${c.path}`,
-      { action: 'discard', body: { paths: [c.path] } })
+    const r = await app.act('Discarding', () => api.discard(app.project, [c.path]), undefined,
+      { action: 'discard', body: { paths: [c.path] } }).catch(() => undefined)
+    if (r?.can_undo) app.discarded(`Discarded your changes to ${c.path}`)
+    else if (r) app.toast('ok', `Discarded ${c.path}`)
   }
 
   async function bring(place: string) {
@@ -26,9 +29,9 @@
   }
 
   async function dropParked(place: string) {
-    if (!confirm('Throw these parked changes away? This can\'t be undone.')) return
-    await app.act('Discarding parked changes', () => api.discardParked(app.project, place), () => 'Parked changes discarded',
-      { action: 'parked', body: { op: 'discard', place } })
+    const r = await app.act('Discarding parked changes', () => api.discardParked(app.project, place), undefined,
+      { action: 'parked', body: { op: 'discard', place } }).catch(() => undefined)
+    if (r !== undefined) app.discardedParked(place)
   }
 </script>
 
@@ -54,7 +57,7 @@
     <div class="card">
       <h3>Parked changes</h3>
       <p class="muted small">Changes you had when you went to another branch or version: they wait for you there.</p>
-      {#each app.status.parked as p}
+      {#each app.status.parked as p (p.branch + '@' + (p.at ?? ''))}
         {@const place = p.at ? `${p.branch}@${p.at}` : p.branch}
         <div class="parked">
           <span>On <b>{p.branch}</b>{p.at ? ` @ ${short(p.at)}` : ''} · {p.files} file{p.files === 1 ? '' : 's'}</span>

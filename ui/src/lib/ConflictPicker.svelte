@@ -2,6 +2,7 @@
   // What both sides changed differently, grouped by track: one row per
   // setting with each side's value, a button per side to pick it. Shared by
   // merging (a branch each side) and undoing a version (current vs back).
+  import { onArrows } from './arrows'
   import type { Choice, Conflict } from './types'
 
   let {
@@ -54,12 +55,19 @@
         {#if g.file !== g.unit}<span class="faint small">{g.file}</span>{/if}
       </div>
       {#each g.items as c (c.key)}
+        {@const options = sides(c)}
         <div class="row">
           <div class="what small">{c.setting || c.description}</div>
+          <!-- Radio buttons (WAI-ARIA's pattern): Tab reaches the chosen one
+               (or the first), arrow keys move the choice. -->
           <div class="choices" role="radiogroup" aria-label={`${g.unit}: ${c.setting || c.description}`}>
-            {#each sides(c) as s}
-              <button class="side" class:picked={choices[c.key] === s.choice} role="radio"
-                aria-checked={choices[c.key] === s.choice} onclick={() => (choices[c.key] = s.choice)}>
+            {#each options as s, i (s.choice)}
+              {@const picked = choices[c.key] === s.choice}
+              <button class="side" class:picked role="radio" aria-checked={picked}
+                tabindex={picked || (i === 0 && !options.some(o => o.choice === choices[c.key])) ? 0 : -1}
+                onclick={() => (choices[c.key] = s.choice)}
+                onkeydown={e => onArrows(e, [...(e.currentTarget.parentElement as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')],
+                  j => (choices[c.key] = options[j].choice))}>
                 <span class="label">{s.label}</span>
                 {#if s.value}<span class="value mono">{s.value}</span>{/if}
               </button>

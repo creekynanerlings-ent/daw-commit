@@ -133,7 +133,7 @@ def test_puts_back_sets_live_only_resaved(tmp_path, monkeypatch):
     h, root = _setup(tmp_path, monkeypatch, live, run)
     h.start(root, "switch", {"branch": "main"})
     _wait(h, root)
-    assert ["-C", root, "discard", "Song.als"] in run.calls  # only the one without a change of its own
+    assert ["-C", root, "discard", "--no-keep", "Song.als"] in run.calls  # only the one without a change of its own
 
 
 def test_action_fails_still_reopens(tmp_path, monkeypatch):

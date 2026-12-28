@@ -63,6 +63,8 @@ class Session:
         r = self.repo
         id = r.unfinished_switch()
         if not id:
+            if r.finish_branch_switch():
+                out.extra["recovered"] = {"action": "switched", "branch": r.branch_name(), "version": r.head()}
             return
         changed = r.changed_since_switch()
         if changed:
@@ -71,6 +73,7 @@ class Session:
                                        "hint": o.HINTS["switch_unfinished"]}
             return
         notes = r.recover_switch()
+        r.finish_branch_switch()  # (put back: only its record goes)
         out.extra["recovered"] = {"action": "restored", "version": r.head(), "changes": id.startswith("work "),
                                   "relinked": notes}
 

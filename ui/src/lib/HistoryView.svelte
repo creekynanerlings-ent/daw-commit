@@ -109,7 +109,7 @@
         </button>
       </li>
     {:else}
-      <li class="muted empty">No versions yet: commit your first one.</li>
+      <li class="muted empty">No versions yet: save your first one from the Changes tab.</li>
     {/each}
   </ol>
   </div>
@@ -289,8 +289,12 @@
     margin-left: 6px;
     padding: 0 6px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent);
-    color: var(--c, var(--accent-text));
+    /* The branch's lane colour as the outline and a tint; the name in the
+       text colour, which reads on any tint (the lane colour on its own
+       tint doesn't reach 4.5:1). */
+    background: color-mix(in srgb, var(--c, var(--accent)) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 60%, transparent);
+    color: var(--text);
   }
 
   .tag.here {

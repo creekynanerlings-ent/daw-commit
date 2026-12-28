@@ -28,7 +28,8 @@
   }
 
   async function archive(b: string) {
-    if (!confirm(`Put ${b} away? Its versions stay; you can bring it back with dcm branch unarchive.`)) return
+    if (!(await app.confirm({ title: `Put ${b} away?`, yes: 'Put it away',
+      text: 'It’s taken off the list of branches. Its versions are kept.' }))) return
     await app.act('Archiving', () => api.archiveBranch(app.project, b), () => `Archived ${b}`)
   }
 
@@ -45,7 +46,7 @@
   </form>
   <p class="muted small">
     A branch is a place to try something: it starts from the version you're on and takes your changes with it.
-    Switching back parks what you haven't committed until you return.
+    Switching back parks what you haven't saved as a version until you return.
   </p>
   {/if}
 
@@ -67,7 +68,7 @@
               title={older ? needLatest : undefined}>Switch</button>
             <button onclick={() => (merging = b.name)} disabled={!!app.working || !b.head || older}
               title={older ? needLatest : undefined}>Merge into {app.branch}</button>
-            {#if b.name !== 'main'}<button class="ghost" title="Archive" onclick={() => archive(b.name)}>⋯</button>{/if}
+            {#if b.name !== 'main'}<button class="ghost" title="Put {b.name} away" aria-label="Put {b.name} away" onclick={() => archive(b.name)}>⋯</button>{/if}
         {/if}
         </div>
       </li>

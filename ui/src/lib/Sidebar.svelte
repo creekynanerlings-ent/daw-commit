@@ -23,7 +23,9 @@
   }
 
   async function remove(p: string) {
-    if (!confirm('Take this project off the list? Its folder and versions stay as they are.')) return
+    const name = app.projects.find(x => x.path === p)?.name ?? p
+    if (!(await app.confirm({ title: `Take ${name} off the list?`, yes: 'Take it off',
+      text: 'Its folder and its versions stay as they are. You can add it again any time.' }))) return
     app.projects = await api.removeProject(p)
     if (app.project === p) await app.open(app.projects.find(x => !x.missing)?.path ?? '')
   }
@@ -49,8 +51,8 @@
   {#if adding}
     <form class="add" onsubmit={add}>
       <input bind:value={path} placeholder="/Users/you/Music/My Song Project" aria-label="Project folder" />
-      <label class="faint small"><input type="checkbox" bind:checked={init} /> Start tracking it (dcm init)</label>
-      {#if error}<div class="error small">{error}</div>{/if}
+      <label class="faint small"><input type="checkbox" bind:checked={init} /> Start tracking it</label>
+      {#if error}<div class="error small" role="alert">{error}</div>{/if}
       <div class="row">
         <button type="button" onclick={() => ((adding = false), (error = ''))}>Cancel</button>
         <button class="primary" type="submit" disabled={!path.trim()}>Add</button>
