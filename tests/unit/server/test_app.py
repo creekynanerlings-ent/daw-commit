@@ -606,3 +606,28 @@ def test_slow_commands_dont_hold_up_others(client, proj, monkeypatch):
     gate.set()
     waiting.join(10)
     assert out == [200]
+
+
+def test_tags_notes_and_todos(client, proj):
+    status, r = client.post("/api/commit", {"project": proj, "message": "First", "next": "-3 dB on the kick"})
+    assert status == 200 and r["result"]["saved"]["todos"] == [{"text": "-3 dB on the kick", "done": False}]
+    # (text starting with "-" is text, not an option)
+    status, r = client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "--remove"})
+    assert status == 200 and r["result"]["tags"] == ["--remove"]
+    status, r = client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "--remove", "remove": True})
+    assert status == 200 and "tags" not in r["result"]
+    client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "Demo"})
+    status, r = client.post("/api/note", {"project": proj, "ref": "Demo", "text": "- kick too loud\nsecond line"})
+    assert status == 200 and r["result"]["note"] == "- kick too loud\nsecond line"
+    status, r = client.post("/api/todo", {"project": proj, "ref": "HEAD", "op": "done", "arg": "1"})
+    assert status == 200 and r["result"]["todos"][0]["done"] is True
+    status, r = client.get("/api/tags", project=proj)
+    assert [t["name"] for t in r["result"]["tags"]] == ["Demo"] and "Master" in r["result"]["suggested"]
+    status, r = client.get("/api/log", project=proj, tag="Demo")
+    assert [v["note"] for v in r["result"]["versions"]] == ["- kick too loud\nsecond line"]
+    status, r = client.post("/api/note", {"project": proj, "ref": "HEAD", "text": "  "})
+    assert status == 200 and "note" not in r["result"]
+    status, r = client.post("/api/todo", {"project": proj, "ref": "HEAD", "op": "explode", "arg": "1"})
+    assert status == 400
+    status, r = client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": ""})
+    assert status == 400

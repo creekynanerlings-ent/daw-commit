@@ -457,9 +457,10 @@ def create_app(api: API) -> FastAPI:
         return _cli(_project(project), "status")
 
     @app.get("/api/log")
-    def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "") -> Response:
-        """dcm log: the versions (n: how many; all: of every branch; or of one branch)."""
-        args = ["log", *(["-n", str(n)] if n else []), *(["--all"] if all else []), *([branch] if branch else [])]
+    def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "", tag: str = "") -> Response:
+        """dcm log: the versions (n: how many; all: of every branch; or of one branch; tag: only those with it)."""
+        args = ["log", *(["-n", str(n)] if n else []), *(["--all"] if all else []), *(["--tag", tag] if tag else []),
+                *([branch] if branch else [])]
         return _cli(_project(project), *args)
 
     @app.get("/api/branches")
@@ -493,6 +494,11 @@ def create_app(api: API) -> FastAPI:
         """dcm log --file: the versions that changed one file."""
         return _cli(_project(project), "log", "--file", file)
 
+    @app.get("/api/tags")
+    def tags(project: str = "") -> Response:
+        """dcm tag: the milestone tags, and the ones the app suggests."""
+        return _cli(_project(project), "tag")
+
     @app.get("/api/check")
     def check(project: str = "") -> Response:
         """dcm check: the project check (missing samples, files outside it, sizes)."""
@@ -510,7 +516,30 @@ def create_app(api: API) -> FastAPI:
         args = ["commit"]
         for x in msgs:
             args += ["-m", x]
+        if body.next.strip():
+            args.append("--next=" + body.next)
         return _cli(project, *args, *body.paths)
+
+    @app.post("/api/tag")
+    def tag(body: m.Tag) -> Response:
+        """dcm tag: a milestone tag on a version, or taken off."""
+        project = _project(body.project)
+        # (text from the page goes after "--": one starting with "-" is never taken for an option)
+        return _cli(project, "tag", *(["--remove"] if body.remove else []), "--", body.ref, body.name)
+
+    @app.post("/api/note")
+    def note(body: m.Note) -> Response:
+        """dcm note: sets a version's note (or removes it)."""
+        project = _project(body.project)
+        if not body.text.strip():
+            return _cli(project, "note", "--clear", "--", body.ref)
+        return _cli(project, "note", "--", body.ref, body.text)
+
+    @app.post("/api/todo")
+    def todo(body: m.Todo) -> Response:
+        """dcm todo: a version's to-dos."""
+        project = _project(body.project)
+        return _cli(project, "todo", "--", body.ref, body.op, body.arg)
 
     @app.post("/api/branch")
     def branch(body: m.BranchOp) -> Response:

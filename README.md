@@ -26,6 +26,13 @@ dcm show HEAD~1                   # what a version changed, file by file
 dcm diff                          # what changed in each file
 dcm check                         # sets, the Live that saved them, plugins, where samples are
 
+dcm tag HEAD "Sent to label"      # a milestone tag (kept beside the history: no version changes)
+dcm log --tag Mix                 # only the versions with that tag
+dcm goto Master                   # a tag names its newest version, anywhere a version goes
+dcm note HEAD "kick too loud"     # a version's note (dcm note HEAD: show it, with the to-dos)
+dcm todo HEAD add "new bridge"    # and its to-dos: add, done N, undone N, remove N
+dcm commit -m "mix 2" --next "tame the kick"   # what to try next: the new version's first to-do
+
 dcm branch new chorus-idea        # try something on a branch (changes come along)
 dcm switch main                   # back to main: changes on the branch are parked
 dcm merge chorus-idea             # merge it in: sets merged setting by setting

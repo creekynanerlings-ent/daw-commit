@@ -7,11 +7,12 @@ from typing import Any
 
 from ..diff.textdiff import hunks as text_hunks
 from ..diff.textdiff import split as text_split
-from ..project import Repo
+from ..project import LabelsError, Repo
 from ..project.repo import is_set
 from ..store import manifest as mf
 from ..store.manifest import short
 from . import output as o
+from .labeling import labels_json
 from .session import Session
 
 
@@ -207,6 +208,10 @@ def cmd_log(args, out: o.Out) -> int:
             versions = r.first_parent(r.latest())
         else:
             versions = r.log()
+        labels, labels_problem = _labels(r)
+        if args.tag:
+            tagged = set(r.tagged(args.tag))
+            versions = [m for m in versions if m.id in tagged]
         if args.n > 0:
             versions = versions[: args.n]
         vs = []
@@ -214,6 +219,7 @@ def cmd_log(args, out: o.Out) -> int:
             v = o.version_json(m)
             if m.id in at:
                 v["branches"] = sorted(at[m.id])
+            v.update(labels_json(labels.get(m.id, {})))
             ps = m.parents or []
             if args.first_parent and len(ps) > 1:
                 v["merged_count"] = len(r.incoming(ps[0], ps[1]))  # a merge, listed alone: how many versions it brought in
@@ -222,13 +228,27 @@ def cmd_log(args, out: o.Out) -> int:
         def text():
             for m in versions:
                 tags = f" [{', '.join(sorted(at[m.id]))}]" if m.id in at else ""
+                milestones = labels.get(m.id, {}).get("tags", [])
+                tags += f" ({', '.join(milestones)})" if milestones else ""
                 here = " <- you are here" if m.id == r.head() else ""
                 out.text(f"{short(m.id)}  {m.time}  {m.author}{tags}{here}")
                 for l in m.message.split("\n"):
                     out.text("    " + l)
 
-        out.result("log", {"versions": vs}, text)
+        res: dict = {"versions": vs}
+        if labels_problem:
+            res["warnings"] = [labels_problem]
+        out.result("log", res, text)
     return 0
+
+
+def _labels(r) -> tuple[dict, dict | None]:
+    """Every version's labels, and a warning when labels.json can't be read
+    (history still shows, without them)."""
+    try:
+        return r.labels(), None
+    except LabelsError as e:
+        return {}, {"code": "labels_unreadable", "message": str(e)}
 
 
 def _file_log(args, out: o.Out) -> int:
@@ -280,7 +300,8 @@ def cmd_show(args, out: o.Out) -> int:
     with Session(args, out, False, "show") as r:
         m = r.load(r.resolve(args.ref))
         changes = r.version_changes(m.id)
-        res = {"version": o.version_json(m), "changes": [o.change_json(c) for c in changes]}
+        res = {"version": {**o.version_json(m), **labels_json(r.labels_of(m.id))},
+               "changes": [o.change_json(c) for c in changes]}
 
         def text():
             out.text(f"{short(m.id)}  {m.time}  {m.author}")

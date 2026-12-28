@@ -19,6 +19,7 @@ ACTIONS = {
     "backup": ["backup", "idea", "--collect"],
     "switch": ["switch", "idea"],
     "discard": ["discard"],
+    "tag": ["tag", "HEAD", "Master"],
 }
 
 MOST = 30
@@ -47,7 +48,7 @@ def _leftovers(root: str) -> list[str]:
 def test_disk_full_part_way(template, tmp_path, action):
     first = project.copy(template, str(tmp_path / "count"))
     n = steps(lambda: must(first, *ACTIONS[action]), "full")
-    assert n > 2, n
+    assert n >= 1, n
     for i in points(n, MOST):
         root = str(tmp_path / f"{i}")
         p = project.copy(template, root)

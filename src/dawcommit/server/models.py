@@ -8,7 +8,7 @@ checked types. A required text field that is missing or empty is answered
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -54,6 +54,7 @@ class Commit(ProjectBody):
 
     message: str = ""
     details: str = ""
+    next: str = ""  # what to try next: the new version's first to-do
     paths: list[str] = []
 
 
@@ -115,6 +116,29 @@ class Discard(ProjectBody):
     paths: list[str] = []
     undo: bool = False  # put back what the last discard threw away
     force: bool = False
+
+
+class Tag(ProjectBody):
+    """POST /api/tag: a milestone tag on a version (remove: take it off)."""
+
+    ref: str = required()
+    name: str = required()
+    remove: bool = False
+
+
+class Note(ProjectBody):
+    """POST /api/note: a version's note ("" removes it)."""
+
+    ref: str = required()
+    text: str = ""
+
+
+class Todo(ProjectBody):
+    """POST /api/todo: add TEXT, or done/undone/remove N (from 1)."""
+
+    ref: str = required()
+    op: Literal["add", "done", "undone", "remove"]
+    arg: str = required()
 
 
 class Keep(ProjectBody):

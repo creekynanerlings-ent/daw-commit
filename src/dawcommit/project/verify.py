@@ -76,6 +76,12 @@ def verify(r) -> dict:
             folder_only += 1
         else:
             problem("missing_file", h, path, "neither stored nor in the project folder")
+    from .labels import LABELS_FILE, LabelsError
+
+    try:
+        r.labels()
+    except LabelsError as e:
+        problem("labels", "", LABELS_FILE, str(e))
     for name, head in r.branch_heads().items():
         if head and not r.has_snapshot(head):
             problem("branch", head, name, f"branch {name}'s latest version is missing")

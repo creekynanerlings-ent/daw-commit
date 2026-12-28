@@ -22,6 +22,7 @@ ACTIONS = {
     "switch": ["switch", "idea"],
     "merge": ["merge", "idea"],
     "discard": ["discard"],
+    "tag": ["tag", "HEAD", "Master"],
 }
 
 MOST = 30  # points tried per action (all with DCM_STRESS=full)
@@ -52,6 +53,9 @@ def _after(p, action):
         assert code == 0 or dcm(p, "status")[1]["result"]["changes"] == []
     elif action == "merge":
         must(p, "merge", "idea")
+    elif action == "tag":
+        must(p, "tag", "HEAD", "Master")
+        assert "Master" in must(p, "note", "HEAD")["result"]["tags"]
     check_sound(p)
 
 
