@@ -7,7 +7,7 @@ import type { BackupJob, BackupResult, Branch, HandOff, Live, Move, Project, Sta
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
-  action: 'switch' | 'goto' | 'merge' | 'undo' | 'parked' | 'discard' | 'branch'
+  action: 'switch' | 'goto' | 'merge' | 'undo' | 'parked' | 'discard' | 'restore' | 'branch'
   body: Record<string, unknown>
 }
 
@@ -25,6 +25,8 @@ export function saveAdvice(action: Handover['action'] | string): { pick: 'save' 
   switch (action) {
     case 'discard':
       return { pick: 'dont', why: 'You’re throwing those changes away, so there’s nothing to keep.' }
+    case 'restore':
+      return { pick: 'save', why: 'What the set is now is kept: Undo in the message brings it back. Nothing is lost.' }
     case 'merge':
       return { pick: 'save', why: 'Anything you changed since your last save is combined with the merge. Nothing is lost.' }
     case 'undo':
@@ -276,6 +278,7 @@ export class AppState {
     } finally {
       this.working = ''
       await this.refresh()
+      void this.loadProjects() // (the list says where each project is at)
     }
   }
 
@@ -315,6 +318,7 @@ export class AppState {
     if (!h) return
     await api.liveActionState(this.project, true).catch(() => null)
     if (h.state === 'done' && h.action === 'discard' && h.result?.result?.can_undo) this.discarded('Discarded')
+    else if (h.state === 'done' && h.action === 'restore') this.discarded('Restored from that version')
     else if (h.state === 'done') this.toast('ok', AppState.handOffNote(h))
     else if (h.state === 'cancelled') this.toast('info', h.message)
     else this.toast('error', h.message || 'That didn’t work')

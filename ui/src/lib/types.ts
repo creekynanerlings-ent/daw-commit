@@ -14,6 +14,9 @@ export interface Version {
   tags?: string[] // milestones: "Demo", "Mix", "Master", ...
   note?: string
   todos?: Todo[]
+  star?: boolean
+  hidden?: boolean // hidden from history (nothing is deleted)
+  summary?: string // what it changed, in one line (once worked out)
 }
 
 export interface Todo {
@@ -27,6 +30,8 @@ export interface Labels {
   tags?: string[]
   note?: string
   todos?: Todo[]
+  star?: boolean
+  hidden?: boolean
 }
 
 export interface Tags {
@@ -156,6 +161,12 @@ export interface Project {
   path: string
   name: string
   missing: boolean
+  // Where it's at (when it could be read):
+  branch?: string
+  last?: { time: string; message: string } // its latest version
+  tag?: string // its newest milestone tag
+  todos?: number // open to-dos on the version it's on
+  changes?: number // files changed since that version
 }
 
 export interface Live {

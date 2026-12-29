@@ -27,7 +27,10 @@
     try {
       // (the first version has nothing before it: it added everything)
       const [shown, diff] = await Promise.all([
-        api.show(app.project, v.id).then(r => r.changes, () => null),
+        api.show(app.project, v.id).then(r => {
+          if (r.version.summary) summaries = { ...summaries, [v.id]: r.version.summary }
+          return r.changes
+        }, () => null),
         v.parents.length ? api.diff(app.project, v.parents[0], v.id).catch(() => []) : Promise.resolve([] as DiffFile[]),
       ])
       if (selected?.id !== v.id) return
@@ -51,12 +54,72 @@
   // The tree: every branch (or just this one), lanes beside the versions.
   let every = $state(true)
   let milestones = $state(false) // only the versions with a milestone tag
+  let starredOnly = $state(false)
+  let showHidden = $state(false) // hidden versions too (dimmed)
   let scoped = $derived(every && app.allVersions.length ? app.allVersions : app.versions)
-  let shown = $derived(milestones ? scoped.filter(v => v.tags?.length) : scoped)
   let anyTagged = $derived(scoped.some(v => v.tags?.length))
+  let anyStarred = $derived(scoped.some(v => v.star))
+  let hiddenCount = $derived(scoped.filter(v => v.hidden).length)
   $effect(() => {
     if (!anyTagged) milestones = false
+    if (!anyStarred) starredOnly = false
+    if (!hiddenCount) showHidden = false
   })
+
+  // Finding a version: words (the engine looks in names, details, notes,
+  // tags, to-dos and summaries), and when it was saved.
+  let query = $state('')
+  let matched = $state<Set<string> | null>(null) // the versions the words match (null: no search)
+  $effect(() => {
+    const q = query.trim()
+    const project = app.project
+    const all = every
+    void app.versions // (again after a save, or a tag or note changed)
+    if (!q) {
+      matched = null
+      return
+    }
+    const t = setTimeout(() => {
+      api.log(project, { search: q, all, n: 1000 }).then(vs => {
+        if (query.trim() === q && app.project === project) matched = new Set(vs.map(v => v.id))
+      }, () => {})
+    }, 250)
+    return () => clearTimeout(t)
+  })
+  let when = $state<'any' | 'week' | 'month' | 'pick'>('any')
+  let since = $state('') // YYYY-MM-DD, with "Pick dates…"
+  let until = $state('')
+  const day = (t: string) => {
+    const d = new Date(t)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  function inTime(v: Version): boolean {
+    if (when === 'any') return true
+    if (when === 'pick') {
+      const d = day(v.time)
+      return (!since || d >= since) && (!until || d <= until)
+    }
+    return app.now.getTime() - new Date(v.time).getTime() <= (when === 'week' ? 7 : 30) * 86_400_000
+  }
+  let filtering = $derived(milestones || starredOnly || when !== 'any' || !!query.trim())
+  let shown = $derived(scoped.filter(v =>
+    (showHidden || !v.hidden || v.id === here) && (!milestones || v.tags?.length) && (!starredOnly || v.star)
+    && (matched === null || !query.trim() || matched.has(v.id)) && inTime(v)))
+  let summaries = $state<Record<string, string>>({}) // worked out when a version is opened
+  const summaryOf = (v: Version) => v.summary ?? summaries[v.id] ?? ''
+
+  async function mark(v: Version, what: 'star' | 'hide', on: boolean) {
+    const verb = what === 'star' ? (on ? 'Starring it' : 'Taking the star off') : on ? 'Hiding it' : 'Showing it again'
+    await app.act(verb, () => (what === 'star' ? api.star : api.hide)(app.project, v.id, !on),
+      what === 'hide' ? () => (on ? 'Hidden from history: “Show hidden” brings it back' : 'Back in history') : undefined)
+      .catch(() => {})
+  }
+
+  async function restore(v: Version, path: string) {
+    const r = await app.act('Restoring the file', () => api.restore(app.project, v.id, [path]), undefined,
+      { action: 'restore', body: { ref: v.id, paths: [path] } }).catch(() => undefined)
+    if (r) app.discarded(`Restored ${path} from ${short(v.id)}`)
+  }
   let graph = $derived(layout(shown))
   let colorOf = $derived(branchColors(app.allVersions.length ? app.allVersions : shown))
   let byId = $derived(new Map(app.allVersions.concat(app.versions).map(v => [v.id, v])))
@@ -91,7 +154,24 @@
 
 <section class="history">
   <div class="list">
-  {#if (app.allVersions.length && (branched || !every)) || anyTagged}
+  {#if scoped.length > 1 || query}
+    <div class="find">
+      <input type="search" aria-label="Search versions" placeholder="Search names, notes, tags…" bind:value={query} />
+      <select aria-label="When it was saved" bind:value={when}>
+        <option value="any">Any time</option>
+        <option value="week">Past week</option>
+        <option value="month">Past month</option>
+        <option value="pick">Pick dates…</option>
+      </select>
+    </div>
+    {#if when === 'pick'}
+      <div class="dates">
+        <label>From <input type="date" bind:value={since} max={until || undefined} /></label>
+        <label>to <input type="date" bind:value={until} min={since || undefined} /></label>
+      </div>
+    {/if}
+  {/if}
+  {#if (app.allVersions.length && (branched || !every)) || anyTagged || anyStarred || hiddenCount}
     <div class="scope">
       {#if app.allVersions.length && (branched || !every)}
         <div class="group" role="radiogroup" aria-label="Which versions">
@@ -99,15 +179,23 @@
           <button role="radio" aria-checked={!every} class:picked={!every} onclick={() => (every = false)}>This branch</button>
         </div>
       {/if}
-      {#if anyTagged}
-        <button aria-pressed={milestones} class:picked={milestones} onclick={() => (milestones = !milestones)}>Milestones only</button>
-      {/if}
+      <div class="group">
+        {#if anyTagged}
+          <button aria-pressed={milestones} class:picked={milestones} onclick={() => (milestones = !milestones)}>Milestones only</button>
+        {/if}
+        {#if anyStarred}
+          <button aria-pressed={starredOnly} class:picked={starredOnly} onclick={() => (starredOnly = !starredOnly)}>★ Starred</button>
+        {/if}
+        {#if hiddenCount}
+          <button aria-pressed={showHidden} class:picked={showHidden} onclick={() => (showHidden = !showHidden)}>Show hidden ({hiddenCount})</button>
+        {/if}
+      </div>
     </div>
   {/if}
   <ol class="versions">
     {#each shown as v, i (v.id)}
       {@const row = graph.rows[i]}
-      <li>
+      <li class:hidden-row={v.hidden}>
         <button class="version" class:active={selected?.id === v.id} onclick={() => pick(v)}
           style:padding-left="{x(graph.width - 1) + 16}px">
           <svg class="tree" width={x(graph.width - 1) + 7} aria-hidden="true">
@@ -122,6 +210,7 @@
           </svg>
           <span class="main">
             <span class="title">{title(v.message) || '(no message)'}</span>
+            {#if summaryOf(v)}<span class="summary faint">{summaryOf(v)}</span>{/if}
             <span class="meta faint">
               {short(v.id)} · {v.author} · {ago(v.time, app.now)}
               {#if v.branches?.length}
@@ -130,12 +219,16 @@
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
               {#each v.tags ?? [] as t}<span class="milestone">{t}</span>{/each}
               {#if openTodos(v)}<span class="todo-count" title="Open to-dos">☐ {openTodos(v)}<span class="sr">open to-dos</span></span>{/if}
+              {#if v.hidden}<span class="faint"> · hidden</span>{/if}
             </span>
           </span>
         </button>
+        <button class="star ghost" class:on={v.star} aria-pressed={!!v.star} disabled={!!app.working}
+          aria-label="Star “{title(v.message) || short(v.id)}”" title={v.star ? 'Take the star off' : 'Star this version'}
+          onclick={() => mark(v, 'star', !v.star)}>{v.star ? '★' : '☆'}</button>
       </li>
     {:else}
-      <li class="muted empty">{milestones ? 'No milestones here.' : 'No versions yet: save your first one from the Changes tab.'}</li>
+      <li class="muted empty">{filtering ? 'No versions match.' : milestones ? 'No milestones here.' : 'No versions yet: save your first one from the Changes tab.'}</li>
     {/each}
   </ol>
   </div>
@@ -144,7 +237,17 @@
     {#if selected && current}
       <h2>{title(selected.message)}</h2>
       {#if details(selected.message)}<p class="body">{details(selected.message)}</p>{/if}
-      <p class="faint meta">{short(selected.id)} · {selected.author} · {new Date(selected.time).toLocaleString()}</p>
+      <p class="faint meta">
+        {short(selected.id)} · {selected.author} · {new Date(selected.time).toLocaleString()}
+        <span class="marks">
+          <button class="ghost tiny" aria-pressed={!!current.star} disabled={!!app.working}
+            onclick={() => current && mark(current, 'star', !current.star)}>{current.star ? '★ Starred' : '☆ Star'}</button>
+          <button class="ghost tiny" disabled={!!app.working || (!current.hidden && current.id === here)}
+            title={current.hidden ? 'Show it in history again' : current.id === here ? 'You’re on this version' : 'Leave it out of history (nothing is deleted)'}
+            onclick={() => current && mark(current, 'hide', !current.hidden)}>{current.hidden ? 'Show in history' : 'Hide'}</button>
+        </span>
+      </p>
+      {#if summaryOf(current)}<p class="in-short"><span class="faint">In short:</span> {summaryOf(current)}</p>{/if}
       {#if origin(selected)}<p class="origin">{origin(selected)}</p>{/if}
       <div class="actions">
         <button class="primary" disabled={selected.id === here || !!app.working} onclick={() => selected && gotoVersion(selected)}>
@@ -167,6 +270,10 @@
             <div class="fname">
               <span class="st {f.status}">{f.status === 'renamed' ? 'moved' : f.status}</span>
               <span class="fpath">{#if f.from}<span class="faint">{f.from} → </span>{/if}{f.path}{#if f.status === 'renamed' && f.edited}<span class="faint"> (and changed)</span>{/if}</span>
+              {#if f.status !== 'deleted'}
+                <button class="ghost tiny" disabled={!!app.working} onclick={() => selected && restore(selected, f.path)}
+                  title="Put this file back as it was in this version; the rest of the song stays">Restore this file</button>
+              {/if}
               <button class="ghost tiny" aria-expanded={fileOpen === f.path}
                 onclick={() => (fileOpen = fileOpen === f.path ? '' : f.path)}>History of this file</button>
             </div>
@@ -228,7 +335,7 @@
     text-align: left;
     border: 1px solid transparent;
     background: transparent;
-    padding: 7px 8px;
+    padding: 7px 34px 7px 8px; /* (room for the star on the right) */
   }
 
   .version.active {
@@ -241,6 +348,69 @@
     gap: 6px;
     align-content: start;
     min-height: 0;
+  }
+
+  .find {
+    display: flex;
+    gap: 6px;
+  }
+
+  .find input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: var(--fs-sm);
+  }
+
+  .versions li {
+    position: relative;
+  }
+
+  .versions li.hidden-row .version {
+    opacity: 0.6;
+  }
+
+  .star {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    padding: 2px 6px;
+    font-size: var(--fs-lg);
+    line-height: 1;
+    opacity: 0.45;
+  }
+
+  .star.on {
+    opacity: 1;
+    color: var(--warn);
+  }
+
+  .versions li:hover .star,
+  .star:focus-visible {
+    opacity: 1;
+  }
+
+  .summary {
+    font-size: var(--fs-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .marks {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  .in-short {
+    margin: 4px 0 0;
   }
 
   .scope {

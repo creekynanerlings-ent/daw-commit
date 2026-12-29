@@ -117,7 +117,8 @@ export const api = {
   openApp: (tab = '') => call('POST', 'open-app', { tab }),
 
   status: (project: string) => call<Status>('GET', 'status', { project }),
-  log: (project: string, opts: { n?: number; all?: boolean; branch?: string; tag?: string } = {}) =>
+  log: (project: string, opts: { n?: number; all?: boolean; branch?: string; tag?: string; search?: string;
+    since?: string; until?: string; starred?: boolean } = {}) =>
     call<{ versions: Version[] }>('GET', 'log', { project, ...opts }).then(r => r.versions),
   branches: (project: string) => call<{ branches: Branch[] }>('GET', 'branches', { project }).then(r => r.branches),
   diff: (project: string, from = '', to = '') =>
@@ -135,6 +136,11 @@ export const api = {
   tags: (project: string) => call<Tags>('GET', 'tags', { project }),
   tag: (project: string, ref: string, name: string, remove = false) =>
     call<Labels>('POST', 'tag', { project, ref, name, remove }),
+  star: (project: string, ref: string, remove = false) => call<Labels>('POST', 'star', { project, ref, remove }),
+  hide: (project: string, ref: string, remove = false) => call<Labels>('POST', 'hide', { project, ref, remove }),
+  /** Files put back as they were in a version; Undo (undoDiscard) brings back what they were. */
+  restore: (project: string, ref: string, paths: string[], force = false) =>
+    call<{ version: string; restored: string[]; can_undo: boolean }>('POST', 'restore', { project, ref, paths, force }),
   setNote: (project: string, ref: string, text: string) => call<Labels>('POST', 'note', { project, ref, text }),
   /** add: arg is the text; done, undone, remove: arg is its number, from 1. */
   todo: (project: string, ref: string, op: 'add' | 'done' | 'undone' | 'remove', arg: string) =>
