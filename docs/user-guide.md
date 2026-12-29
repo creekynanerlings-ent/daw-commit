@@ -96,6 +96,9 @@ The plugin only sees what Live has saved. So the order is always:
 |---|---|
 | **Version** | A snapshot of your whole song (the set, samples and all) at one moment, with your note. Some screens call saving one a **commit**. |
 | **Note** | The short description you type for a version, like "new drum groove". You can also add longer **notes** to a version later, in History. |
+| **Star** | A mark on a version you like, to find it again. |
+| **Hide** | Leave a version out of History. Nothing is deleted. |
+| **Restore this file** | Bring back one file as it was in an older version; the rest of the song stays. |
 | **Milestone** | A tag you put on a version to find it again, like **Demo**, **Mix** or **Master**. |
 | **To-do** | Something to try or fix, kept with a version and ticked off when it's done. |
 | **Changes** | What you've changed and saved in Live since your last version. |
@@ -306,7 +309,9 @@ Clicking a version that started a branch, or a merge, says so under its name
 main").
 
 Click a version to see what it changed, in music words (here, the Bass
-track's volume went from 0 dB to −14 dB):
+track's volume went from 0 dB to −14 dB). **In short** sums it up in one
+line, like *"Tempo 120 → 128 BPM, Bass down 6 dB"*; once you've opened a
+version, that line shows under its name in the list too.
 
 ![A version clicked in History, with Go to this version, Back up this version and Undo this version highlighted](images/history-version.png)
 
@@ -331,6 +336,35 @@ Then you can:
 - **Back to latest** (in the amber bar at the top while you're on an older
   version), or **Go to latest** on the newest version in **History**: takes
   you back to the newest version.
+
+### Find a version
+
+In a long history, type in the **search** box above the list: it looks in
+each version's name and details, its notes, tags and to-dos, and its
+**In short** line. *"bass"* finds every version where you wrote about the bass
+or changed its level. Next to it, pick **Past week**, **Past month** or
+**Pick dates…** to see only versions saved then.
+
+![The search box with "bass" typed in and a starred version in the list](images/history-find.png)
+
+- **Star** a version you like (the ☆ on the right of its row) to find it
+  again: **★ Starred** at the top then shows only those.
+- **Hide** a version you'll never want (click it, then **Hide** next to its
+  date). It's not deleted: **Show hidden** at the top brings hidden ones back
+  into the list, and **Show in history** puts one back for good.
+
+### Bring back one file
+
+Lost a take, or liked one sample better before? You don't have to go back
+to that whole version. Click the version, then **Restore this file** next to
+the file: just that file goes back to how it was then, and the rest of your
+song stays as it is now. A file you deleted since comes back too.
+
+![A version clicked in History: In short: Bass down 14 dB, and Restore this file next to Midnight Drive.als](images/history-restore.png)
+
+The message that says so has **Undo**, which puts the file back the way it was
+a moment ago. If the file is a Live Set that's open in Live, Live closes and
+reopens it, as when you go to a version.
 
 ### While you're on an older version
 
