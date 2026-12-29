@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
+import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -154,6 +154,15 @@ export const api = {
   /** add: arg is the text; done, undo, remove: arg is the task's id; edit: its id, and the new text. */
   task: (project: string, op: 'add' | 'done' | 'undo' | 'remove' | 'edit', arg: string, text = '') =>
     call<{ tasks: Task[]; task: Task | null }>('POST', 'task', { project, op, arg, text }),
+  /** The song's information as a file in Downloads (docs/data-format.md). */
+  saveData: (project: string, format: 'json' | 'csv' | 'markdown', table: 'versions' | 'tasks' = 'versions') =>
+    call<{ written: string; format: string }>('POST', 'data/save', { project, format, table }),
+  actions: (project: string) => call<ActionsInfo>('GET', 'actions', { project }),
+  addAction: (project: string, a: { on: string[]; run?: string; webhook?: string; name?: string; all_projects?: boolean }) =>
+    call<{ action: Action }>('POST', 'action', { project, op: 'add', ...a }),
+  removeAction: (project: string, id: string) => call('POST', 'action', { project, op: 'remove', id }),
+  testAction: (project: string, id: string) =>
+    call<{ tested: string; ok: boolean; said: string }>('POST', 'action', { project, op: 'test', id }),
   newBranch: (project: string, name: string, from = '') =>
     call<{ op: string; head: string; move?: Move }>('POST', 'branch', { project, op: 'new', name, from }),
   archiveBranch: (project: string, name: string) => call('POST', 'branch', { project, op: 'archive', name }),

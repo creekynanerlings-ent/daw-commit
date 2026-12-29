@@ -459,6 +459,29 @@ version in the list says how many.
 
 ![A version's note, "Chop works in the second verse. Kick is tamed.", and Tasks ticked off in this version: Tame the kick around 60 Hz](images/notes-version.png)
 
+### Take your song's information anywhere
+
+Click **Export…** at the top of the window to save your song's versions,
+tags, notes, summaries and tasks as a file in your **Downloads** folder:
+
+- **Versions** or **Tasks**: a table for a spreadsheet (Excel, Numbers,
+  Google Sheets, Airtable).
+- **Everything as notes**: for Obsidian or any notes app.
+- **Everything as data**: for scripts and apps.
+
+Nothing is sent anywhere. Each export is a new file, so older ones are kept.
+
+**Advanced: when something happens, run this.** Under **Advanced** in the
+same window, DAW Commit can tell another app whenever you save a version,
+tag a milestone, or add or tick off a task. Pick the events, then either
+paste a web address (from Zapier, Make, Discord and so on) or choose a
+script of your own, and click **Add**. **Try it** sends a test, and **What
+happened lately** shows if anything went wrong. These are kept on your
+computer, not in the song, so sharing a song never shares them.
+
+What's in each file and event is described in
+[Your song's information](data-format.md), for anyone building their own.
+
 ---
 
 ## Back up a version

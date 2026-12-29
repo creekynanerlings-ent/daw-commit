@@ -30,6 +30,22 @@ export interface Task {
   done_in?: string // the version it was ticked on
 }
 
+/** "When this happens, run this": kept in your own settings (actions.json), never in the project. */
+export interface Action {
+  id: string
+  project: string // a project folder, or "*" for every project
+  on: string[] // version.saved, milestone.tagged, task.added, task.done
+  name?: string
+  run?: string // a script's full path
+  webhook?: string // a web address
+}
+
+export interface ActionsInfo {
+  actions: Action[]
+  events: string[]
+  log: string[] // what happened lately
+}
+
 /** A version's labels, as the tag and note routes answer. */
 export interface Labels {
   version: string
