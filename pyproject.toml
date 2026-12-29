@@ -85,5 +85,5 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = ["dawcommit.project.branches", "dawcommit.project.checkout", "dawcommit.project.commit",
           "dawcommit.project.log", "dawcommit.project.merging", "dawcommit.project.parking",
-          "dawcommit.project.status", "dawcommit.project.undo", "dawcommit.project.labels"]
+          "dawcommit.project.status", "dawcommit.project.undo", "dawcommit.project.labels", "dawcommit.project.summaries"]
 disable_error_code = ["misc"]

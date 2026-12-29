@@ -20,6 +20,8 @@ ACTIONS = {
     "switch": ["switch", "idea"],
     "discard": ["discard"],
     "tag": ["tag", "HEAD", "Master"],
+    "star": ["star", "HEAD"],
+    "restore": ["restore", "HEAD", "notes.txt"],
 }
 
 MOST = 30

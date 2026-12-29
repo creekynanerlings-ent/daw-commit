@@ -620,3 +620,32 @@ def test_tags_notes_and_todos(proj):
     assert code != 0 and "no to-do 7" in r["error"]["message"]
     code, r = js("tag", "HEAD", folder=proj)
     assert code != 0 and r["error"]["code"] == "usage"
+
+
+def test_stars_hiding_search_dates_and_restore(proj):
+    assert js("commit", "-m", "First version", folder=proj)[0] == 0
+    write(proj, "notes.txt", "more")
+    assert js("commit", "-m", "Bass a bit quieter", folder=proj)[0] == 0
+    assert js("note", "HEAD~1", "the Reese bass is here", folder=proj)[0] == 0
+    assert js("star", "HEAD~1", folder=proj)[1]["result"]["star"] is True
+    assert js("hide", "HEAD", folder=proj)[1]["result"]["hidden"] is True
+    msgs = lambda *a: [v["message"] for v in js("log", *a, folder=proj)[1]["result"]["versions"]]  # noqa: E731
+    assert msgs("--starred") == ["First version"]
+    assert msgs("--hide-hidden") == ["First version"] and len(msgs()) == 2  # (log lists every version)
+    assert msgs("--search", "reese") == ["First version"]  # (in its note)
+    assert msgs("--search", "BASS quieter") == ["Bass a bit quieter"]  # (every word, any case)
+    assert msgs("--since", "2000-01-01", "--until", "2000-12-31") == []
+    assert len(msgs("--since", "2000-01-01")) == 2
+    code, r = js("log", "--since", "12/1", folder=proj)
+    assert code != 0 and r["error"]["code"] == "usage"
+    assert "hidden" not in js("hide", "HEAD", "--remove", folder=proj)[1]["result"]
+    write(proj, "notes.txt", "unsaved")
+    code, r = js("restore", "HEAD", "notes.txt", folder=proj)
+    assert code == 0 and r["result"]["restored"] == ["notes.txt"] and r["result"]["can_undo"], r
+    with open(os.path.join(proj, "notes.txt"), encoding="utf-8") as f:
+        assert f.read() != "unsaved"
+    assert js("discard", "--undo", folder=proj)[0] == 0
+    with open(os.path.join(proj, "notes.txt"), encoding="utf-8") as f:
+        assert f.read() == "unsaved"
+    code, r = js("restore", "HEAD~1", "notes.txt", folder=proj)  # (it came later)
+    assert code != 0 and "isn't in version" in r["error"]["message"]

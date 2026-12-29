@@ -32,6 +32,10 @@ dcm goto Master                   # a tag names its newest version, anywhere a v
 dcm note HEAD "kick too loud"     # a version's note (dcm note HEAD: show it, with the to-dos)
 dcm todo HEAD add "new bridge"    # and its to-dos: add, done N, undone N, remove N
 dcm commit -m "mix 2" --next "tame the kick"   # what to try next: the new version's first to-do
+dcm star HEAD~2                   # a star (dcm log --starred); dcm hide: out of the app's history
+dcm log --search "reese bass"     # versions whose words, notes, tags, to-dos or summary match
+dcm log --since 2026-12-01 --until 2026-12-24   # saved between those days
+dcm restore HEAD~3 Samples/take2.wav   # one file back as it was (dcm discard --undo: back again)
 
 dcm branch new chorus-idea        # try something on a branch (changes come along)
 dcm switch main                   # back to main: changes on the branch are parked
@@ -52,9 +56,14 @@ dcm export HEAD~2                 # the same as backup --collect
 dcm serve --open                  # the app in your browser (it prints its address)
 ```
 
-Your projects, what changed in them (sets: tracks, devices, clips), a commit
-box, the history (go back to a version, or back it up as a set), branches and
-merges with a choice for each setting both sides changed.
+Your projects (each with its branch, when it was last saved, its newest
+milestone and whether anything's unsaved; recent first, by name, or oldest
+activity first), what changed in them (sets: tracks, devices, clips), a commit
+box, the history (search it, star or hide versions, go back to a version, bring
+back one file, or back it up as a set), branches and merges with a choice for
+each setting both sides changed.
+
+![The app's project list: Midnight Drive on main with its Mix milestone, Night Bus on faster chorus with unsaved changes](docs/images/projects-status.png)
 
 ## Inside Live: the plug-in
 

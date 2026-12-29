@@ -22,11 +22,12 @@ from .repo import (
     _Base,
 )
 from .status import StatusMixin
+from .summaries import SummariesMixin
 from .undo import NothingToUndo, UndoMixin
 
 
-class Repo(LabelsMixin, UndoMixin, MergeMixin, ParkingMixin, BranchMixin, HistoryMixin, CheckoutMixin, CommitMixin, StatusMixin,
-           LogMixin, _Base):
+class Repo(SummariesMixin, LabelsMixin, UndoMixin, MergeMixin, ParkingMixin, BranchMixin, HistoryMixin, CheckoutMixin,
+           CommitMixin, StatusMixin, LogMixin, _Base):
     """An Ableton project folder with its versions."""
 
 

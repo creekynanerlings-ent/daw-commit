@@ -8,7 +8,8 @@ apart from commits). R3V has none of this, and leaves the file alone.
 The file::
 
     {"format": 1, "versions": {"<id>": {"tags": ["Mix", "Master"],
-     "note": "kick too loud", "todos": [{"text": "new bridge", "done": false}]}}}
+     "note": "kick too loud", "todos": [{"text": "new bridge", "done": false}],
+     "star": true, "hidden": true}}}
 """
 
 from __future__ import annotations
@@ -162,6 +163,19 @@ class LabelsMixin:
             if t.lower() == " ".join(name.split()).lower():
                 return ids
         return []
+
+    # --- stars and hiding ---
+
+    def mark(self: Repo, ref: str, what: str, on: bool = True) -> tuple[str, dict]:
+        """Stars a version, or hides it from the app's history (what: "star"
+        or "hidden"); on=False takes it off. Nothing is deleted."""
+        if what not in ("star", "hidden"):
+            raise ValueError(what)
+
+        def fn(lab: dict) -> None:
+            lab[what] = on
+
+        return self._change(ref, fn)
 
     # --- notes and to-dos ---
 

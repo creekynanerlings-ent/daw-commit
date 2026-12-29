@@ -457,10 +457,15 @@ def create_app(api: API) -> FastAPI:
         return _cli(_project(project), "status")
 
     @app.get("/api/log")
-    def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "", tag: str = "") -> Response:
-        """dcm log: the versions (n: how many; all: of every branch; or of one branch; tag: only those with it)."""
-        args = ["log", *(["-n", str(n)] if n else []), *(["--all"] if all else []), *(["--tag", tag] if tag else []),
-                *([branch] if branch else [])]
+    def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "", tag: str = "",
+             search: str = "", since: str = "", until: str = "", starred: bool = False) -> Response:
+        """dcm log: the versions (n: how many; all: of every branch; or of one branch; tag: only those with it;
+        search: whose words, notes, tags, to-dos or summary have this text; since/until: YYYY-MM-DD; starred)."""
+        # (text from the page as --opt=value: one starting with "-" is never taken for an option)
+        args = ["log", *(["-n", str(n)] if n else []), *(["--all"] if all else []), *([f"--tag={tag}"] if tag else []),
+                *([f"--search={search}"] if search else []), *([f"--since={since}"] if since else []),
+                *([f"--until={until}"] if until else []), *(["--starred"] if starred else []),
+                *(["--", branch] if branch else [])]
         return _cli(_project(project), *args)
 
     @app.get("/api/branches")
@@ -526,6 +531,21 @@ def create_app(api: API) -> FastAPI:
         project = _project(body.project)
         # (text from the page goes after "--": one starting with "-" is never taken for an option)
         return _cli(project, "tag", *(["--remove"] if body.remove else []), "--", body.ref, body.name)
+
+    @app.post("/api/star")
+    def star(body: m.Mark) -> Response:
+        """dcm star: a star on a version (remove: taken off)."""
+        return _cli(_project(body.project), "star", *(["--remove"] if body.remove else []), "--", body.ref)
+
+    @app.post("/api/hide")
+    def hide(body: m.Mark) -> Response:
+        """dcm hide: a version hidden from history (remove: shown again)."""
+        return _cli(_project(body.project), "hide", *(["--remove"] if body.remove else []), "--", body.ref)
+
+    @app.post("/api/restore")
+    def restore(body: m.Restore) -> Response:
+        """dcm restore: files put back as they were in a version (dcm discard --undo brings them back)."""
+        return _cli(_project(body.project), "restore", *_force(body.model_dump()), "--", body.ref, *body.paths)
 
     @app.post("/api/note")
     def note(body: m.Note) -> Response:

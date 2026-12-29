@@ -6,23 +6,28 @@ from __future__ import annotations
 from ..project.labels import SUGGESTED_TAGS
 from ..store.manifest import short
 from . import output as o
-from .session import Session
+from .session import Session, guard_live
 
 
 def labels_json(lab: dict) -> dict:
     """A version's labels for JSON output: only what it has."""
-    out = {}
+    out: dict = {}
     if lab.get("tags"):
         out["tags"] = list(lab["tags"])
     if lab.get("note"):
         out["note"] = lab["note"]
     if lab.get("todos"):
         out["todos"] = [dict(t) for t in lab["todos"]]
+    if lab.get("star"):
+        out["star"] = True
+    if lab.get("hidden"):
+        out["hidden"] = True
     return out
 
 
 def _text(out: o.Out, id: str, lab: dict) -> None:
-    out.text(f"{short(id)}")
+    marks = " ".join(m for m, k in (("★ starred", "star"), ("(hidden)", "hidden")) if lab.get(k))
+    out.text(f"{short(id)}" + (f"  {marks}" if marks else ""))
     if lab.get("tags"):
         out.text("  tags: " + ", ".join(lab["tags"]))
     if lab.get("note"):
@@ -104,4 +109,40 @@ def cmd_todo(args, out: o.Out) -> int:
     with Session(args, out, True, "todo") as r:
         id, lab = r.todo(args.ref, args.op, arg)
         out.result("todo", {"version": id, **labels_json(lab)}, lambda: _text(out, id, lab))
+    return 0
+
+
+def cmd_star(args, out: o.Out) -> int:
+    """``dcm star VERSION``: stars a version (``--remove``: takes the star off)."""
+    return _mark(args, out, "star", "star")
+
+
+def cmd_hide(args, out: o.Out) -> int:
+    """``dcm hide VERSION``: hides a version from the app's history (``--remove``: shows it again). Nothing is deleted."""
+    return _mark(args, out, "hide", "hidden")
+
+
+def _mark(args, out: o.Out, command: str, what: str) -> int:
+    with Session(args, out, True, command) as r:
+        id, lab = r.mark(args.ref, what, not args.remove)
+        out.result(command, {"version": id, **labels_json(lab)}, lambda: _text(out, id, lab))
+    return 0
+
+
+def cmd_restore(args, out: o.Out) -> int:
+    """``dcm restore VERSION PATH...``: puts files back as they were in a version; the rest stays.
+    What they are now is kept: ``dcm discard --undo`` brings it back.
+
+    Args:
+        args: The parsed command line.
+        out: Where the result goes (text, or one JSON object with --json).
+
+    Returns:
+        The exit status (0).
+    """
+    with Session(args, out, True, "restore") as r:
+        guard_live(r, args.force, "restoring rewrites the project's files")
+        id, paths = r.restore_from(args.ref, args.paths)
+        out.result("restore", {"version": id, "restored": paths, "can_undo": True},
+                   lambda: out.lines([f"restored {p} from {short(id)}" for p in paths], "nothing restored"))
     return 0

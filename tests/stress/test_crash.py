@@ -23,6 +23,9 @@ ACTIONS = {
     "merge": ["merge", "idea"],
     "discard": ["discard"],
     "tag": ["tag", "HEAD", "Master"],
+    "star": ["star", "HEAD"],
+    "hide": ["hide", "HEAD~1"],
+    "restore": ["restore", "HEAD", "notes.txt"],
 }
 
 MOST = 30  # points tried per action (all with DCM_STRESS=full)
@@ -56,6 +59,15 @@ def _after(p, action):
     elif action == "tag":
         must(p, "tag", "HEAD", "Master")
         assert "Master" in must(p, "note", "HEAD")["result"]["tags"]
+    elif action in ("star", "hide"):
+        must(p, *ACTIONS[action])
+        ref = ACTIONS[action][1]
+        assert must(p, "note", ref)["result"]["star" if action == "star" else "hidden"] is True
+    elif action == "restore":
+        must(p, *ACTIONS[action])
+        assert project.read(p, "notes.txt") != project.UNSAVED
+        must(p, "discard", "--undo")
+        assert project.read(p, "notes.txt") == project.UNSAVED
     check_sound(p)
 
 

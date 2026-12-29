@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import date, datetime
 from typing import Any
 
 from ..diff.textdiff import hunks as text_hunks
@@ -212,14 +213,20 @@ def cmd_log(args, out: o.Out) -> int:
         if args.tag:
             tagged = set(r.tagged(args.tag))
             versions = [m for m in versions if m.id in tagged]
+        versions = _filter(r, versions, labels, args)
         if args.n > 0:
             versions = versions[: args.n]
+        summaries = r.summaries()
+        if args.summaries:
+            summaries.update({m.id: r.summary(m.id) for m in versions if m.id not in summaries})
         vs = []
         for m in versions:
             v = o.version_json(m)
             if m.id in at:
                 v["branches"] = sorted(at[m.id])
             v.update(labels_json(labels.get(m.id, {})))
+            if summaries.get(m.id):
+                v["summary"] = summaries[m.id]
             ps = m.parents or []
             if args.first_parent and len(ps) > 1:
                 v["merged_count"] = len(r.incoming(ps[0], ps[1]))  # a merge, listed alone: how many versions it brought in
@@ -240,6 +247,48 @@ def cmd_log(args, out: o.Out) -> int:
             res["warnings"] = [labels_problem]
         out.result("log", res, text)
     return 0
+
+
+def _day(text: str, what: str) -> date | None:
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise o.usage(f"{what} needs a day as YYYY-MM-DD, e.g. 2026-12-01") from None
+
+
+def _local_day(time: str) -> date | None:
+    """The day (in this computer's time zone) a version was saved."""
+    try:
+        return datetime.fromisoformat(time.replace("Z", "+00:00")).astimezone().date()
+    except ValueError:
+        return None
+
+
+def _filter(r, versions: list, labels: dict, args) -> list:
+    """dcm log's --search, --since, --until, --starred and --hide-hidden."""
+    since, until = _day(args.since, "--since"), _day(args.until, "--until")
+    if since or until:
+        def in_range(m) -> bool:
+            d = _local_day(m.time)
+            return d is not None and (not since or d >= since) and (not until or d <= until)
+
+        versions = [m for m in versions if in_range(m)]
+    if args.starred:
+        versions = [m for m in versions if labels.get(m.id, {}).get("star")]
+    if args.hide_hidden:
+        versions = [m for m in versions if not labels.get(m.id, {}).get("hidden")]
+    words = args.search.casefold().split()
+    if words:
+        def text_of(m) -> str:
+            lab = labels.get(m.id, {})
+            parts = [m.message, lab.get("note", ""), *lab.get("tags", []),
+                     *(t.get("text", "") for t in lab.get("todos", [])), r.summary(m.id)]
+            return "\n".join(parts).casefold()
+
+        versions = [m for m in versions if all(w in text_of(m) for w in words)]
+    return versions
 
 
 def _labels(r) -> tuple[dict, dict | None]:
@@ -300,13 +349,16 @@ def cmd_show(args, out: o.Out) -> int:
     with Session(args, out, False, "show") as r:
         m = r.load(r.resolve(args.ref))
         changes = r.version_changes(m.id)
-        res = {"version": {**o.version_json(m), **labels_json(r.labels_of(m.id))},
+        summary = r.summary(m.id)
+        res = {"version": {**o.version_json(m), **labels_json(r.labels_of(m.id)), **({"summary": summary} if summary else {})},
                "changes": [o.change_json(c) for c in changes]}
 
         def text():
             out.text(f"{short(m.id)}  {m.time}  {m.author}")
             for l in m.message.split("\n"):
                 out.text("    " + l)
+            if summary:
+                out.text("  in short: " + summary)
             for c in changes:
                 moved = f" (from {c.from_}{', edited' if c.edited else ''})" if c.from_ else ""
                 out.text(f"  {c.status:9} {c.path}{moved}")

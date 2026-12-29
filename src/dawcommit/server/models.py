@@ -126,6 +126,21 @@ class Tag(ProjectBody):
     remove: bool = False
 
 
+class Mark(ProjectBody):
+    """POST /api/star, /api/hide: a version (remove: take the mark off)."""
+
+    ref: str = required()
+    remove: bool = False
+
+
+class Restore(ProjectBody):
+    """POST /api/restore: files (or folders) to put back as they were in a version."""
+
+    ref: str = required()
+    paths: list[str] = Field(min_length=1)
+    force: bool = False
+
+
 class Note(ProjectBody):
     """POST /api/note: a version's note ("" removes it)."""
 
