@@ -2,11 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChangesView from './ChangesView.svelte'
 import HistoryView from './HistoryView.svelte'
-import TodoList from './TodoList.svelte'
+import TaskList from './TaskList.svelte'
 import VersionLabels from './VersionLabels.svelte'
 import { api } from './api'
 import { app } from './state.svelte'
-import type { Status, Version } from './types'
+import type { Status, Task, Version } from './types'
 
 const tick = () => new Promise(r => setTimeout(r, 0))
 
@@ -19,6 +19,7 @@ afterEach(() => {
   app.project = ''
   app.versions = []
   app.allVersions = []
+  app.tasks = []
 })
 
 /** app.act runs the action, as it does, without reading the project again. */
@@ -60,34 +61,49 @@ describe('VersionLabels', () => {
   })
 })
 
-describe('TodoList', () => {
-  it('ticks, removes and adds, by the numbers the engine counts', async () => {
+const task = (id: string, text: string, done = false): Task => ({ id, text, done })
+
+describe('TaskList', () => {
+  it('ticks, unticks, renames, removes and adds, by id; done ones fold away', async () => {
     app.project = '/p'
     acting()
-    const todo = vi.spyOn(api, 'todo').mockResolvedValue({ version: 'a' } as never)
-    render(TodoList, { version: 'a', todos: [{ text: 'bridge', done: true }, { text: 'low end', done: false }], openOnly: true })
-    expect(screen.queryByText('bridge')).toBeNull() // (done: left out)
+    const call = vi.spyOn(api, 'task').mockResolvedValue({ tasks: [], task: null })
+    render(TaskList, { tasks: [task('t-1', 'bridge', true), task('t-2', 'low end')] })
+    expect(screen.queryByText('bridge')).toBeNull() // (done: folded away)
     await fireEvent.click(screen.getByRole('checkbox', { name: 'low end' }))
-    expect(todo).toHaveBeenLastCalledWith('/p', 'a', 'done', '2')
-    await fireEvent.click(screen.getByRole('button', { name: 'Remove the to-do “low end”' }))
-    expect(todo).toHaveBeenLastCalledWith('/p', 'a', 'remove', '2')
-    await fireEvent.input(screen.getByRole('textbox', { name: 'New to-do' }), { target: { value: 'vocals' } })
+    expect(call).toHaveBeenLastCalledWith('/p', 'done', 't-2', '')
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove the task “low end”' }))
+    expect(call).toHaveBeenLastCalledWith('/p', 'remove', 't-2', '')
+    await fireEvent.click(screen.getByRole('button', { name: 'Rename the task “low end”' }))
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Rename the task “low end”' }), { target: { value: 'low end on headphones' } })
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await tick()
+    expect(call).toHaveBeenLastCalledWith('/p', 'edit', 't-2', 'low end on headphones')
+    await fireEvent.input(screen.getByRole('textbox', { name: 'New task' }), { target: { value: 'vocals' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    expect(todo).toHaveBeenLastCalledWith('/p', 'a', 'add', 'vocals')
+    expect(call).toHaveBeenLastCalledWith('/p', 'add', 'vocals', '')
+    await fireEvent.click(screen.getByRole('button', { name: 'Show 1 done' }))
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'bridge' }))
+    expect(call).toHaveBeenLastCalledWith('/p', 'undo', 't-1', '')
+  })
+
+  it('says tasks are for the whole song when there are none', () => {
+    render(TaskList, { tasks: [] })
+    expect(screen.getByText(/same on every branch and version/)).toBeTruthy()
   })
 })
 
 describe('HistoryView', () => {
-  it('shows milestones and open to-dos, and can show only the milestones', async () => {
+  it('shows milestones and the tasks ticked in a version, and can show only the milestones', async () => {
     app.project = '/p'
     vi.spyOn(api, 'tags').mockResolvedValue({ tags: [], suggested: ['Master'] })
     app.versions = [
-      v('b', { parents: ['a'.padEnd(64, '0')], tags: ['Master'], todos: [{ text: 'x', done: false }] }),
+      v('b', { parents: ['a'.padEnd(64, '0')], tags: ['Master'], tasks_done: ['new bridge'] }),
       v('a'),
     ]
     render(HistoryView)
     expect(screen.getByText('Master')).toBeTruthy()
-    expect(screen.getByTitle('Open to-dos').textContent).toMatch(/1/)
+    expect(screen.getByTitle('Tasks ticked off in this version').textContent).toMatch(/1/)
     expect(screen.getByText('Take a')).toBeTruthy()
     await fireEvent.click(screen.getByRole('button', { name: 'Milestones only' }))
     expect(screen.queryByText('Take a')).toBeNull()
@@ -96,13 +112,14 @@ describe('HistoryView', () => {
 })
 
 describe('ChangesView', () => {
-  it('shows the open to-dos of the version you’re on', async () => {
+  it('shows the song’s open tasks, whichever version you’re on', async () => {
     app.project = '/p'
-    const here = v('a', { todos: [{ text: 'new bridge', done: false }, { text: 'old', done: true }] })
-    app.versions = [here]
-    app.status = { project: 'Song', branch: 'main', version: here.id, on_older_version: false, changes: [] } as unknown as Status
+    app.versions = [v('a')]
+    app.tasks = [task('t-1', 'new bridge'), task('t-2', 'old', true)]
+    app.status = { project: 'Song', branch: 'idea', version: v('a').id, on_older_version: false, changes: [] } as unknown as Status
     render(ChangesView)
     expect(screen.getByText('new bridge')).toBeTruthy()
+    expect(screen.getByText(/1 to do/)).toBeTruthy()
     expect(screen.queryByText('old')).toBeNull()
   })
 

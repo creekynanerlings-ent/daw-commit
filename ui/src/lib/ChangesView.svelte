@@ -1,7 +1,7 @@
 <script lang="ts">
   import ChangeList from './ChangeList.svelte'
   import CommitBox from './CommitBox.svelte'
-  import TodoList from './TodoList.svelte'
+  import TaskList from './TaskList.svelte'
   import { api } from './api'
   import { changeSummary, short } from './format'
   import { app } from './state.svelte'
@@ -9,9 +9,8 @@
 
   let changes = $derived(app.status?.changes ?? [])
   let older = $derived(app.status?.on_older_version ?? false)
-  // The version you're on: its open to-dos show here, for when you come back to the song.
-  let here = $derived(app.allVersions.concat(app.versions).find(v => v.id === app.status?.version))
-  let openTodos = $derived((here?.todos ?? []).filter(t => !t.done).length)
+  // The song's tasks, the same on every branch: waiting here when you come back to the song.
+  let openTasks = $derived(app.tasks.filter(t => !t.done).length)
 
   async function commit(title: string, details: string, next: string) {
     await app.act('Saving a version', () => api.commit(app.project, title, details, [], next), r =>
@@ -53,12 +52,10 @@
     {/if}
   </div>
 
-  {#if here && openTodos}
-    <div class="card">
-      <h3>To do <span class="faint">· from {short(here.id)}</span></h3>
-      <TodoList version={here.id} todos={here.todos} openOnly canAdd={false} />
-    </div>
-  {/if}
+  <div class="card">
+    <h3>Song tasks{#if openTasks}<span class="faint">{' · '}{openTasks} to do</span>{/if}</h3>
+    <TaskList tasks={app.tasks} />
+  </div>
 
   <div class="card">
     <CommitBox disabled={!changes.length || older || !!app.working} oncommit={commit} />

@@ -100,7 +100,7 @@ The plugin only sees what Live has saved. So the order is always:
 | **Hide** | Leave a version out of History. Nothing is deleted. |
 | **Restore this file** | Bring back one file as it was in an older version; the rest of the song stays. |
 | **Milestone** | A tag you put on a version to find it again, like **Demo**, **Mix** or **Master**. |
-| **To-do** | Something to try or fix, kept with a version and ticked off when it's done. |
+| **Task** | Something to try or fix in the song, ticked off when it's done. A song has one task list, the same on every branch and version. |
 | **Changes** | What you've changed and saved in Live since your last version. |
 | **History** | The list of every version you've saved, newest at the top. |
 | **You are here** | The version your song is on right now. |
@@ -251,8 +251,8 @@ something risky.
 
 3. Type a short note in **"What changed?"**, like *"new drum groove"*. There's
    a **Details** box under it if you want to write more, and a
-   **What to try next?** box: anything you type there is kept as a to-do on
-   the new version, so next time you know where you left off.
+   **What to try next?** box: anything you type there is added to the song's
+   tasks, so next time you know where you left off.
 4. Press **Enter** (or click **Save version**).
 
    ![A note typed in What changed?, with the Save version button highlighted](images/changes-note.png)
@@ -340,7 +340,8 @@ Then you can:
 ### Find a version
 
 In a long history, type in the **search** box above the list: it looks in
-each version's name and details, its notes, tags and to-dos, and its
+each version's name and details, its notes and tags, the tasks you ticked off
+in it, and its
 **In short** line, and in the names of the tracks, devices and samples in your
 song. *"bass"* finds every version where you wrote about the bass, changed its
 level, or had a track called Bass. Next to it, pick **Past week**, **Past
@@ -403,11 +404,11 @@ message, in case you didn't mean to).
 
 Some versions matter more than others: the demo you sent out, the mix you
 were happy with, the master. Tag them, so you can find them again in a
-long history. Notes and to-dos keep your thinking with the version: what
-works, what doesn't, what to try next.
+long history. Notes keep your thinking with the version: what works, what
+doesn't. The song's tasks keep track of what's left to do.
 
-Tags, notes and to-dos can be added or changed any time, and changing them
-doesn't change the version itself.
+Tags, notes and tasks can be added or changed any time, and changing them
+doesn't change any version.
 
 ### Tag a version
 
@@ -427,22 +428,36 @@ Click it again to see every version.
 
 ![Milestones only: just the versions tagged Mix, Arrangement locked and Demo](images/history-milestones.png)
 
-### Notes and to-dos
+### Song tasks
 
-Under **What it changed**, each version has **Notes** and **To-dos**:
+The **Changes** tab has the song's **tasks**: things to try or fix, like
+*"record the bridge vocals"*. A song has one task list. It's the same on every
+branch and every version, so switching to a branch or going back to an older
+version never hides a task.
 
-- **Add a note** (or **Edit note**): anything about the version, as long as
-  you like. Click **Save note** when you're done.
-- **To-dos**: type something to try or fix and press **Enter**. Tick it off
-  when it's done, or click **×** to remove it. A small ☐ with a number next
-  to a version in the list says how many to-dos it still has open.
+- **Add one:** type it in the box and press **Enter** (or click **Add**). What
+  you type in **What to try next?** when you save a version is added here too.
+- **Tick it off** when it's done. Done tasks fold away under **Show N done**;
+  untick one there to bring it back.
+- **Rename** or **×** (remove) show up when you point at a task.
 
-![A version's notes, "Bass sits better now. Kick still a bit boomy.", and a to-do, "Tame the kick around 60 Hz"](images/notes-todos.png)
+![The Changes tab's Song tasks: Try the chop an octave up, Record the bridge vocals, the Add box, and Show 1 done](images/song-tasks.png)
 
-The open to-dos of the version you're on also show on the **Changes** tab,
-so you see them as soon as you come back to the song.
+The number next to a song in the project list is how many tasks are still to
+do. If you used to-dos on versions before, they're moved into the song's tasks
+the first time you open it.
 
-![The Changes tab with a To do card: Try the chop an octave up](images/changes-todos.png)
+### Notes
+
+Under **What it changed**, each version has **Notes**: click **Add a note**
+(or **Edit note**), write anything about the version, as long as you like,
+and click **Save note**.
+
+Below the note, **Tasks ticked off in this version** lists the tasks you
+ticked while on that version, and a small ✓ with a number next to the
+version in the list says how many.
+
+![A version's note, "Chop works in the second verse. Kick is tamed.", and Tasks ticked off in this version: Tame the kick around 60 Hz](images/notes-version.png)
 
 ---
 
@@ -706,7 +721,7 @@ DAW Commit understands. Update DAW Commit.
 
 In a hidden folder called **.r3v** inside your project folder. Back up or move
 the whole project folder as usual and your versions go with it (your tags,
-notes and to-dos too). Don't delete
+notes and tasks too). Don't delete
 the `.r3v` folder: that deletes all your versions.
 
 ---

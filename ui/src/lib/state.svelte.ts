@@ -3,7 +3,7 @@
 
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
-import type { BackupJob, BackupResult, Branch, HandOff, Live, Move, Project, Status, Version } from './types'
+import type { BackupJob, BackupResult, Branch, HandOff, Live, Move, Project, Status, Task, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -83,6 +83,7 @@ export class AppState {
   status = $state<Status | null>(null)
   versions = $state<Version[]>([]) // this branch's history, newest first
   allVersions = $state<Version[]>([]) // every branch's, for the tree in History
+  tasks = $state<Task[]>([]) // the song's tasks, the same on every branch
   branches = $state<Branch[]>([])
   live = $state<Live>({ running: false })
   loading = $state(false)
@@ -127,6 +128,7 @@ export class AppState {
     this.status = null
     this.versions = []
     this.allVersions = []
+    this.tasks = []
     this.branches = []
     this.backup = null
     await this.refresh()
@@ -139,9 +141,9 @@ export class AppState {
     const p = this.project
     this.loading = true
     try {
-      const [status, versions, all, branches, live] = await Promise.all([
+      const [status, versions, all, branches, live, tasks] = await Promise.all([
         api.status(p), api.log(p, { n: 200 }), api.log(p, { n: 300, all: true }).catch(() => [] as Version[]),
-        api.branches(p), api.live(p).catch(() => ({ running: false })),
+        api.branches(p), api.live(p).catch(() => ({ running: false })), api.tasks(p).catch(() => [] as Task[]),
       ])
       if (p !== this.project) return // (another was opened meanwhile)
       this.status = status
@@ -149,6 +151,7 @@ export class AppState {
       this.allVersions = all
       this.branches = branches
       this.live = live
+      this.tasks = tasks
       this.error = null
     } catch (e) {
       this.failed(e)

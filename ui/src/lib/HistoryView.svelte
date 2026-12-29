@@ -71,7 +71,7 @@
   })
 
   // Finding a version: words (the engine looks in names, details, notes,
-  // tags, to-dos and summaries), and when it was saved.
+  // tags, tasks ticked in it and summaries), and when it was saved.
   // The engine searches only what it has worked out: while versions are
   // still being summarized, the search runs again to take them in.
   let query = $state('')
@@ -170,9 +170,8 @@
   let graph = $derived(layout(shown))
   let colorOf = $derived(branchColors(app.allVersions.length ? app.allVersions : shown))
   let byId = $derived(new Map(app.allVersions.concat(app.versions).map(v => [v.id, v])))
-  // The picked version as last read: its tags, note and to-dos change in place.
+  // The picked version as last read: its tags and note change in place.
   let current = $derived(selected ? (byId.get(selected.id) ?? selected) : null)
-  const openTodos = (v: Version) => (v.todos ?? []).filter(t => !t.done).length
 
   // The tags the app suggests (Demo, Mix, Master, ...), from the engine.
   let suggested = $state<string[]>([])
@@ -270,7 +269,7 @@
               {/if}
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
               {#each v.tags ?? [] as t}<span class="milestone">{t}</span>{/each}
-              {#if openTodos(v)}<span class="todo-count" title="Open to-dos">☐ {openTodos(v)}<span class="sr">open to-dos</span></span>{/if}
+              {#if v.tasks_done?.length}<span class="todo-count" title="Tasks ticked off in this version">✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
               {#if v.hidden}<span class="faint"> · hidden</span>{/if}
             </span>
           </span>

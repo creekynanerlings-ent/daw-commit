@@ -1,13 +1,13 @@
 <script lang="ts">
-  // A version's milestone tags, note and to-dos, in History's details.
+  // A version's milestone tags and note, in History's details (and the song's
+  // tasks ticked while on it).
   // They're kept beside the history, so adding them changes no version.
-  import TodoList from './TodoList.svelte'
   import { api } from './api'
   import { app } from './state.svelte'
   import type { Version } from './types'
 
   // part: the tags (above what the version changed, kept short), or the
-  // note and to-dos (below it).
+  // note and the tasks ticked on it (below it).
   let { version, suggested = [], part = 'tags' }: { version: Version; suggested?: string[]; part?: 'tags' | 'notes' } = $props()
 
   let tags = $derived(version.tags ?? [])
@@ -102,12 +102,23 @@
     <button class="ghost tiny" disabled={!!app.working} onclick={() => (editing = true)}>Add a note</button>
   {/if}
 
-  <h3>To-dos</h3>
-  <TodoList version={version.id} todos={version.todos ?? []} />
+  {#if version.tasks_done?.length}
+    <h3>Tasks ticked off in this version</h3>
+    <ul class="ticked">
+      {#each version.tasks_done as t}<li>✓ {t}</li>{/each}
+    </ul>
+  {/if}
 </div>
 {/if}
 
 <style>
+  .ticked {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: var(--muted);
+  }
+
   h3 {
     margin: 16px 0 6px;
     font-size: var(--fs);

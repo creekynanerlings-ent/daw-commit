@@ -1,6 +1,6 @@
 <script lang="ts">
   // Saving a version: a title, and details if you like, and what to try
-  // next (it becomes the version's first to-do).
+  // next (it becomes one of the song's tasks).
   let {
     disabled = false,
     compact = false,
@@ -41,7 +41,7 @@
     disabled={disabled || busy} />
   {#if !compact}
     <textarea aria-label="Details" placeholder="Details (optional)" rows="2" bind:value={details} disabled={disabled || busy}></textarea>
-    <input aria-label="What to try next" placeholder="What to try next? (optional: it becomes a to-do)" bind:value={next}
+    <input aria-label="What to try next" placeholder="What to try next? (optional: it becomes a task)" bind:value={next}
       disabled={disabled || busy} />
   {/if}
   <button class="primary" type="submit" disabled={disabled || busy || !title.trim()}>

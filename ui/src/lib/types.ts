@@ -13,23 +13,28 @@ export interface Version {
   // Kept beside the history (.r3v/labels.json): only those it has.
   tags?: string[] // milestones: "Demo", "Mix", "Master", ...
   note?: string
-  todos?: Todo[]
   star?: boolean
   hidden?: boolean // hidden from history (nothing is deleted)
+  tasks_done?: string[] // the song's tasks ticked while on this version
   summary?: string // what it changed, in one line (once worked out)
 }
 
-export interface Todo {
+/** One of the song's tasks: the same on every branch and version (.r3v/tasks.json). */
+export interface Task {
+  id: string
   text: string
   done: boolean
+  added?: string
+  added_in?: string // the version it was added on
+  done_at?: string
+  done_in?: string // the version it was ticked on
 }
 
-/** A version's labels, as the tag, note and todo routes answer. */
+/** A version's labels, as the tag and note routes answer. */
 export interface Labels {
   version: string
   tags?: string[]
   note?: string
-  todos?: Todo[]
   star?: boolean
   hidden?: boolean
 }
@@ -165,7 +170,7 @@ export interface Project {
   branch?: string
   last?: { time: string; message: string } // its latest version
   tag?: string // its newest milestone tag
-  todos?: number // open to-dos on the version it's on
+  todos?: number // the song's open tasks
   changes?: number // files changed since that version
 }
 

@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, UndoPreview, UndoResult, Version } from './types'
+import type { BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -149,9 +149,11 @@ export const api = {
   restore: (project: string, ref: string, paths: string[], force = false) =>
     call<{ version: string; restored: string[]; can_undo: boolean }>('POST', 'restore', { project, ref, paths, force }),
   setNote: (project: string, ref: string, text: string) => call<Labels>('POST', 'note', { project, ref, text }),
-  /** add: arg is the text; done, undone, remove: arg is its number, from 1. */
-  todo: (project: string, ref: string, op: 'add' | 'done' | 'undone' | 'remove', arg: string) =>
-    call<Labels>('POST', 'todo', { project, ref, op, arg }),
+  /** The song's tasks, the same on every branch and version. */
+  tasks: (project: string) => call<{ tasks?: Task[] }>('GET', 'tasks', { project }).then(r => r?.tasks ?? []),
+  /** add: arg is the text; done, undo, remove: arg is the task's id; edit: its id, and the new text. */
+  task: (project: string, op: 'add' | 'done' | 'undo' | 'remove' | 'edit', arg: string, text = '') =>
+    call<{ tasks: Task[]; task: Task | null }>('POST', 'task', { project, op, arg, text }),
   newBranch: (project: string, name: string, from = '') =>
     call<{ op: string; head: string; move?: Move }>('POST', 'branch', { project, op: 'new', name, from }),
   archiveBranch: (project: string, name: string) => call('POST', 'branch', { project, op: 'archive', name }),
