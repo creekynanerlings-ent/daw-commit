@@ -495,7 +495,7 @@ to Notion until you connect.
 3. DAW Commit looks for **Music Projects** in that workspace. If it isn't
    there, click **Make Music Projects in Notion**, and it makes the page with
    three databases: *Music Projects & Releases*, *Studio Tasks* and *Assets &
-   Tools*.
+   Tools*. ([What's in it](notion-template.md).)
 4. It suggests the song page with your project's name (in capitals, like
    *MIDNIGHT DRIVE*). Click **Link to MIDNIGHT DRIVE**. No page yet? Click
    **Create MIDNIGHT DRIVE…**, and it asks before making one (Status *Idea*).

@@ -100,7 +100,17 @@ def test_music_projects_is_made_when_missing_with_its_columns(connected):
                                                               {"name": "Released", "color": "gray"}]
     assert tasks["props"]["Music Project"] == {"type": "relation", "to": got["songs"], "dual": "Studio Tasks"}
     assert set(tasks["props"]) == {"Name", "Assigned To", "Due Date", "Music Project", "Status", "Task Type"}
-    assert len(s.sources) == 3 and [p["props"] for p in s.pages.values()] == [{"title": "Music Projects"}]
+    assert songs["props"]["Relation"] == {"type": "relation", "to": got["songs"], "dual": ""}  # (a song's album)
+    assert songs["props"]["Genre"]["options"] == [{"name": n} for n in ("Hip-Hop", "Lo-Fi", "Trap", "Chill R&B")]
+    assert "'Hip-Hop':purple" in connected.ddl["Music Projects & Releases"]  # (the colours as docs/notion-template.md)
+    assert "'Song':brown" in connected.ddl["Music Projects & Releases"]
+    assert "'Recording':orange" in connected.ddl["Studio Tasks"] and "'Stem':pink" in connected.ddl["Assets & Tools"]
+    views = {d["title"]: d.get("views") for d in s.sources.values()}
+    assert views["Music Projects & Releases"][0]["type"] == "board"
+    assert 'GROUP BY "Status"' in views["Music Projects & Releases"][0]["configure"]
+    assert views["Studio Tasks"][0]["type"] == "list" and views["Assets & Tools"][0]["type"] == "gallery"
+    assert len(s.sources) == 3 and [(p["props"], p["icon"]) for p in s.pages.values()] == [
+        ({"title": "Music Projects"}, "icons/music_red")]
     assert template.find(b, p, "w")["songs"] == got["songs"]  # (found again: nothing made twice)
 
 
@@ -110,8 +120,14 @@ def test_making_it_carries_on_after_stopping_half_way(connected):
     with pytest.raises(NotionError):
         template.create(b, "w")
     connected.fail.clear()
+    connected.fail["notion-create-view"] = [500]
+    with pytest.raises(NotionError):
+        template.create(b, "w")
+    connected.fail.clear()
     got = template.create(b, "w")
     s = connected.store
+    assert [len(d.get("views", [])) for d in s.sources.values()] == [1, 1, 1]
+    assert list(s.sources[got["songs"]]["props"]).count("Relation") == 1
     assert len([p for p in s.pages.values() if p["ds"] is None]) == 1  # (one Music Projects page)
     assert sorted(d["title"] for d in s.sources.values()) == ["Assets & Tools", "Music Projects & Releases",
                                                                "Studio Tasks"]
@@ -163,6 +179,8 @@ def test_link_suggests_the_page_with_the_same_name_and_brings_its_tasks(song):
     assert {(t["text"], t["done"]) for t in _tasks(root)} == {
         ("Record the bridge", False), ("Finish Verse Lyrics", False), ("Fix Clips in Samples", True)}
     made = [p for i, p in song["store"].rows(song["tasks"]) if p["Name"] == "Record the bridge"][0]
+    assert [song["store"].pages[i].get("icon") for i, p in song["store"].rows(song["tasks"])
+            if p["Name"] == "Record the bridge"] == ["icons/verified_blue"]
     assert made == {"Name": "Record the bridge", "Status": "Not started", "Music Project": [song["page"]]}
     st = js("notion", folder=root)[1]["result"]
     assert st["link"]["title"] == "SONG" and st["waiting"] == 0 and st["connection"]["connected"]
@@ -235,6 +253,7 @@ def test_create_song_when_asked(song, new_project):
     assert code == 0, r
     made = song["store"].pages[r["result"]["link"]["song"]]["props"]
     assert made == {"Name": "NIGHT BUS", "Status": "Idea", "Project Type": "Song"}
+    assert song["store"].pages[r["result"]["link"]["song"]]["icon"] == "icons/music-album_blue"
 
 
 def test_your_own_template(connected, new_project, monkeypatch):

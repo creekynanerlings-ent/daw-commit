@@ -62,8 +62,8 @@ class Backend:
         when given), up to limit."""
         raise NotImplementedError
 
-    def create_page(self, ds: str, props: dict, schema: dict) -> str:
-        """Makes a row in a data source; its page id."""
+    def create_page(self, ds: str, props: dict, schema: dict, icon: str = "") -> str:
+        """Makes a row in a data source (with icon, a Notion icon or emoji, if any); its page id."""
         raise NotImplementedError
 
     def update_page(self, page: str, props: dict, schema: dict) -> None:
@@ -81,6 +81,14 @@ class Backend:
     def create_database(self, parent: str, title: str, columns: list[dict], sources: dict[str, str]) -> str:
         """Makes a database inside parent (template.COLUMNS shape); its data
         source id. sources: data source ids by database title, for relations."""
+        raise NotImplementedError
+
+    def alter(self, ds: str, statements: list[str]) -> None:
+        """Changes a data source's columns (ADD COLUMN ...)."""
+        raise NotImplementedError
+
+    def create_view(self, ds: str, kind: str, name: str, configure: str) -> None:
+        """Adds a view (board, list, gallery...) to the database the data source is in."""
         raise NotImplementedError
 
 

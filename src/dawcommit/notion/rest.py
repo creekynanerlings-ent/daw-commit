@@ -97,10 +97,12 @@ class Rest(Backend):
             body["start_cursor"] = j["next_cursor"]
         return out[:limit]
 
-    def create_page(self, ds: str, props: dict, schema: dict) -> str:
+    def create_page(self, ds: str, props: dict, schema: dict, icon: str = "") -> str:
         """See Backend."""
-        j = self._call("POST", "/v1/pages", {"parent": {"type": "data_source_id", "data_source_id": ds},
-                                             "properties": _write(props, schema)})
+        body: dict = {"parent": {"type": "data_source_id", "data_source_id": ds}, "properties": _write(props, schema)}
+        if icon and not icon.startswith("icons/"):  # (an emoji; Notion's own icons are only named through MCP)
+            body["icon"] = {"type": "emoji", "emoji": icon}
+        j = self._call("POST", "/v1/pages", body)
         return norm_id(j["id"])
 
     def update_page(self, page: str, props: dict, schema: dict) -> None:

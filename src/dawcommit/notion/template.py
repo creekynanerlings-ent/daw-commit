@@ -35,13 +35,14 @@ from . import NotionError
 MUSIC_PROJECTS: dict = {
     "name": "Music Projects",
     "songs": {"database": "Music Projects & Releases", "title": "Name", "status": "Status",
-              "new": {"Status": "Idea", "Project Type": "Song"}, "capitals": True},
+              "new": {"Status": "Idea", "Project Type": "Song"}, "capitals": True, "icon": "icons/music-album_blue"},
     "tasks": {"database": "Studio Tasks", "title": "Name", "status": "Status", "song": "Music Project",
-              "new_status": "Not started", "done": "Done"},
+              "new_status": "Not started", "done": "Done", "icon": "icons/verified_blue"},
     "milestones": {"Mix": "Mixing", "Master": "Mastering", "Released": "Released"},
 }
 
-ROOT = {"title": "Music Projects", "icon": "🎵"}
+# (as docs/notion-template.md describes it; icons are Notion's own, checked against Notion on 2026-12-29)
+ROOT = {"title": "Music Projects", "icon": "icons/music_red"}
 TASK_STATUS = [("Not started", "gray", "to_do"), ("In progress", "blue", "in_progress"), ("Done", "green", "complete")]
 # The Music Projects databases, in the order they're made (a relation needs the one it points at first).
 DATABASES = [
@@ -50,8 +51,8 @@ DATABASES = [
         {"name": "Artist / Client", "type": "people"},
         {"name": "Distributor / Label", "type": "text"},
         {"name": "Genre", "type": "multi_select",
-         "options": [("Hip-Hop", "orange"), ("Lo-Fi", "purple"), ("Trap", "red"), ("Chill R&B", "blue")]},
-        {"name": "Project Type", "type": "select", "options": [("Song", "blue")]},
+         "options": [("Hip-Hop", "purple"), ("Lo-Fi", "red"), ("Trap", "orange"), ("Chill R&B", "default")]},
+        {"name": "Project Type", "type": "select", "options": [("Song", "brown")]},
         {"name": "Release Date", "type": "date"},
         {"name": "Status", "type": "status", "options": [
             ("Idea", "gray", "to_do"), ("In progress", "blue", "in_progress"), ("Session", "pink", "in_progress"),
@@ -66,18 +67,30 @@ DATABASES = [
         {"name": "Music Project", "type": "relation", "to": "Music Projects & Releases", "dual": "Studio Tasks"},
         {"name": "Status", "type": "status", "options": TASK_STATUS},
         {"name": "Task Type", "type": "select", "options": [
-            ("Recording", "red"), ("Editing", "orange"), ("Mixing", "purple"), ("Mastering", "yellow"),
-            ("Admin", "gray")]},
+            ("Recording", "orange"), ("Editing", "gray"), ("Mixing", "blue"), ("Mastering", "pink"),
+            ("Admin", "yellow")]},
     ]),
     ("Assets & Tools", [
         {"name": "Name", "type": "title"},
         {"name": "Status", "type": "status", "options": TASK_STATUS},
-        {"name": "Type", "type": "select", "options": [("Stem", "blue"), ("Plugin", "purple")]},
+        {"name": "Type", "type": "select", "options": [("Stem", "pink"), ("Plugin", "blue")]},
         {"name": "Link or source", "type": "text"},
         {"name": "Favorite", "type": "checkbox"},
         {"name": "Music Projects", "type": "relation", "to": "Music Projects & Releases", "dual": "Assets & Tools"},
     ]),
 ]
+
+# What's added once a database is made: a song's album (a link to the same database, which can only be
+# made once it exists), and each database's one view, as the template shows it.
+AFTER = {"Music Projects & Releases": ['ADD COLUMN "Relation" RELATION(\'{self}\')']}
+VIEWS = {
+    "Music Projects & Releases": ("board", "Music Projects", 'GROUP BY "Status" BY OPTION SHOW EMPTY; SHOW "Name", '
+                                  '"Artist / Client", "Genre", "Project Type", "Release Date", "Status", "Studio Tasks"; '
+                                  'ICON "icons/music_gray"'),
+    "Studio Tasks": ("list", "Studio Tasks", 'SHOW "Name", "Status"; ICON "icons/checkmark-square_gray"'),
+    "Assets & Tools": ("gallery", "Assets & Tools", 'SHOW "Name", "Status", "Type", "Link or source", "Favorite"; '
+                       'CARD SIZE small; ICON "icons/hammer_gray"'),
+}
 
 STATE_FILE = "notion-template.json"
 PROFILES_DIR = "notion-profiles"
@@ -129,8 +142,8 @@ def check(p) -> dict:
     if not isinstance(t, dict) or not all(t.get(k) for k in ("database", "title", "status", "song")):
         raise NotionError("a template needs tasks: database, title, status and song properties", "refused")
     out: dict = {"name": str(p["name"]).strip()[:80],
-           "songs": {k: s[k] for k in ("database", "title", "status", "new", "capitals") if k in s},
-           "tasks": {k: t[k] for k in ("database", "title", "status", "song", "new_status", "done") if k in t},
+           "songs": {k: s[k] for k in ("database", "title", "status", "new", "capitals", "icon") if k in s},
+           "tasks": {k: t[k] for k in ("database", "title", "status", "song", "new_status", "done", "icon") if k in t},
            "milestones": {str(k): str(v) for k, v in (p.get("milestones") or {}).items()}}
     if not isinstance(out["songs"].get("new", {}), dict):
         raise NotionError("songs.new: the properties a new song gets", "refused")
@@ -258,6 +271,18 @@ def create(b, workspace: str) -> dict:
         if title not in sources:
             sources[title] = b.create_database(got["root"], title, columns, sources)
             got["sources"] = sources
+            _place(workspace, name, got)
+    finished = list(got.get("finished", []))  # (the columns and views added after, by database)
+    for title, _ in DATABASES:
+        for step, run in (("after", lambda t=title: b.alter(sources[t], [s.replace("{self}", sources[t])
+                                                                         for s in AFTER.get(t, [])])),
+                          ("view", lambda t=title: b.create_view(sources[t], *VIEWS[t]))):
+            if f"{step}:{title}" in finished or (step == "after" and title not in AFTER) or (
+                    step == "view" and title not in VIEWS):
+                continue
+            run()
+            finished.append(f"{step}:{title}")
+            got["finished"] = finished
             _place(workspace, name, got)
     got.update({"songs": sources["Music Projects & Releases"], "tasks": sources["Studio Tasks"], "done": True})
     _place(workspace, name, got)

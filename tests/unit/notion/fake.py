@@ -113,6 +113,7 @@ class Fake:
         self.requests = 0
         self.fail: dict[str, list] = {}
         self.expire_next = False
+        self.ddl: dict[str, str] = {}  # (each database's schema, as sent)
         fake = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -249,7 +250,7 @@ class Fake:
                     raise ValueError("not found")
                 state = {"name": d["title"], "schema": {n: {**p, "name": n} for n, p in d["props"].items()},
                          "url": id}
-                text = (f'<data-source url="{id}">\nThe title of this Data Source is: {d["title"]}\n'
+                text = (f'<data-source url="{id}" database-url="{_url(d["db"])}">\nThe title of this Data Source is: {d["title"]}\n'
                         f"<data-source-state>\n{json.dumps(state)}\n</data-source-state>\n</data-source>")
                 return json.dumps({"metadata": {"type": "data_source"}, "title": d["title"], "text": text})
             for ds, d in s.sources.items():
@@ -302,6 +303,8 @@ class Fake:
                                  for x in v]
                         props[k] = v
                     id = s.add_row(ds, props)
+                    if pg.get("icon"):
+                        s.pages[id]["icon"] = pg["icon"]
                 made.append({"id": id, "url": _url(id)})
             return json.dumps({"pages": made})
         if name == "notion-update-page":
@@ -313,7 +316,22 @@ class Fake:
         if name == "notion-create-comment":
             s.comments.append((a["page_id"], a["markdown"]))
             return json.dumps({"result": "ok"})
+        if name == "notion-update-data-source":
+            d = s.sources[a["data_source_id"]]
+            for st in a["statements"].split(";"):
+                m = re.fullmatch(r'\s*ADD COLUMN (.+)', st)
+                assert m, st
+                d["props"].update(parse_ddl("(" + m.group(1) + ")"))
+            return "Updated data source"
+        if name == "notion-create-view":
+            ds = a["data_source_id"][len("collection://"):]
+            d = s.sources[ds]
+            if a["database_id"] != d["db"].replace("-", ""):  # (as the real one: the database's id, not its source's)
+                raise ValueError("Could not find database with ID: " + a["database_id"])
+            d.setdefault("views", []).append({k: a[k] for k in ("name", "type", "configure")})
+            return f'Created view "{a["name"]}" ({a["type"]})'
         if name == "notion-create-database":
+            self.ddl[a["title"]] = a["schema"]
             props = parse_ddl(a["schema"])
             ds = s.add_source(a["title"], props)
             s.sources[ds]["parent"] = a["parent"]["page_id"]

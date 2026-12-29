@@ -168,10 +168,11 @@ class Mcp(Backend):
             data["start_cursor"] = cursor
         return out[:limit]
 
-    def create_page(self, ds: str, props: dict, schema: dict) -> str:
+    def create_page(self, ds: str, props: dict, schema: dict, icon: str = "") -> str:
         """See Backend."""
+        page: dict = {"properties": _props(props), **({"icon": icon} if icon else {})}
         text = self.call("notion-create-pages", {"parent": {"type": "data_source_id", "data_source_id": ds},
-                                                 "pages": [{"properties": _props(props)}], "allow_async": False})
+                                                 "pages": [page], "allow_async": False})
         return _new_id(text, exclude=ds)
 
     def update_page(self, page: str, props: dict, schema: dict) -> None:
@@ -197,6 +198,21 @@ class Mcp(Backend):
         if not m:
             raise NotionError("Notion made the database but didn't say its id", "answer")
         return norm_id(m[0])
+
+
+    def alter(self, ds: str, statements: list[str]) -> None:
+        """See Backend."""
+        if statements:
+            self.call("notion-update-data-source", {"data_source_id": ds, "statements": "; ".join(statements)})
+
+    def create_view(self, ds: str, kind: str, name: str, configure: str) -> None:
+        """See Backend."""
+        text = _inner(self.call("notion-fetch", {"id": "collection://" + ds}))
+        m = re.search(r'database-url="[^"]*?([0-9a-f]{32})', text)  # (a view goes on the database, not its source)
+        if not m:
+            raise NotionError("Notion didn't say which database the data source is in", "answer")
+        self.call("notion-create-view", {"database_id": m.group(1), "data_source_id": "collection://" + ds,
+                                         "name": name, "type": kind, "configure": configure})
 
 
 def _q(s: str) -> str:

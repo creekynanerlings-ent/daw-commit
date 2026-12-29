@@ -133,7 +133,7 @@ def create_song(b: Backend, place: dict, p: dict, name: str) -> tuple[str, str]:
         prop = schema["props"].get(k)
         if prop and (not prop.get("options") or v in prop["options"]):  # (only options that exist)
             props[k] = v
-    return b.create_page(place["songs"], props, schema), title
+    return b.create_page(place["songs"], props, schema, p["songs"].get("icon", "")), title
 
 
 def unlink(r: Repo) -> None:
@@ -402,7 +402,7 @@ def _send(b: Backend, it: dict, d: dict, p: dict, tasks: dict, tschema: dict, sp
             return {}
         status = done_v if t.get("done") else new_v
         props = {p["tasks"]["title"]: t["text"], sprop: status, p["tasks"]["song"]: [d["song"]]}
-        page = b.create_page(d["tasks"], props, tschema)
+        page = b.create_page(d["tasks"], props, tschema, p["tasks"].get("icon", ""))
         t["notion"] = page
         return {"task": t["id"], "notion": page, "notion_status": status}
     if op == "task.status":
