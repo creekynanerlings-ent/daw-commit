@@ -19,6 +19,9 @@ ACTIONS = {
     "backup": ["backup", "idea", "--collect"],
     "switch": ["switch", "idea"],
     "discard": ["discard"],
+    "tag": ["tag", "HEAD", "Master"],
+    "star": ["star", "HEAD"],
+    "restore": ["restore", "HEAD", "notes.txt"],
 }
 
 MOST = 30
@@ -47,7 +50,7 @@ def _leftovers(root: str) -> list[str]:
 def test_disk_full_part_way(template, tmp_path, action):
     first = project.copy(template, str(tmp_path / "count"))
     n = steps(lambda: must(first, *ACTIONS[action]), "full")
-    assert n > 2, n
+    assert n >= 1, n
     for i in points(n, MOST):
         root = str(tmp_path / f"{i}")
         p = project.copy(template, root)
@@ -75,3 +78,22 @@ def test_disk_full_part_way(template, tmp_path, action):
                 assert project.read(p, "notes.txt") == project.UNSAVED, where
         except AssertionError as e:
             raise AssertionError(f"{where}: {e}") from None
+
+
+def test_disk_full_while_summarizing_is_no_failure(template, tmp_path):
+    """summaries.json is only a cache: with the disk full, working summaries
+    out still answers, leaves nothing half-written, and keeps them next time."""
+    first = project.copy(template, str(tmp_path / "count"))
+    n = steps(lambda: must(first, "summaries"), "full")
+    assert n >= 1, n
+    for i in points(n, MOST):
+        root = str(tmp_path / f"{i}")
+        p = project.copy(template, root)
+        f = Faults(i, "full")
+        with f.active():
+            code, r = dcm(p, "summaries")
+        assert f.hit and code == 0, (i, r)
+        assert _leftovers(root) == [], (i, _leftovers(root))
+        check_sound(p)
+        must(p, "summaries")
+        assert must(p, "summaries")["result"]["summarized"] == 0

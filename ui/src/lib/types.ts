@@ -10,6 +10,33 @@ export interface Version {
   branches?: string[]
   merged_count?: number
   wip?: boolean
+  // Kept beside the history (.r3v/labels.json): only those it has.
+  tags?: string[] // milestones: "Demo", "Mix", "Master", ...
+  note?: string
+  todos?: Todo[]
+  star?: boolean
+  hidden?: boolean // hidden from history (nothing is deleted)
+  summary?: string // what it changed, in one line (once worked out)
+}
+
+export interface Todo {
+  text: string
+  done: boolean
+}
+
+/** A version's labels, as the tag, note and todo routes answer. */
+export interface Labels {
+  version: string
+  tags?: string[]
+  note?: string
+  todos?: Todo[]
+  star?: boolean
+  hidden?: boolean
+}
+
+export interface Tags {
+  tags: { name: string; versions: string[] }[] // newest first
+  suggested: string[]
 }
 
 export type Weight = 'noise' | 'tidy' | 'mix' | 'sound' | 'arrangement'
@@ -134,6 +161,12 @@ export interface Project {
   path: string
   name: string
   missing: boolean
+  // Where it's at (when it could be read):
+  branch?: string
+  last?: { time: string; message: string } // its latest version
+  tag?: string // its newest milestone tag
+  todos?: number // open to-dos on the version it's on
+  changes?: number // files changed since that version
 }
 
 export interface Live {

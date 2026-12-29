@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import os
+from datetime import date, datetime
 from typing import Any
 
 from ..diff.textdiff import hunks as text_hunks
 from ..diff.textdiff import split as text_split
-from ..project import Repo
+from ..project import LabelsError, Repo
 from ..project.repo import is_set
 from ..store import manifest as mf
 from ..store.manifest import short
 from . import output as o
+from .labeling import labels_json
 from .session import Session
 
 
@@ -207,13 +209,29 @@ def cmd_log(args, out: o.Out) -> int:
             versions = r.first_parent(r.latest())
         else:
             versions = r.log()
+        labels, labels_problem = _labels(r)
+        if args.tag:
+            tagged = set(r.tagged(args.tag))
+            versions = [m for m in versions if m.id in tagged]
+        cache = r.summary_cache()
+        searched = versions
+        versions = _filter(versions, labels, cache, args)
         if args.n > 0:
             versions = versions[: args.n]
+        if args.summaries:
+            r.summarize_versions([m.id for m in versions], cache=cache)
+        summaries = cache.summaries
+        # (versions not summarized yet: a search, which reads only what's cached, may miss them)
+        searching = bool(args.search.strip())
+        unsummarized = sum(1 for m in (searched if searching else versions) if m.parents and m.id not in summaries)
         vs = []
         for m in versions:
             v = o.version_json(m)
             if m.id in at:
                 v["branches"] = sorted(at[m.id])
+            v.update(labels_json(labels.get(m.id, {})))
+            if summaries.get(m.id):
+                v["summary"] = summaries[m.id]
             ps = m.parents or []
             if args.first_parent and len(ps) > 1:
                 v["merged_count"] = len(r.incoming(ps[0], ps[1]))  # a merge, listed alone: how many versions it brought in
@@ -222,13 +240,80 @@ def cmd_log(args, out: o.Out) -> int:
         def text():
             for m in versions:
                 tags = f" [{', '.join(sorted(at[m.id]))}]" if m.id in at else ""
+                milestones = labels.get(m.id, {}).get("tags", [])
+                tags += f" ({', '.join(milestones)})" if milestones else ""
                 here = " <- you are here" if m.id == r.head() else ""
                 out.text(f"{short(m.id)}  {m.time}  {m.author}{tags}{here}")
                 for l in m.message.split("\n"):
                     out.text("    " + l)
+            if unsummarized and searching:
+                out.text(f"({unsummarized} versions aren't summarized yet, so a search may miss them: "
+                         "dcm summaries works them all out)")
 
-        out.result("log", {"versions": vs}, text)
+        res: dict = {"versions": vs}
+        if unsummarized:
+            res["unsummarized"] = unsummarized
+        if labels_problem:
+            res["warnings"] = [labels_problem]
+        out.result("log", res, text)
     return 0
+
+
+def _day(text: str, what: str) -> date | None:
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise o.usage(f"{what} needs a day as YYYY-MM-DD, e.g. 2026-12-01") from None
+
+
+def _local_day(time: str) -> date | None:
+    """The day (in this computer's time zone) a version was saved."""
+    try:
+        return datetime.fromisoformat(time.replace("Z", "+00:00")).astimezone().date()
+    except ValueError:
+        return None
+
+
+def _filter(versions: list, labels: dict, cache, args) -> list:
+    """dcm log's --search, --since, --until, --starred and --hide-hidden.
+
+    A search looks in each version's name and details, note, tags and
+    to-dos, and in what the summaries cache knows: its summary and the
+    names in its sets (tracks, devices, samples). It works nothing out, so
+    it's as quick as listing history.
+    """
+    since, until = _day(args.since, "--since"), _day(args.until, "--until")
+    if since or until:
+        def in_range(m) -> bool:
+            d = _local_day(m.time)
+            return d is not None and (not since or d >= since) and (not until or d <= until)
+
+        versions = [m for m in versions if in_range(m)]
+    if args.starred:
+        versions = [m for m in versions if labels.get(m.id, {}).get("star")]
+    if args.hide_hidden:
+        versions = [m for m in versions if not labels.get(m.id, {}).get("hidden")]
+    words = args.search.casefold().split()
+    if words:
+        def text_of(m) -> str:
+            lab = labels.get(m.id, {})
+            parts = [m.message, lab.get("note", ""), *lab.get("tags", []),
+                     *(t.get("text", "") for t in lab.get("todos", [])), cache.summaries.get(m.id, "")]
+            return "\n".join(parts).casefold() + "\n" + (cache.names_of(m) or "")
+
+        versions = [m for m in versions if all(w in text_of(m) for w in words)]
+    return versions
+
+
+def _labels(r) -> tuple[dict, dict | None]:
+    """Every version's labels, and a warning when labels.json can't be read
+    (history still shows, without them)."""
+    try:
+        return r.labels(), None
+    except LabelsError as e:
+        return {}, {"code": "labels_unreadable", "message": str(e)}
 
 
 def _file_log(args, out: o.Out) -> int:
@@ -280,12 +365,16 @@ def cmd_show(args, out: o.Out) -> int:
     with Session(args, out, False, "show") as r:
         m = r.load(r.resolve(args.ref))
         changes = r.version_changes(m.id)
-        res = {"version": o.version_json(m), "changes": [o.change_json(c) for c in changes]}
+        summary = r.summary(m.id)
+        res = {"version": {**o.version_json(m), **labels_json(r.labels_of(m.id)), **({"summary": summary} if summary else {})},
+               "changes": [o.change_json(c) for c in changes]}
 
         def text():
             out.text(f"{short(m.id)}  {m.time}  {m.author}")
             for l in m.message.split("\n"):
                 out.text("    " + l)
+            if summary:
+                out.text("  in short: " + summary)
             for c in changes:
                 moved = f" (from {c.from_}{', edited' if c.edited else ''})" if c.from_ else ""
                 out.text(f"  {c.status:9} {c.path}{moved}")
@@ -348,4 +437,30 @@ def cmd_verify(args, out: o.Out) -> int:
         if res["open_problems"]:
             raise o.CLIError("verify_problems", res["summary"], details=res)
         out.result("verify", res, lambda: out.text(res["summary"]))
+    return 0
+
+
+def cmd_summaries(args, out: o.Out) -> int:
+    """``dcm summaries``: works out every version's summary now (what a
+    search reads), newest first, instead of waiting for the engine to.
+
+    Args:
+        args: The parsed command line.
+        out: Where the result goes (text, or one JSON object with --json).
+
+    Returns:
+        The exit status (0).
+    """
+    with Session(args, out, False, "summaries", lock=False) as r:
+        cache = r.summary_cache()
+        ids = r.unsummarized(cache)
+
+        def progress(n: int) -> None:
+            if not out.json and (n % 25 == 0 or n == len(ids)):
+                print(f"  {n}/{len(ids)}", file=out.stderr, flush=True)
+
+        done = r.summarize_versions(ids, cache=cache, budget=5, progress=progress)
+        res = {"summarized": done}
+        out.result("summaries", res, lambda: out.text(
+            f"Summarized {done} versions." if done else "Every version is summarized already."))
     return 0

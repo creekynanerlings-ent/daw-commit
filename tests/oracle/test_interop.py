@@ -69,6 +69,30 @@ def test_this_port_reads_r3vs_commits(repo, r3v):
     assert r3v(repo.root, "verify")["problems"] == []
 
 
+def test_r3v_leaves_tags_and_notes_alone(repo, r3v):
+    """labels.json and summaries.json are this port's: R3V reads the project
+    as before, and commits on top of it without touching labels.json."""
+    shutil.copy(LIVE / "Split-A.als", os.path.join(repo.root, "Song.als"))
+    a = repo.snapshot("First version")
+    repo.tag(a.id, "Demo")
+    repo.set_note(a.id, "kick too loud")
+    repo.todo(a.id, "add", "try a new bridge")
+    repo.mark(a.id, "star")
+    repo.summary(a.id)  # (summaries.json too)
+    assert os.path.exists(os.path.join(repo.dir, "summaries.json"))
+    with open(os.path.join(repo.dir, "labels.json"), "rb") as f:
+        before = f.read()
+    assert [v["id"] for v in r3v(repo.root, "log")["versions"]] == [a.id]
+    assert r3v(repo.root, "verify")["problems"] == []
+    write(repo.root, "Notes/lyrics.txt", "a\n")
+    b = r3v(repo.root, "commit", "-m", "go second")["saved"]
+    with open(os.path.join(repo.dir, "labels.json"), "rb") as f:
+        assert f.read() == before
+    r = Repo.open(repo.root)
+    assert r.resolve("Demo") == a.id and r.head() == b["id"]
+    assert r.labels_of(a.id)["note"] == "kick too loud"
+
+
 def test_same_set_diff_as_r3v(repo, r3v):
     repo.snapshot("v2")
     shutil.copy(LIVE / "Split-A.als", os.path.join(repo.root, "Song.als"))

@@ -38,10 +38,12 @@ describe('CommitBox', () => {
     expect(button.disabled).toBe(true)
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: ' New groove ' } })
     await fireEvent.input(screen.getByLabelText('Details'), { target: { value: 'Swing 58%' } })
+    await fireEvent.input(screen.getByLabelText('What to try next'), { target: { value: ' a new bridge ' } })
     expect(button.disabled).toBe(false)
     await fireEvent.click(button)
-    expect(oncommit).toHaveBeenCalledWith('New groove', 'Swing 58%')
+    expect(oncommit).toHaveBeenCalledWith('New groove', 'Swing 58%', 'a new bridge')
     expect((screen.getByLabelText('What changed') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('What to try next') as HTMLInputElement).value).toBe('')
   })
 
   it('keeps the text when the commit fails', async () => {

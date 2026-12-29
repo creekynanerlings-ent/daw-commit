@@ -1,7 +1,37 @@
 <script lang="ts">
   // The projects the app knows: pick one, or add a project folder.
   import { ApiError, api } from './api'
+  import { ago } from './format'
   import { app } from './state.svelte'
+  import type { Project } from './types'
+
+  // Recent first; by name; or the oldest activity first (ideas left lying).
+  type Order = 'recent' | 'name' | 'oldest'
+  function storedOrder(): Order {
+    try {
+      const o = localStorage.getItem('dcm.projectOrder')
+      return o === 'name' || o === 'oldest' ? o : 'recent'
+    } catch {
+      return 'recent'
+    }
+  }
+  let order = $state<Order>(storedOrder())
+  $effect(() => {
+    try {
+      localStorage.setItem('dcm.projectOrder', order)
+    } catch {
+      // (no storage: the order only lasts this time)
+    }
+  })
+  const lastTime = (p: Project) => (p.last ? new Date(p.last.time).getTime() : 0)
+  let sorted = $derived([...app.projects].sort((a, b) =>
+    order === 'name' ? a.name.localeCompare(b.name)
+      : order === 'recent' ? lastTime(b) - lastTime(a) || a.name.localeCompare(b.name)
+        : (lastTime(a) || Infinity) - (lastTime(b) || Infinity) || a.name.localeCompare(b.name)))
+  /** "main · 3 days ago · Mix" */
+  function where(p: Project): string {
+    return [p.branch, p.last && ago(p.last.time, app.now), p.tag].filter(Boolean).join(' · ')
+  }
 
   let adding = $state(false)
   let path = $state('')
@@ -36,13 +66,27 @@
     <span class="logo" aria-hidden="true"></span>
     <span>DAW Commit</span>
   </div>
-  <div class="label faint">Projects</div>
+  <div class="label faint">
+    <span>Projects</span>
+    {#if app.projects.length > 1}
+      <select class="order" aria-label="Order of the projects" bind:value={order}>
+        <option value="recent">Recent first</option>
+        <option value="name">By name</option>
+        <option value="oldest">Oldest activity first</option>
+      </select>
+    {/if}
+  </div>
   <ul>
-    {#each app.projects as p (p.path)}
+    {#each sorted as p (p.path)}
       <li>
         <button class="project" class:active={p.path === app.project} disabled={p.missing}
-          title={p.missing ? `${p.path} isn't there any more` : p.path} onclick={() => app.open(p.path)}>
-          {p.name}{#if p.missing}<span class="faint"> (gone)</span>{/if}
+          title={p.missing ? `${p.path} isn't there any more` : p.last ? `${p.path}\nLast version: ${p.last.message}` : p.path}
+          onclick={() => app.open(p.path)}>
+          <span class="pname">
+            {p.name}{#if p.missing}<span class="faint"> (gone)</span>{/if}
+            {#if p.changes}<span class="dot" title="Changes not saved as a version yet"><span class="sr-only">, changes not saved as a version</span></span>{/if}
+          </span>
+          {#if where(p)}<span class="where faint">{where(p)}{#if p.todos}{' · '}☐ {p.todos}<span class="sr-only"> open to-dos</span>{/if}</span>{/if}
         </button>
         <button class="ghost x" aria-label="Take {p.name} off the list" onclick={() => remove(p.path)}>×</button>
       </li>
@@ -107,6 +151,46 @@
   li {
     display: flex;
     align-items: center;
+  }
+
+  .label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .order {
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: var(--fs-xs);
+    padding: 1px 4px;
+    max-width: 60%;
+  }
+
+  .pname {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .where {
+    display: block;
+    font-size: var(--fs-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .project {

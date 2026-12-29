@@ -56,8 +56,40 @@ def listed() -> list[dict]:
             here = True
         except (OSError, ValueError):
             here = False
-        out.append({"path": p, "name": name, "missing": not here})
+        entry: dict = {"path": p, "name": name, "missing": not here}
+        if here:
+            entry.update(state(p))
+        out.append(entry)
     return out
+
+
+def state(path: str) -> dict:
+    """Where a project is at, for the list: its branch, its last version,
+    its newest milestone tag, the open to-dos of the version it's on, and
+    how many files changed since. {} when it can't be read (it still lists)."""
+    from ..project import LabelsError, R3VError, Repo
+
+    try:
+        r = Repo.open(path)
+        out: dict = {"branch": r.branch_name()}
+        head = r.head()
+        if head:
+            m = r.header(r.latest() or head)
+            out["last"] = {"time": m.time, "message": m.message.split("\n")[0]}
+            try:
+                tags = r.tags()
+                lab = r.labels().get(head, {})
+            except LabelsError:
+                tags, lab = {}, {}
+            if tags:
+                out["tag"] = next(iter(tags))
+            open_todos = sum(1 for t in lab.get("todos", []) if not t.get("done"))
+            if open_todos:
+                out["todos"] = open_todos
+        out["changes"] = len(r.status(read_only=True))
+        return out
+    except (R3VError, OSError, ValueError):
+        return {}
 
 
 def _save(paths: list[str]) -> None:

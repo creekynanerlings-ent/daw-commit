@@ -22,6 +22,11 @@ ACTIONS = {
     "switch": ["switch", "idea"],
     "merge": ["merge", "idea"],
     "discard": ["discard"],
+    "tag": ["tag", "HEAD", "Master"],
+    "star": ["star", "HEAD"],
+    "hide": ["hide", "HEAD~1"],
+    "restore": ["restore", "HEAD", "notes.txt"],
+    "summaries": ["summaries"],
 }
 
 MOST = 30  # points tried per action (all with DCM_STRESS=full)
@@ -52,6 +57,21 @@ def _after(p, action):
         assert code == 0 or dcm(p, "status")[1]["result"]["changes"] == []
     elif action == "merge":
         must(p, "merge", "idea")
+    elif action == "tag":
+        must(p, "tag", "HEAD", "Master")
+        assert "Master" in must(p, "note", "HEAD")["result"]["tags"]
+    elif action in ("star", "hide"):
+        must(p, *ACTIONS[action])
+        ref = ACTIONS[action][1]
+        assert must(p, "note", ref)["result"]["star" if action == "star" else "hidden"] is True
+    elif action == "restore":
+        must(p, *ACTIONS[action])
+        assert project.read(p, "notes.txt") != project.UNSAVED
+        must(p, "discard", "--undo")
+        assert project.read(p, "notes.txt") == project.UNSAVED
+    elif action == "summaries":  # (only a cache: a broken one is made again)
+        must(p, "summaries")
+        assert must(p, "summaries")["result"]["summarized"] == 0
     check_sound(p)
 
 
@@ -60,7 +80,8 @@ def _after(p, action):
 def test_stopped_part_way_loses_nothing(template, tmp_path, action, kind):
     first = _prepare(template, str(tmp_path / "count"), action)
     n = steps(lambda: must(first, *ACTIONS[action]))
-    assert n > 3, n
+    # (summaries takes no lock: writing its cache, flushing and renaming are all its steps)
+    assert n >= 3 if action == "summaries" else n > 3, n
     for i in points(n, MOST):
         p = _prepare(template, str(tmp_path / f"{i}"), action)
         f = Faults(i, kind)

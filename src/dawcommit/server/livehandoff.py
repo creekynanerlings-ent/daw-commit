@@ -47,6 +47,7 @@ ACTIONS = {
     "parked": lambda b: ["parked", _need(b, "op"), _need(b, "place")],
     "discard": lambda b: ["discard", *(["--undo"] if b.get("undo") else []), *[str(p) for p in b.get("paths", [])],
                           *(["--all"] if b.get("all") else [])],
+    "restore": lambda b: ["restore", "--", _need(b, "ref"), *[str(p) for p in b.get("paths", [])]],
     "branch": lambda b: ["branch", _need(b, "op"), _need(b, "name"), *(["--from", str(b["from"])] if b.get("from") else [])],
 }
 

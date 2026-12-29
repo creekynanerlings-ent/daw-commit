@@ -90,7 +90,8 @@ def test_projects_add_init_and_remove(client, new_project, monkeypatch):
     status, r = client.post("/api/projects", {"path": root})
     assert status == 404 and r["error"]["code"] == "not_a_project"  # not tracked yet
     status, r = client.post("/api/projects", {"path": root, "init": True})
-    assert status == 200 and r["result"]["projects"] == [{"path": root, "name": "Song", "missing": False}]
+    assert status == 200 and r["result"]["projects"] == [{"path": root, "name": "Song", "missing": False,
+                                                          "branch": "main", "changes": 3}]  # (no version yet)
     client.post("/api/projects", {"path": root})  # once on the list
     assert len(client.get("/api/projects")[1]["result"]["projects"]) == 1
     status, r = client.post("/api/projects", {"path": "/no/such/folder"})
@@ -606,3 +607,71 @@ def test_slow_commands_dont_hold_up_others(client, proj, monkeypatch):
     gate.set()
     waiting.join(10)
     assert out == [200]
+
+
+def test_tags_notes_and_todos(client, proj):
+    status, r = client.post("/api/commit", {"project": proj, "message": "First", "next": "-3 dB on the kick"})
+    assert status == 200 and r["result"]["saved"]["todos"] == [{"text": "-3 dB on the kick", "done": False}]
+    # (text starting with "-" is text, not an option)
+    status, r = client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "--remove"})
+    assert status == 200 and r["result"]["tags"] == ["--remove"]
+    status, r = client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "--remove", "remove": True})
+    assert status == 200 and "tags" not in r["result"]
+    client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "Demo"})
+    status, r = client.post("/api/note", {"project": proj, "ref": "Demo", "text": "- kick too loud\nsecond line"})
+    assert status == 200 and r["result"]["note"] == "- kick too loud\nsecond line"
+    status, r = client.post("/api/todo", {"project": proj, "ref": "HEAD", "op": "done", "arg": "1"})
+    assert status == 200 and r["result"]["todos"][0]["done"] is True
+    status, r = client.get("/api/tags", project=proj)
+    assert [t["name"] for t in r["result"]["tags"]] == ["Demo"] and "Master" in r["result"]["suggested"]
+    status, r = client.get("/api/log", project=proj, tag="Demo")
+    assert [v["note"] for v in r["result"]["versions"]] == ["- kick too loud\nsecond line"]
+    status, r = client.post("/api/note", {"project": proj, "ref": "HEAD", "text": "  "})
+    assert status == 200 and "note" not in r["result"]
+    status, r = client.post("/api/todo", {"project": proj, "ref": "HEAD", "op": "explode", "arg": "1"})
+    assert status == 400
+    status, r = client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": ""})
+    assert status == 400
+
+
+def test_stars_hiding_search_restore_and_project_state(client, proj):
+    client.post("/api/commit", {"project": proj, "message": "First"})
+    write(proj, "notes.txt", "more")
+    client.post("/api/commit", {"project": proj, "message": "-1 dB on the bass", "next": "tame the kick"})
+    status, r = client.post("/api/star", {"project": proj, "ref": "HEAD~1"})
+    assert status == 200 and r["result"]["star"] is True
+    status, r = client.post("/api/hide", {"project": proj, "ref": "HEAD~1", "remove": True})
+    assert status == 200 and "hidden" not in r["result"]
+    status, r = client.get("/api/log", project=proj, search="-1 dB")  # (text starting with "-" is text)
+    assert status == 200 and [v["message"] for v in r["result"]["versions"]] == ["-1 dB on the bass"]
+    status, r = client.get("/api/log", project=proj, starred="true")
+    assert [v["message"] for v in r["result"]["versions"]] == ["First"]
+    status, r = client.get("/api/log", project=proj, since="nope")
+    assert status == 400
+    client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "Mix"})
+    write(proj, "notes.txt", "unsaved")
+    status, r = client.post("/api/restore", {"project": proj, "ref": "HEAD", "paths": ["notes.txt"]})
+    assert status == 200 and r["result"]["restored"] == ["notes.txt"]
+    status, r = client.post("/api/restore", {"project": proj, "ref": "HEAD", "paths": []})
+    assert status == 400
+    status, r = client.get("/api/projects")
+    p = r["result"]["projects"][0]
+    assert p["branch"] == "main" and p["last"]["message"] == "-1 dB on the bass" and p["tag"] == "Mix"
+    assert p["todos"] == 1 and p["changes"] == 0  # (notes.txt is back as it was)
+    status, r = client.get("/api/show", project=proj, ref="HEAD")
+    assert status == 200 and r["result"]["version"]["summary"] == "1 file changed"
+
+
+def test_history_starts_the_summaries_filling(client, proj):
+    client.post("/api/commit", {"project": proj, "message": "two"})
+    write(proj, "notes.txt", "more")
+    client.post("/api/commit", {"project": proj, "message": "three"})
+    status, r = client.get("/api/log", project=proj)
+    assert status == 200
+    end = time.monotonic() + 30
+    while r["result"].get("unsummarized"):  # (the engine works them out after answering)
+        assert time.monotonic() < end, r["result"]
+        time.sleep(0.1)
+        _, r = client.get("/api/log", project=proj)
+    _, r = client.get("/api/log", project=proj, search="file changed")
+    assert [v["message"] for v in r["result"]["versions"]] == ["three"]

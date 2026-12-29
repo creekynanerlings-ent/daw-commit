@@ -533,8 +533,12 @@ class _Base:
             if head:
                 return head
             raise R3VError("no snapshots yet")
-        found = [id for id in self.stored_versions() if id.startswith(ref)]
+        found = [id for id in self.stored_versions() if id.startswith(ref)] if ref else []
         if not found:
+            # A milestone tag names its newest version (see labels.py).
+            tagged: list[str] = getattr(self, "tagged", lambda _: [])(ref)  # (LabelsMixin's, in the whole Repo)
+            if tagged:
+                return tagged[0]
             raise R3VError(f'unknown snapshot "{ref}"')
         if len(found) > 1:
             raise R3VError(f'ambiguous snapshot "{ref}" ({len(found)} matches)')

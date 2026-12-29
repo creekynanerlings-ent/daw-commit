@@ -44,15 +44,16 @@ from ..store import manifest as mf
 from ..store.manifest import short
 from . import output as o
 from .branching import cmd_branch, cmd_discard, cmd_goto, cmd_merge, cmd_parked, cmd_switch, cmd_undo
-from .reading import cmd_check, cmd_diff, cmd_log, cmd_show, cmd_status, cmd_verify, not_connected
+from .labeling import cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_todo
+from .reading import cmd_check, cmd_diff, cmd_log, cmd_show, cmd_status, cmd_summaries, cmd_verify, not_connected
 from .session import Session
 
 JSON_COMMANDS = {"status", "log", "commit", "init", "switch", "goto", "parked", "discard", "verify", "branch",
                  "merge", "undo", "diff", "version", "export", "backup", "keep", "show",
-                 "check"}
+                 "check", "tag", "note", "todo", "star", "hide", "restore", "summaries"}
 
 # Commands that read: they never wait for the project's lock.
-READING = {"status", "log", "diff", "verify", "version", "branch-list", "show", "check"}
+READING = {"status", "log", "diff", "verify", "version", "branch-list", "show", "check", "summaries"}
 
 
 class Parser(argparse.ArgumentParser):
@@ -101,6 +102,7 @@ def build_parser() -> Parser:
     s = sub.add_parser("commit", aliases=["save", "snapshot"], help="commit a version")
     s.add_argument("-m", dest="message", action="append", default=[], help="title, then details (repeat)")
     s.add_argument("--local", action="store_true", help="(R3V's: on this computer only; always so here)")
+    s.add_argument("--next", default="", metavar="TEXT", help="what to try next: the new version's first to-do")
     s.add_argument("paths", nargs="*")
     s = sub.add_parser("log", help="versions, newest first")
     s.add_argument("branch", nargs="?", default="")
@@ -108,6 +110,34 @@ def build_parser() -> Parser:
     s.add_argument("--first-parent", action="store_true")
     s.add_argument("--all", action="store_true")
     s.add_argument("--file", default="", metavar="PATH", help="only the versions that changed this file")
+    s.add_argument("--tag", default="", metavar="NAME", help="only the versions with this tag")
+    s.add_argument("--search", default="", metavar="TEXT",
+                   help="only versions whose name, details, note, tags, to-dos or summary have this text")
+    s.add_argument("--since", default="", metavar="YYYY-MM-DD", help="only versions saved on or after this day")
+    s.add_argument("--until", default="", metavar="YYYY-MM-DD", help="only versions saved on or before this day")
+    s.add_argument("--starred", action="store_true", help="only starred versions")
+    s.add_argument("--hide-hidden", action="store_true", help="leave out the versions hidden in the app")
+    s.add_argument("--summaries", action="store_true", help="work out each listed version's summary first (slower)")
+    s = sub.add_parser("tag", help="milestone tags: list them, or tag a version")
+    s.add_argument("ref", nargs="?", default="", help="the version (a branch's name: its latest)")
+    s.add_argument("name", nargs="*")
+    s.add_argument("--remove", action="store_true", help="take the tag off")
+    for name, what in (("star", "star a version"), ("hide", "hide a version from the app's history")):
+        s = sub.add_parser(name, help=what)
+        s.add_argument("ref")
+        s.add_argument("--remove", action="store_true", help="take it off again")
+    s = sub.add_parser("restore", help="put files back as they were in a version (the rest stays)")
+    s.add_argument("ref")
+    s.add_argument("paths", nargs="+", metavar="PATH")
+    s.add_argument("--force", action="store_true", help="even if Live has the set open")
+    s = sub.add_parser("note", help="a version's note and to-dos: show, or set the note")
+    s.add_argument("ref", nargs="?", default="HEAD")
+    s.add_argument("text", nargs="*")
+    s.add_argument("--clear", action="store_true", help="remove the note")
+    s = sub.add_parser("todo", help="a version's to-dos")
+    s.add_argument("ref")
+    s.add_argument("op", choices=["add", "done", "undone", "remove"])
+    s.add_argument("arg", nargs="*", metavar="TEXT|N")
     s = sub.add_parser("show", help="what a version changed, file by file")
     s.add_argument("ref", nargs="?", default="HEAD")
     sub.add_parser("check", help="the project check: sets, plugins, samples")
@@ -155,6 +185,7 @@ def build_parser() -> Parser:
     s.add_argument("ref")
     s.add_argument("out", nargs="?", default="", metavar="FOLDER")
     sub.add_parser("verify", help="check the history on this computer")
+    sub.add_parser("summaries", help="work out every version's summary now (what a search reads)")
     sub.add_parser("version", help="this program's version")
     s = sub.add_parser("serve", help="the app: a page for the browser and the plugin")
     s.add_argument("--port", type=int, default=8765)
@@ -282,6 +313,9 @@ def cmd_commit(args, out: o.Out) -> int:
             return 0
         res = {"action": "local", "saved": o.version_json(m), "from": frm, "to": m.id, "merged": [], "relinked": [],
                "shared": False, "warnings": [not_connected()]}
+        if args.next.strip():
+            _, lab = r.todo(m.id, "add", args.next)
+            res["saved"]["todos"] = lab["todos"]
         out.result("commit", res, lambda: out.text(f"committed {short(m.id)}  {mf.title(m.message)}"
                                                    f"  ({m.file_count} files)"))
     return 0
@@ -395,10 +429,11 @@ def cmd_serve(args, out: o.Out) -> int:
 
 COMMANDS = {
     "init": cmd_init, "status": cmd_status, "diff": cmd_diff, "commit": cmd_commit,
-    "log": cmd_log, "show": cmd_show, "check": cmd_check, "keep": cmd_keep, "branch": cmd_branch,
+    "log": cmd_log, "show": cmd_show, "summaries": cmd_summaries, "check": cmd_check, "keep": cmd_keep, "branch": cmd_branch,
     "switch": cmd_switch, "goto": cmd_goto, "merge": cmd_merge, "undo": cmd_undo, "parked": cmd_parked,
     "discard": cmd_discard, "export": cmd_export, "backup": cmd_backup, "verify": cmd_verify,
-    "version": cmd_version, "serve": cmd_serve,
+    "version": cmd_version, "serve": cmd_serve, "tag": cmd_tag, "note": cmd_note, "todo": cmd_todo,
+    "star": cmd_star, "hide": cmd_hide, "restore": cmd_restore,
 }
 
 

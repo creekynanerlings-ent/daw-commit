@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING, Callable
 from ..als.als import LiveSet
 from ..als.xmltree import Node
 from ..store.manifest import FileEntry, Manifest
+from ..store.store import hash_file, sync_dir, sync_file, write_atomic
 from ..store.store import remove as store_remove
-from ..store.store import sync_dir, sync_file, write_atomic
 from .index import Index
 from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, now_rfc3339, short
 
@@ -637,6 +637,43 @@ class CheckoutMixin:
             self.relink(one, ix)
         ix.save()
 
+    def restore_from(self: Repo, ref: str, paths: list[str]) -> tuple[str, list[str]]:
+        """Puts files back as they were in a version, leaving everything else.
+
+        A folder names every file under it in that version. What the files
+        are now is kept first, so undo_discard brings it back (only the last
+        discard or restore is kept).
+
+        Args:
+            ref: The version.
+            paths: Project-relative files or folders.
+
+        Returns:
+            The version's id and the paths put back.
+
+        Raises:
+            R3VError: A path isn't in that version.
+        """
+        self.guard_switch()
+        id = self.resolve(ref)
+        have = self.load(id).file_map()
+        out: list[str] = []
+        for p in paths:
+            p = p.replace(os.sep, "/").strip("/")
+            under = [f for f in have if f == p or f.startswith(p + "/")] if p else []
+            if not under:
+                raise R3VError(f"{p or '(no path)'} isn't in version {short(id)}")
+            out += [f for f in sorted(under) if f not in out]
+        self._keep_paths(out)
+        for p in out:
+            self.restore_file(p, id)
+        rec = self.discarded()
+        if rec is not None:  # (what undo checks: these files are still as the restore left them)
+            rec["restored"] = {p: hash_file(self.abs(p))[0] for p in out}
+            rec["version"] = id
+            write_atomic(self._discarded_path(), (json.dumps(rec, indent=2) + "\n").encode())
+        return id, out
+
     def discard_changes(self: Repo, changes: list[Change], keep: bool = True) -> None:
         """Puts the files of changes back as they are in the version the
         project is on: an added file is removed, a moved one goes back.
@@ -664,19 +701,23 @@ class CheckoutMixin:
         content is stored), or one it brings back that the working files
         don't have (undo removes it again).
         """
-        files: list[dict] = []
-        removed: list[str] = []
-        seen: set[str] = set()
+        paths: list[str] = []
         for c in changes:
             for p in [c.path] + ([c.from_] if c.from_ else []):
-                if p in seen:
-                    continue
-                seen.add(p)
-                if os.path.isfile(self.abs(p)):
-                    h, size = self.store_file(self.abs(p))
-                    files.append({"path": p, "hash": h, "size": size})
-                else:
-                    removed.append(p)
+                if p not in paths:
+                    paths.append(p)
+        self._keep_paths(paths)
+
+    def _keep_paths(self: Repo, paths: list[str]) -> None:
+        """Stores the working files at paths, and records them as the last discard."""
+        files: list[dict] = []
+        removed: list[str] = []
+        for p in paths:
+            if os.path.isfile(self.abs(p)):
+                h, size = self.store_file(self.abs(p))
+                files.append({"path": p, "hash": h, "size": size})
+            else:
+                removed.append(p)
         rec = {"head": self.head(), "branch": self.branch_name(), "since": now_rfc3339(),
                "files": files, "removed": removed}
         write_atomic(self._discarded_path(), (json.dumps(rec, indent=2) + "\n").encode())
@@ -708,7 +749,12 @@ class CheckoutMixin:
         if rec.get("head") != self.head() or rec.get("branch") != self.branch_name():
             raise R3VError("the project is on another version or branch since that discard, so it can't be taken back")
         paths = {f["path"] for f in rec.get("files", [])} | set(rec.get("removed", []))
-        if not force:
+        if not force and isinstance(rec.get("restored"), dict):
+            for p, h in rec["restored"].items():  # a restore: each file as the restore left it
+                now = hash_file(self.abs(p))[0] if os.path.isfile(self.abs(p)) else None
+                if now != h:
+                    raise R3VError(f"{p} changed again since it was restored")
+        elif not force:
             touched = {p for c in self.status() for p in (c.path, c.from_) if p}
             again = sorted(paths & touched)
             if again:

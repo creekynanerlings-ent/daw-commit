@@ -6,6 +6,7 @@
   import ProjectMain from './ProjectMain.svelte'
   import { ApiError, api } from './api'
   import { bridge } from './bridge'
+  import { ago } from './format'
   import { app } from './state.svelte'
 
   type Step = 'loading' | 'choose' | 'track' | 'ready'
@@ -105,7 +106,7 @@
             <button class:primary={!suggested} onclick={choose}>Choose folder…</button>
           {/if}
           {#each app.projects.filter(p => !p.missing && p.path !== suggested) as p}
-            <button onclick={() => use(p.path)}>{p.name}</button>
+            <button onclick={() => use(p.path)}>{p.name}{#if p.last}<span class="faint"> · {p.branch} · {ago(p.last.time, app.now)}</span>{/if}</button>
           {/each}
         </div>
       {/if}

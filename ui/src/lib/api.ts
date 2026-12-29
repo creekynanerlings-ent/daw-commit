@@ -2,10 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type {
-  BackupJob, BackupResult, BackupSize, Branch, HandOff, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, Live, MergePreview, MergeResult, Move, UndoPreview, UndoResult, Project, ProjectCheck, Shown, Status,
-  Version,
-} from './types'
+import type { BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, UndoPreview, UndoResult, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -80,9 +77,10 @@ export function setFetch(f: Fetch): void {
   fetcher = f
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, params: Record<string, unknown> = {}): Promise<T> {
+async function call<T>(method: 'GET' | 'POST', path: string, params: Record<string, unknown> = {},
+  signal?: AbortSignal): Promise<T> {
   let url = '/api/' + path
-  const init: RequestInit = { method, headers: { 'X-DCM-Token': token } }
+  const init: RequestInit = { method, headers: { 'X-DCM-Token': token }, ...(signal ? { signal } : {}) }
   if (method === 'GET') {
     const q = new URLSearchParams()
     for (const [k, v] of Object.entries(params)) {
@@ -97,7 +95,8 @@ async function call<T>(method: 'GET' | 'POST', path: string, params: Record<stri
   let res: Response
   try {
     res = await fetcher(url, init)
-  } catch {
+  } catch (e) {
+    if (signal?.aborted) throw e // (asked to stop: not the engine's fault)
     throw new ApiError(0, { code: 'unreachable', message: 'Can’t reach DAW Commit’s engine.' })
   }
   let body: any
@@ -120,8 +119,14 @@ export const api = {
   openApp: (tab = '') => call('POST', 'open-app', { tab }),
 
   status: (project: string) => call<Status>('GET', 'status', { project }),
-  log: (project: string, opts: { n?: number; all?: boolean; branch?: string } = {}) =>
+  log: (project: string, opts: { n?: number; all?: boolean; branch?: string; tag?: string; search?: string;
+    since?: string; until?: string; starred?: boolean } = {}) =>
     call<{ versions: Version[] }>('GET', 'log', { project, ...opts }).then(r => r.versions),
+  /** dcm log with what it says alongside: how many versions aren't summarized
+   * yet (a search, which reads only what's worked out, may miss them). */
+  history: (project: string, opts: { n?: number; all?: boolean; search?: string } = {}, signal?: AbortSignal) =>
+    call<{ versions: Version[]; unsummarized?: number }>('GET', 'log', { project, ...opts }, signal)
+      .then(r => ({ versions: r.versions, unsummarized: r.unsummarized ?? 0 })),
   branches: (project: string) => call<{ branches: Branch[] }>('GET', 'branches', { project }).then(r => r.branches),
   diff: (project: string, from = '', to = '') =>
     call<{ files: DiffFile[] }>('GET', 'diff', { project, from, to }).then(r => r.files),
@@ -132,8 +137,21 @@ export const api = {
     call<{ file: string; history: FileVersion[] }>('GET', 'file-history', { project, file }).then(r => r.history),
   check: (project: string) => call<ProjectCheck>('GET', 'check', { project }),
 
-  commit: (project: string, message: string, details = '', paths: string[] = []) =>
-    call<CommitResult>('POST', 'commit', { project, message, details, paths }),
+  /** next: what to try next, the new version's first to-do. */
+  commit: (project: string, message: string, details = '', paths: string[] = [], next = '') =>
+    call<CommitResult>('POST', 'commit', { project, message, details, paths, next }),
+  tags: (project: string) => call<Tags>('GET', 'tags', { project }),
+  tag: (project: string, ref: string, name: string, remove = false) =>
+    call<Labels>('POST', 'tag', { project, ref, name, remove }),
+  star: (project: string, ref: string, remove = false) => call<Labels>('POST', 'star', { project, ref, remove }),
+  hide: (project: string, ref: string, remove = false) => call<Labels>('POST', 'hide', { project, ref, remove }),
+  /** Files put back as they were in a version; Undo (undoDiscard) brings back what they were. */
+  restore: (project: string, ref: string, paths: string[], force = false) =>
+    call<{ version: string; restored: string[]; can_undo: boolean }>('POST', 'restore', { project, ref, paths, force }),
+  setNote: (project: string, ref: string, text: string) => call<Labels>('POST', 'note', { project, ref, text }),
+  /** add: arg is the text; done, undone, remove: arg is its number, from 1. */
+  todo: (project: string, ref: string, op: 'add' | 'done' | 'undone' | 'remove', arg: string) =>
+    call<Labels>('POST', 'todo', { project, ref, op, arg }),
   newBranch: (project: string, name: string, from = '') =>
     call<{ op: string; head: string; move?: Move }>('POST', 'branch', { project, op: 'new', name, from }),
   archiveBranch: (project: string, name: string) => call('POST', 'branch', { project, op: 'archive', name }),

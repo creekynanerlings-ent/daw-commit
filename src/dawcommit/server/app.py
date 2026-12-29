@@ -40,7 +40,7 @@ from .. import __version__
 from ..cli import main as climain
 from ..platform import livecheck, opening
 from ..project import R3VError, Repo
-from . import backupjobs, enginefile, livehandoff, registry
+from . import backupjobs, enginefile, livehandoff, registry, summaryfill
 from . import models as m
 
 if TYPE_CHECKING:
@@ -90,12 +90,15 @@ class API:
     background backups and Live hand-offs, and when it was last asked
     something (for --idle-exit)."""
 
-    def __init__(self, port: int = 0, handoffs: livehandoff.HandOffs | None = None, token: str = "") -> None:
+    def __init__(self, port: int = 0, handoffs: livehandoff.HandOffs | None = None, token: str = "",
+                 fill_summaries: bool = False) -> None:
         self.port = port
         self.token = token or enginefile.new_token()
         self.handoffs = handoffs or livehandoff.HandOffs(run_cli)
         self.backups = backupjobs.BackupJobs()
         self.last_request = time.monotonic()
+        self.active = 0  # requests being answered now (the summaries filler waits for none)
+        self.filler = summaryfill.Filler(lambda: self.active) if fill_summaries else None
 
     def busy(self) -> bool:
         """Work still running (a backup copying, Live handing a set over):
@@ -321,7 +324,11 @@ def create_app(api: API) -> FastAPI:
                 return _answer(400, _error("usage", "a post needs its Content-Length"))
             if int(size) > MAX_BODY:
                 return _answer(400, _error("usage", "request too big"))
-        response = await call_next(request)
+        api.active += 1
+        try:
+            response = await call_next(request)
+        finally:
+            api.active -= 1
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -457,10 +464,19 @@ def create_app(api: API) -> FastAPI:
         return _cli(_project(project), "status")
 
     @app.get("/api/log")
-    def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "") -> Response:
-        """dcm log: the versions (n: how many; all: of every branch; or of one branch)."""
-        args = ["log", *(["-n", str(n)] if n else []), *(["--all"] if all else []), *([branch] if branch else [])]
-        return _cli(_project(project), *args)
+    def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "", tag: str = "",
+             search: str = "", since: str = "", until: str = "", starred: bool = False) -> Response:
+        """dcm log: the versions (n: how many; all: of every branch; or of one branch; tag: only those with it;
+        search: whose words, notes, tags, to-dos or summary have this text; since/until: YYYY-MM-DD; starred)."""
+        # (text from the page as --opt=value: one starting with "-" is never taken for an option)
+        args = ["log", *(["-n", str(n)] if n else []), *(["--all"] if all else []), *([f"--tag={tag}"] if tag else []),
+                *([f"--search={search}"] if search else []), *([f"--since={since}"] if since else []),
+                *([f"--until={until}"] if until else []), *(["--starred"] if starred else []),
+                *(["--", branch] if branch else [])]
+        p = _project(project)
+        if api.filler:  # (history is being looked at: work out what search will read)
+            api.filler.want(p)
+        return _cli(p, *args)
 
     @app.get("/api/branches")
     def branches(project: str = "") -> Response:
@@ -493,6 +509,11 @@ def create_app(api: API) -> FastAPI:
         """dcm log --file: the versions that changed one file."""
         return _cli(_project(project), "log", "--file", file)
 
+    @app.get("/api/tags")
+    def tags(project: str = "") -> Response:
+        """dcm tag: the milestone tags, and the ones the app suggests."""
+        return _cli(_project(project), "tag")
+
     @app.get("/api/check")
     def check(project: str = "") -> Response:
         """dcm check: the project check (missing samples, files outside it, sizes)."""
@@ -510,7 +531,45 @@ def create_app(api: API) -> FastAPI:
         args = ["commit"]
         for x in msgs:
             args += ["-m", x]
+        if body.next.strip():
+            args.append("--next=" + body.next)
         return _cli(project, *args, *body.paths)
+
+    @app.post("/api/tag")
+    def tag(body: m.Tag) -> Response:
+        """dcm tag: a milestone tag on a version, or taken off."""
+        project = _project(body.project)
+        # (text from the page goes after "--": one starting with "-" is never taken for an option)
+        return _cli(project, "tag", *(["--remove"] if body.remove else []), "--", body.ref, body.name)
+
+    @app.post("/api/star")
+    def star(body: m.Mark) -> Response:
+        """dcm star: a star on a version (remove: taken off)."""
+        return _cli(_project(body.project), "star", *(["--remove"] if body.remove else []), "--", body.ref)
+
+    @app.post("/api/hide")
+    def hide(body: m.Mark) -> Response:
+        """dcm hide: a version hidden from history (remove: shown again)."""
+        return _cli(_project(body.project), "hide", *(["--remove"] if body.remove else []), "--", body.ref)
+
+    @app.post("/api/restore")
+    def restore(body: m.Restore) -> Response:
+        """dcm restore: files put back as they were in a version (dcm discard --undo brings them back)."""
+        return _cli(_project(body.project), "restore", *_force(body.model_dump()), "--", body.ref, *body.paths)
+
+    @app.post("/api/note")
+    def note(body: m.Note) -> Response:
+        """dcm note: sets a version's note (or removes it)."""
+        project = _project(body.project)
+        if not body.text.strip():
+            return _cli(project, "note", "--clear", "--", body.ref)
+        return _cli(project, "note", "--", body.ref, body.text)
+
+    @app.post("/api/todo")
+    def todo(body: m.Todo) -> Response:
+        """dcm todo: a version's to-dos."""
+        project = _project(body.project)
+        return _cli(project, "todo", "--", body.ref, body.op, body.arg)
 
     @app.post("/api/branch")
     def branch(body: m.BranchOp) -> Response:

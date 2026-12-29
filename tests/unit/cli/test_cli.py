@@ -595,3 +595,57 @@ def test_discard_only_the_paths_named(proj):
     assert code == 0 and [c["path"] for c in r["result"]["discarded"]] == ["Samples/a.wav"]
     assert not os.path.exists(os.path.join(proj, "Samples", "a.wav"))
     assert os.path.exists(os.path.join(proj, "b.txt"))
+
+
+def test_tags_notes_and_todos(proj):
+    assert js("commit", "-m", "First version", folder=proj)[0] == 0
+    write(proj, "notes.txt", "more")
+    code, r = js("commit", "-m", "Second", "--next", "try a new bridge", folder=proj)
+    second = r["result"]["saved"]
+    assert code == 0 and second["todos"] == [{"text": "try a new bridge", "done": False}]
+    assert js("tag", "HEAD~1", "Demo", folder=proj)[0] == 0
+    code, r = js("tag", "HEAD", "Sent", "to", "label", folder=proj)
+    assert code == 0 and r["result"]["tags"] == ["Sent to label"]
+    assert js("note", "Sent to label", "kick", "too", "loud", folder=proj)[1]["result"]["note"] == "kick too loud"
+    assert js("todo", "HEAD", "done", "1", folder=proj)[1]["result"]["todos"][0]["done"] is True
+    code, r = js("tag", folder=proj)
+    assert [t["name"] for t in r["result"]["tags"]] == ["Sent to label", "Demo"]
+    assert "Master" in r["result"]["suggested"]
+    vs = js("log", folder=proj)[1]["result"]["versions"]
+    assert vs[0]["tags"] == ["Sent to label"] and vs[0]["note"] == "kick too loud" and "tags" in vs[1]
+    vs = js("log", "--tag", "demo", folder=proj)[1]["result"]["versions"]
+    assert [v["message"] for v in vs] == ["First version"]
+    assert js("show", "Demo", folder=proj)[1]["result"]["version"]["tags"] == ["Demo"]
+    code, r = js("todo", "HEAD", "done", "7", folder=proj)
+    assert code != 0 and "no to-do 7" in r["error"]["message"]
+    code, r = js("tag", "HEAD", folder=proj)
+    assert code != 0 and r["error"]["code"] == "usage"
+
+
+def test_stars_hiding_search_dates_and_restore(proj):
+    assert js("commit", "-m", "First version", folder=proj)[0] == 0
+    write(proj, "notes.txt", "more")
+    assert js("commit", "-m", "Bass a bit quieter", folder=proj)[0] == 0
+    assert js("note", "HEAD~1", "the Reese bass is here", folder=proj)[0] == 0
+    assert js("star", "HEAD~1", folder=proj)[1]["result"]["star"] is True
+    assert js("hide", "HEAD", folder=proj)[1]["result"]["hidden"] is True
+    msgs = lambda *a: [v["message"] for v in js("log", *a, folder=proj)[1]["result"]["versions"]]  # noqa: E731
+    assert msgs("--starred") == ["First version"]
+    assert msgs("--hide-hidden") == ["First version"] and len(msgs()) == 2  # (log lists every version)
+    assert msgs("--search", "reese") == ["First version"]  # (in its note)
+    assert msgs("--search", "BASS quieter") == ["Bass a bit quieter"]  # (every word, any case)
+    assert msgs("--since", "2000-01-01", "--until", "2000-12-31") == []
+    assert len(msgs("--since", "2000-01-01")) == 2
+    code, r = js("log", "--since", "12/1", folder=proj)
+    assert code != 0 and r["error"]["code"] == "usage"
+    assert "hidden" not in js("hide", "HEAD", "--remove", folder=proj)[1]["result"]
+    write(proj, "notes.txt", "unsaved")
+    code, r = js("restore", "HEAD", "notes.txt", folder=proj)
+    assert code == 0 and r["result"]["restored"] == ["notes.txt"] and r["result"]["can_undo"], r
+    with open(os.path.join(proj, "notes.txt"), encoding="utf-8") as f:
+        assert f.read() != "unsaved"
+    assert js("discard", "--undo", folder=proj)[0] == 0
+    with open(os.path.join(proj, "notes.txt"), encoding="utf-8") as f:
+        assert f.read() == "unsaved"
+    code, r = js("restore", "HEAD~1", "notes.txt", folder=proj)  # (it came later)
+    assert code != 0 and "isn't in version" in r["error"]["message"]

@@ -23,14 +23,15 @@ you can save a song in Live, you can use DAW Commit.
 7. [Your first ten minutes](#your-first-ten-minutes)
 8. [Save a version](#save-a-version)
 9. [Look back at old versions](#look-back-at-old-versions)
-10. [Back up a version](#back-up-a-version)
-11. [Take back one version (undo)](#take-back-one-version-undo)
-12. [Try an idea without risking your song (branches)](#try-an-idea-without-risking-your-song-branches)
-13. [Keep the idea (merge)](#keep-the-idea-merge)
-14. [When Live closes and reopens your song](#when-live-closes-and-reopens-your-song)
-15. [Good habits](#good-habits)
-16. [Problems and fixes](#problems-and-fixes)
-17. [Remove DAW Commit](#remove-daw-commit)
+10. [Mark milestones and keep notes](#mark-milestones-and-keep-notes)
+11. [Back up a version](#back-up-a-version)
+12. [Take back one version (undo)](#take-back-one-version-undo)
+13. [Try an idea without risking your song (branches)](#try-an-idea-without-risking-your-song-branches)
+14. [Keep the idea (merge)](#keep-the-idea-merge)
+15. [When Live closes and reopens your song](#when-live-closes-and-reopens-your-song)
+16. [Good habits](#good-habits)
+17. [Problems and fixes](#problems-and-fixes)
+18. [Remove DAW Commit](#remove-daw-commit)
 
 ---
 
@@ -94,7 +95,12 @@ The plugin only sees what Live has saved. So the order is always:
 | Word | What it means |
 |---|---|
 | **Version** | A snapshot of your whole song (the set, samples and all) at one moment, with your note. Some screens call saving one a **commit**. |
-| **Note** | The short description you type for a version, like "new drum groove". |
+| **Note** | The short description you type for a version, like "new drum groove". You can also add longer **notes** to a version later, in History. |
+| **Star** | A mark on a version you like, to find it again. |
+| **Hide** | Leave a version out of History. Nothing is deleted. |
+| **Restore this file** | Bring back one file as it was in an older version; the rest of the song stays. |
+| **Milestone** | A tag you put on a version to find it again, like **Demo**, **Mix** or **Master**. |
+| **To-do** | Something to try or fix, kept with a version and ticked off when it's done. |
 | **Changes** | What you've changed and saved in Live since your last version. |
 | **History** | The list of every version you've saved, newest at the top. |
 | **You are here** | The version your song is on right now. |
@@ -244,7 +250,9 @@ something risky.
    ![Changes lists Midnight Drive.als; clicked open it shows tempo: 120 -> 124](images/changes-detail.png)
 
 3. Type a short note in **"What changed?"**, like *"new drum groove"*. There's
-   a **Details** box under it if you want to write more.
+   a **Details** box under it if you want to write more, and a
+   **What to try next?** box: anything you type there is kept as a to-do on
+   the new version, so next time you know where you left off.
 4. Press **Enter** (or click **Save version**).
 
    ![A note typed in What changed?, with the Save version button highlighted](images/changes-note.png)
@@ -301,7 +309,9 @@ Clicking a version that started a branch, or a merge, says so under its name
 main").
 
 Click a version to see what it changed, in music words (here, the Bass
-track's volume went from 0 dB to −14 dB):
+track's volume went from 0 dB to −14 dB). **In short** sums it up in one
+line, like *"Tempo 120 → 128 BPM, Bass down 6 dB"*; once you've opened a
+version, that line shows under its name in the list too.
 
 ![A version clicked in History, with Go to this version, Back up this version and Undo this version highlighted](images/history-version.png)
 
@@ -327,6 +337,41 @@ Then you can:
   version), or **Go to latest** on the newest version in **History**: takes
   you back to the newest version.
 
+### Find a version
+
+In a long history, type in the **search** box above the list: it looks in
+each version's name and details, its notes, tags and to-dos, and its
+**In short** line, and in the names of the tracks, devices and samples in your
+song. *"bass"* finds every version where you wrote about the bass, changed its
+level, or had a track called Bass. Next to it, pick **Past week**, **Past
+month** or **Pick dates…** to see only versions saved then.
+
+The first time you open History on a song with a long history, DAW Commit
+works out each version's **In short** line in the background, newest first.
+Until it's done, the search box says *"Still summarizing 120 versions: more may
+match"*, and more results appear as it goes.
+
+![The search box with "bass" typed in and a starred version in the list](images/history-find.png)
+
+- **Star** a version you like (the ☆ on the right of its row) to find it
+  again: **★ Starred** at the top then shows only those.
+- **Hide** a version you'll never want (click it, then **Hide** next to its
+  date). It's not deleted: **Show hidden** at the top brings hidden ones back
+  into the list, and **Show in history** puts one back for good.
+
+### Bring back one file
+
+Lost a take, or liked one sample better before? You don't have to go back
+to that whole version. Click the version, then **Restore this file** next to
+the file: just that file goes back to how it was then, and the rest of your
+song stays as it is now. A file you deleted since comes back too.
+
+![A version clicked in History: In short: Bass down 14 dB, and Restore this file next to Midnight Drive.als](images/history-restore.png)
+
+The message that says so has **Undo**, which puts the file back the way it was
+a moment ago. If the file is a Live Set that's open in Live, Live closes and
+reopens it, as when you go to a version.
+
 ### While you're on an older version
 
 An amber bar at the top reminds you that you're listening to the past.
@@ -351,6 +396,53 @@ where you are now; **Discard** throws them away (with **Undo** in the
 message, in case you didn't mean to).
 
 ![Parked changes in the Changes tab: On main, 1 file, with Bring here and Discard](images/parked-changes.png)
+
+---
+
+## Mark milestones and keep notes
+
+Some versions matter more than others: the demo you sent out, the mix you
+were happy with, the master. Tag them, so you can find them again in a
+long history. Notes and to-dos keep your thinking with the version: what
+works, what doesn't, what to try next.
+
+Tags, notes and to-dos can be added or changed any time, and changing them
+doesn't change the version itself.
+
+### Tag a version
+
+1. In **History**, click the version.
+2. Click **+ Tag** under its buttons, then pick one: **Demo**,
+   **Arrangement locked**, **Mix**, **Sent to label**, **Master** or
+   **Released**. Or type your own, like *"mix v3"*, and click **Tag**.
+
+   ![A version's tags: Mix, with + Tag open showing Demo, Arrangement locked, Sent to label, Master, Released and a box for your own](images/tags-version.png)
+
+The tag shows next to the version in the list. To take it off, click the
+**×** on it. A version can have several tags, and the same tag can go on
+several versions (a **Mix** tag on each mix pass, for example).
+
+To see only your milestones, click **Milestones only** above the list.
+Click it again to see every version.
+
+![Milestones only: just the versions tagged Mix, Arrangement locked and Demo](images/history-milestones.png)
+
+### Notes and to-dos
+
+Under **What it changed**, each version has **Notes** and **To-dos**:
+
+- **Add a note** (or **Edit note**): anything about the version, as long as
+  you like. Click **Save note** when you're done.
+- **To-dos**: type something to try or fix and press **Enter**. Tick it off
+  when it's done, or click **×** to remove it. A small ☐ with a number next
+  to a version in the list says how many to-dos it still has open.
+
+![A version's notes, "Bass sits better now. Kick still a bit boomy.", and a to-do, "Tame the kick around 60 Hz"](images/notes-todos.png)
+
+The open to-dos of the version you're on also show on the **Changes** tab,
+so you see them as soon as you come back to the song.
+
+![The Changes tab with a To do card: Try the chop an octave up](images/changes-todos.png)
 
 ---
 
@@ -532,6 +624,10 @@ open, a yellow bar at the top of the plugin reminds you of this.
 - **Save a version before you send the song to anyone** (a singer, a mix
   engineer, a label), with a note like *"sent to Sam for vocals"*. Then you
   always know exactly what they heard.
+- **Tag the versions that matter**: the demo you sent, each mix pass, the
+  master. **Milestones only** in History then shows just those.
+- **Before you stop for the day, type what to try next.** It's waiting on the
+  **Changes** tab when you come back.
 - **Write notes you'll understand in six months.** Say what you changed and
   why: *"Chorus at 124, bass down 2 dB, it was muddy"*.
 - **Use a branch for "what if" ideas** instead of making copies of the song.
@@ -609,7 +705,8 @@ DAW Commit understands. Update DAW Commit.
 ### Where are my versions kept?
 
 In a hidden folder called **.r3v** inside your project folder. Back up or move
-the whole project folder as usual and your versions go with it. Don't delete
+the whole project folder as usual and your versions go with it (your tags,
+notes and to-dos too). Don't delete
 the `.r3v` folder: that deletes all your versions.
 
 ---
