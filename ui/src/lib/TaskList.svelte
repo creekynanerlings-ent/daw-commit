@@ -412,17 +412,18 @@
     border-color: var(--line-strong);
   }
 
-  /* (faint until you point at the task or tab to it: still reachable by keyboard) */
+  /* (quiet until you point at the task or tab to it, still readable: the
+     faint colour meets 4.5:1 in both themes) */
   li .chip.empty,
-  .tools {
-    opacity: 0.55;
+  .tools button {
+    color: var(--faint);
   }
 
   li:hover .chip.empty,
   li:focus-within .chip.empty,
-  li:hover .tools,
-  li:focus-within .tools {
-    opacity: 1;
+  li:hover .tools button,
+  li:focus-within .tools button {
+    color: var(--text);
   }
 
   .tools {

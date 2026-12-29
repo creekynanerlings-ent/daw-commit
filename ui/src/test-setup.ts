@@ -7,3 +7,12 @@ if (typeof Element !== 'undefined' && !Element.prototype.animate) {
     return a as unknown as Animation
   }
 }
+
+// Nor ResizeObserver (bind:clientWidth): one that never reports.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+}

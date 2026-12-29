@@ -120,15 +120,19 @@ describe('where Back up is', () => {
     expect(screen.queryByRole('button', { name: 'Open as a copy' })).toBeNull()
   })
 
-  it('is on every branch, the current one too, even on an older version', () => {
+  it('is on every branch, the current one too, even on an older version', async () => {
     app.status = { project: 'Song', branch: 'main', version: v.id, on_older_version: true, changes: [] } as Status
     app.branches = [
       { key: 'main', name: 'main', head: 'b1', current: true },
       { key: 'idea', name: 'idea', head: 'c1', current: false },
     ]
     render(BranchesView)
-    const buttons = screen.getAllByRole('button', { name: 'Back up…' }) as HTMLButtonElement[]
-    expect(buttons).toHaveLength(2)
-    expect(buttons.every(b => !b.disabled)).toBe(true)
+    for (const name of ['main', 'idea']) {
+      await fireEvent.click(screen.getByRole('button', { name: `More for ${name}` }))
+      await new Promise(r => setTimeout(r, 0))
+      const item = screen.getByRole('menuitem', { name: 'Back up…' }) as HTMLButtonElement
+      expect(item.disabled).toBe(false)
+      await fireEvent.keyDown(item, { key: 'Escape' })
+    }
   })
 })

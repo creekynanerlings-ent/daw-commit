@@ -6,7 +6,7 @@
   import VersionLabels from './VersionLabels.svelte'
   import { api } from './api'
   import { branchColors, layout } from './graph'
-  import { STATUS_WORD, ago, details, isMerge, short, title, dateTime } from './format'
+  import { STATUS_WORD, ago, dateTime, details, formats, isMerge, short, title } from './format'
   import { AppState, app } from './state.svelte'
   import type { Change, DiffFile, Version } from './types'
 
@@ -15,6 +15,10 @@
   const SUMMARIES_AGAIN_MS = 4000
 
   let selected = $state<Version | null>(null)
+  // Narrow (the plug-in's window made small): the list, then a version's
+  // details in its place, with Back.
+  let width = $state(900)
+  let narrow = $derived(width > 0 && width < 640) // (0: not measured yet)
   // What it changed (dcm show: moves paired), each with the set's and
   // lines' details from the diff.
   let files = $state<(Change & Partial<DiffFile>)[] | null>(null)
@@ -143,7 +147,7 @@
     (showHidden || !v.hidden || v.id === here) && (!milestones || v.tags?.length) && (!starredOnly || v.star)
     && (matched === null || !query.trim() || matched.has(v.id)) && inTime(v)))
   let summaries = $state<Record<string, string>>({}) // worked out since the history was read
-  const summaryOf = (v: Version) => v.summary ?? summaries[v.id] ?? ''
+  const summaryOf = (v: Version) => formats(v.summary ?? summaries[v.id] ?? '')
 
   // The engine works out summaries in the background: while the list still
   // lacks some, read them again now and then.
@@ -210,7 +214,7 @@
   }
 </script>
 
-<section class="history">
+<section class="history" class:narrow class:picked={!!selected} bind:clientWidth={width}>
   <div class="list">
   {#if scoped.length > 1 || query}
     <div class="find">
@@ -298,6 +302,7 @@
 
   <aside class="detail">
     {#if selected && current}
+      {#if narrow}<button class="ghost back" onclick={() => (selected = null)}>← All versions</button>{/if}
       <h2>{title(selected.message)}</h2>
       {#if details(selected.message)}<p class="body">{details(selected.message)}</p>{/if}
       <p class="faint meta">
@@ -376,10 +381,18 @@
     min-height: 0;
   }
 
-  @media (max-width: 720px) {
-    .history {
-      grid-template-columns: 1fr;
-    }
+  .history.narrow {
+    grid-template-columns: 1fr;
+  }
+
+  .history.narrow.picked .list,
+  .history.narrow:not(.picked) .detail {
+    display: none;
+  }
+
+  .back {
+    margin: -4px 0 6px -8px;
+    color: var(--accent-text);
   }
 
   .versions {

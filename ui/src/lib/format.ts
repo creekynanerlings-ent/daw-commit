@@ -90,7 +90,8 @@ export function dateTime(time: string): string {
 const TRACK_KIND: Record<string, string> = { MidiTrack: 'MIDI track', AudioTrack: 'audio track', GroupTrack: 'group', ReturnTrack: 'return track' }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const quoted = (s: string) => s.replace(/"([^"]*)"/g, '“$1”')
-const formats = (s: string) => s.replace(/\((Vst3|Vst|Au)\)/g, (_, f: string) => `(${f.toUpperCase()})`)
+/** Plug-in formats as people write them: (VST3), (AU). */
+export const formats = (s: string) => s.replace(/\((Vst3|Vst|Au)\)/g, (_, f: string) => `(${f.toUpperCase()})`)
 
 /** One of R3V's change lines (dcm diff) said the way Live says it: '~
  * MidiTrack "Bass" (id 13)' is "Bass (MIDI track)", "mixer volume: 0.0 dB
