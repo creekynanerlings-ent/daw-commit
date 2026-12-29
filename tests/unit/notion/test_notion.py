@@ -321,3 +321,13 @@ def test_the_query_allowance_used_up_is_said_and_changes_wait(song):
     assert js("notion", folder=root)[1]["result"]["waiting"] == 0  # (the task went; only reading back waits)
     assert js("notion", "sync", folder=root)[1]["result"]["pulled"] == 4
 
+
+def test_status_fills_in_the_workspace_name_when_it_is_missing(connected):
+    from dawcommit.notion import keys
+    c = keys.load()
+    c["workspace"] = ""
+    keys.save(c)
+    code, r = js("notion")
+    assert code == 0 and r["result"]["connection"]["workspace"], r
+    assert keys.load()["workspace"] == r["result"]["connection"]["workspace"]
+

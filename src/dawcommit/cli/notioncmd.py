@@ -81,6 +81,9 @@ def status(r: Repo | None) -> dict:
 
     conn = keys.load()
     out: dict = {"connection": keys.public(conn)}
+    if conn is not None and not conn.get("workspace"):
+        # (just signed in: the key is kept a moment before the workspace's name; ask once more)
+        out["connection"]["workspace"] = connected_workspace()
     if r is not None:
         d = sync.link_of(r)
         if d:
