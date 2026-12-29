@@ -64,7 +64,7 @@ class Filler:
                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                  creationflags=flags)
         self._child = child
-        if hasattr(os, "setpriority"):
+        if sys.platform != "win32":  # (Windows: its priority class, above)
             try:
                 os.setpriority(os.PRIO_PROCESS, child.pid, 19)  # (the lowest: Live and the engine come first)
             except OSError:  # pragma: no cover - it ended already
