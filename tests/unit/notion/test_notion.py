@@ -363,3 +363,14 @@ def test_without_a_task_type_stages_stay_here(song):
     row = [p for i, p in s.rows(song["tasks"]) if p["Name"] == "Record the bridge"][0]
     assert "Task Type" not in row
     assert {t["text"]: t.get("stage") for t in _tasks(root)}["Record the bridge"] == "Mixing"
+
+
+def test_an_engine_with_its_own_settings_folder_keeps_its_own_key(monkeypatch, tmp_path):
+    from dawcommit.notion import keys
+
+    monkeypatch.delenv("DCM_CONFIG_DIR", raising=False)
+    assert keys._name() == "notion"  # (the plug-in's)
+    monkeypatch.setenv("DCM_CONFIG_DIR", str(tmp_path / "a"))
+    a = keys._name()
+    monkeypatch.setenv("DCM_CONFIG_DIR", str(tmp_path / "b"))
+    assert a.startswith("notion-") and a != keys._name()  # (never the real one: no password prompt)

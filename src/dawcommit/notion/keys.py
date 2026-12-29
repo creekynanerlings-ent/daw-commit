@@ -1,6 +1,9 @@
 """The Notion connection's keys, in the system's keychain (Keychain on a
 Mac, Credential Manager on Windows): never in a project, a file of ours or
-a log. One connection per computer user.
+a log. One connection per computer user, kept under "DAW Commit" /
+"notion". An engine run with its own settings folder (DCM_CONFIG_DIR: tests,
+a second copy while developing) keeps its own entry instead, so it never
+reads the real one (which would make the system ask for the password).
 
 The connection: ``kind`` (mcp or token), ``workspace`` (its name, to show),
 and for mcp the ``client_id``, ``access_token``, ``refresh_token``,
@@ -10,10 +13,20 @@ and ``connected_at``; for a token, ``token``.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 
 SERVICE = "DAW Commit"
-NAME = "notion"
+
+
+def _name() -> str:
+    """The keychain entry's name: "notion", or one of its own for an engine
+    with its own settings folder."""
+    own = os.environ.get("DCM_CONFIG_DIR", "")
+    if not own:
+        return "notion"
+    return "notion-" + hashlib.sha256(os.path.realpath(own).encode()).hexdigest()[:12]
 
 
 def _kr():
@@ -25,7 +38,7 @@ def _kr():
 def load() -> dict | None:
     """The connection, or None when not connected (or the keychain can't be read)."""
     try:
-        raw = _kr().get_password(SERVICE, NAME)
+        raw = _kr().get_password(SERVICE, _name())
     except Exception:  # noqa: BLE001  (no keychain: not connected)
         return None
     if not raw:
@@ -39,13 +52,13 @@ def load() -> dict | None:
 
 def save(conn: dict) -> None:
     """Keeps the connection in the keychain (replacing what was there)."""
-    _kr().set_password(SERVICE, NAME, json.dumps(conn))
+    _kr().set_password(SERVICE, _name(), json.dumps(conn))
 
 
 def clear() -> None:
     """Forgets the connection."""
     try:
-        _kr().delete_password(SERVICE, NAME)
+        _kr().delete_password(SERVICE, _name())
     except Exception:  # noqa: BLE001  (nothing there)
         pass
 
