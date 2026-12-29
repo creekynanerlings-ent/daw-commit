@@ -23,6 +23,8 @@ ACTIONS = {
     "star": ["star", "HEAD"],
     "restore": ["restore", "HEAD", "notes.txt"],
     "task": ["task", "add", "new bridge"],
+    "task-move": ["task", "move", "3", "1"],
+    "task-stage": ["task", "stage", "2", "Mixing"],
     "notion-task": ["task", "add", "new bridge"],  # (the song linked to Notion: the task is queued to go too)
 }
 
@@ -48,16 +50,23 @@ def _leftovers(root: str) -> list[str]:
     return found
 
 
+def _setup(p: str, action: str) -> str:
+    if action == "notion-task":
+        project.link_notion(p)
+    if action in ("task-move", "task-stage"):
+        for t in ("one", "two", "three"):
+            must(p, "task", "add", t)
+    return p
+
+
 @pytest.mark.parametrize("action", list(ACTIONS))
 def test_disk_full_part_way(template, tmp_path, action):
-    first = project.copy(template, str(tmp_path / "count"))
+    first = _setup(project.copy(template, str(tmp_path / "count")), action)
     n = steps(lambda: must(first, *ACTIONS[action]), "full")
     assert n >= 1, n
     for i in points(n, MOST):
         root = str(tmp_path / f"{i}")
-        p = project.copy(template, root)
-        if action == "notion-task":
-            project.link_notion(p)
+        p = _setup(project.copy(template, root), action)
         f = Faults(i, "full")
         with f.active():
             code, r = dcm(p, *ACTIONS[action])
@@ -73,6 +82,10 @@ def test_disk_full_part_way(template, tmp_path, action):
         assert "No space left" in r["error"]["message"] or r["error"]["code"] in ("disk_full", "not_enough_space"), \
             (where, r)  # ...and why
         assert _leftovers(root) == [], (where, _leftovers(root))
+        if action in ("task-move", "task-stage"):  # (the list as it was: nothing lost or half-changed)
+            tasks = must(p, "task")["result"]["tasks"]
+            assert [t["text"] for t in tasks] == ["one", "two", "three"] and not any(t.get("stage") for t in tasks), \
+                (where, tasks)
         try:
             check_sound(p)
             project.unsaved_kept(p) if action != "switch" else None

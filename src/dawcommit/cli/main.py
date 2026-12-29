@@ -138,9 +138,11 @@ def build_parser() -> Parser:
     s.add_argument("ref", nargs="?", default="HEAD")
     s.add_argument("text", nargs="*")
     s.add_argument("--clear", action="store_true", help="remove the note")
-    s = sub.add_parser("task", help="the song's tasks: list, add, done, undo, remove, edit")
-    s.add_argument("op", nargs="?", default="list", choices=["list", "add", "done", "undo", "remove", "edit"])
+    s = sub.add_parser("task", help="the song's tasks: list, add, done, undo, remove, edit, move, stage")
+    s.add_argument("op", nargs="?", default="list",
+                   choices=["list", "add", "done", "undo", "remove", "edit", "move", "stage"])
     s.add_argument("arg", nargs="*", metavar="TEXT|N")
+    s.add_argument("--stage", default=None, help="for add: the task's stage (Recording, Editing, Mixing, Mastering, Admin)")
     s = sub.add_parser("data", help="the song's versions, tags, notes, summaries and tasks, for other tools")
     s.add_argument("--format", choices=["json", "csv", "markdown"], default="json")
     s.add_argument("--table", choices=["versions", "tasks"], default="versions", help="which table, for csv")

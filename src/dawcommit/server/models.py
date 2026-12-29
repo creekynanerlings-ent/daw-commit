@@ -149,12 +149,14 @@ class Note(ProjectBody):
 
 
 class Task(ProjectBody):
-    """POST /api/task: the song's tasks: add TEXT, done/undo/remove WHICH (a task's id,
-    or its number from 1), or edit WHICH TEXT."""
+    """POST /api/task: the song's tasks: add TEXT (with stage), done/undo/remove WHICH (a
+    task's id, or its number from 1), edit WHICH TEXT, move WHICH TO (text: the place,
+    from 1), or stage WHICH STAGE (text; "" for none)."""
 
-    op: Literal["add", "done", "undo", "remove", "edit"]
+    op: Literal["add", "done", "undo", "remove", "edit", "move", "stage"]
     arg: str = required()
     text: str = ""
+    stage: str = ""
 
 
 class SaveData(ProjectBody):

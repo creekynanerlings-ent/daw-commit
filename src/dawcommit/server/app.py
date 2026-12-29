@@ -589,7 +589,11 @@ def create_app(api: API) -> FastAPI:
     def task(body: m.Task) -> Response:
         """dcm task: changes the song's tasks."""
         project = _project(body.project)
-        arg = [body.arg, body.text] if body.op == "edit" else [body.arg]
+        if body.op == "add":
+            return _cli(project, "task", *(["--stage", body.stage] if body.stage else []), "--", "add", body.arg)
+        if body.op == "stage":
+            return _cli(project, "task", "--", "stage", body.arg, body.text or "none")
+        arg = [body.arg, body.text] if body.op in ("edit", "move") else [body.arg]
         return _cli(project, "task", "--", body.op, *arg)
 
     @app.post("/api/data/save")

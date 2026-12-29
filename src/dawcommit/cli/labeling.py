@@ -95,7 +95,7 @@ def cmd_note(args, out: o.Out) -> int:
 
 def task_json(t: dict) -> dict:
     """A task for JSON output."""
-    return {k: t[k] for k in ("id", "text", "done", "added", "added_in", "done_at", "done_in") if t.get(k) is not None}
+    return {k: t[k] for k in ("id", "text", "done", "added", "added_in", "done_at", "done_in", "stage") if t.get(k) is not None}
 
 
 def _tasks_text(out: o.Out, tasks: list[dict]) -> None:
@@ -103,11 +103,13 @@ def _tasks_text(out: o.Out, tasks: list[dict]) -> None:
         out.text('no tasks yet: dcm task add "new bridge"')
     for i, t in enumerate(tasks, 1):
         done = f"  (done in {short(t['done_in'])})" if t.get("done") and t.get("done_in") else ""
-        out.text(f"{i}. [{'x' if t.get('done') else ' '}] {t.get('text', '')}{done}")
+        stage = f"  [{t['stage']}]" if t.get("stage") else ""
+        out.text(f"{i}. [{'x' if t.get('done') else ' '}] {t.get('text', '')}{stage}{done}")
 
 
 def cmd_task(args, out: o.Out) -> int:
-    """``dcm task [list]`` or ``dcm task add TEXT | done N | undo N | remove N | edit N TEXT``:
+    """``dcm task [list]`` or ``dcm task add TEXT [--stage S] | done N | undo N | remove N | edit N TEXT
+    | move N TO | stage N STAGE``:
     the song's tasks, the same on every branch and version (N: as listed, from 1, or a task's id).
 
     Args:
@@ -117,22 +119,23 @@ def cmd_task(args, out: o.Out) -> int:
     Returns:
         The exit status (0).
     """
-    return _task(args, out, args.op, " ".join(args.arg), "task")
+    return _task(args, out, args.op, " ".join(args.arg), "task", getattr(args, "stage", None))
 
 
-def _task(args, out: o.Out, op: str, arg: str, command: str) -> int:
+def _task(args, out: o.Out, op: str, arg: str, command: str, stage: str | None = None) -> int:
     if op == "list":
         with Session(args, out, False, command) as r:
             tasks = r.tasks()
             out.result(command, {"tasks": [task_json(t) for t in tasks]}, lambda: _tasks_text(out, tasks))
         return 0
     if not arg.strip():
-        raise o.usage("usage: dcm task add <text> (or done|undo|remove <number>, edit <number> <text>)")
+        raise o.usage("usage: dcm task add <text> (or done|undo|remove <number>, edit <number> <text>, "
+                      "move <number> <place>, stage <number> <stage|none>)")
     with Session(args, out, True, command) as r:
-        before = None if op == "add" else _which(r, arg.partition(" ")[0] if op == "edit" else arg)
+        before = None if op == "add" else _which(r, arg.partition(" ")[0] if op in ("edit", "move", "stage") else arg)
         before = dict(before) if before else None
         was_done = op == "done" and bool(before and before.get("done"))
-        tasks, t = r.task(op, arg)
+        tasks, t = r.task(op, arg, {"stage": stage} if op == "add" and stage else None)
         res = {"tasks": [task_json(x) for x in tasks], "task": task_json(t) if t else None}
         out.result(command, res, lambda: _tasks_text(out, tasks))
         if op == "add" or (op == "done" and not was_done):

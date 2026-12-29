@@ -12,6 +12,8 @@ What goes where:
   here is made there with the song set and status "Not started".
 - Ticking a task sets its status to Done; unticking puts back the status it
   had (Not started or In progress).
+- A task's stage (Recording, Mixing...) is its Task Type there, both ways,
+  when the database has that select.
 - Saving a version adds a comment to the song's page: its name and its
   plain-English summary (off: ``comments``).
 - Tagging a milestone moves the song's card (only with ``milestones`` on).
@@ -30,7 +32,8 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 
-from ..project.repo import now_rfc3339
+from ..project.repo import R3VError, now_rfc3339
+from ..project.tasks import clean_stage
 from ..store.store import write_atomic
 from . import NotionError, template
 from .backend import Backend
@@ -195,8 +198,9 @@ def note_task(r: Repo, op: str, t: dict | None, before: dict | None) -> None:
         return
     if op == "add" and t:
         queue(r, "task.create", task=t["id"])
-    elif op in ("done", "undo", "edit") and t and (before is None or before.get("done") != t.get("done")
-                                                    or before.get("text") != t.get("text")):
+    elif op in ("done", "undo", "edit", "stage") and t and (
+            before is None or before.get("done") != t.get("done") or before.get("text") != t.get("text")
+            or before.get("stage") != t.get("stage")):
         if t.get("notion"):
             queue(r, "task.status", task=t["id"])
     # (removed: left in Notion, where you can delete it yourself)
@@ -228,6 +232,12 @@ def _done_value(p: dict, schema: dict) -> tuple[str, object, object]:
     if schema["props"].get(prop, {}).get("type") == "checkbox":
         return prop, True, False
     return prop, p["tasks"].get("done", "Done"), p["tasks"].get("new_status", "Not started")
+
+
+def _stage_prop(p: dict, schema: dict) -> str:
+    """The select a task's stage goes in, or "" when the database has none."""
+    name = p["tasks"].get("stage", "")
+    return name if name and schema["props"].get(name, {}).get("type") == "select" else ""
 
 
 def _is_done(schema: dict, prop: str, v, done) -> bool:
@@ -316,7 +326,8 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
         for it in items:  # (what was sent: its page ids and statuses go on the tasks)
             got = sent.get(it["id"])
             if got and got.get("task") in byid:
-                byid[got["task"]].update({k: v for k, v in got.items() if k in ("notion", "notion_status", "notion_was")})
+                byid[got["task"]].update({k: v for k, v in got.items()
+                                          if k in ("notion", "notion_status", "notion_was", "notion_stage")})
         left = []
         for x in q:
             if x["id"] in sent:
@@ -331,9 +342,14 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
             out["pulled"] = len(rows)
             known = {t.get("notion"): t for t in now if t.get("notion")}
             title = p["tasks"]["title"]
+            stp = _stage_prop(p, tschema)
             for row in rows:
                 text = " ".join(str(row["props"].get(title, "")).split())
                 status = row["props"].get(sprop)
+                try:
+                    stage = clean_stage(str(row["props"].get(stp) or "")) if stp else None
+                except R3VError:
+                    stage = None
                 done = _is_done(tschema, sprop, status, done_v)
                 t = known.get(row["id"])
                 if t is None:
@@ -341,6 +357,8 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
                         continue
                     t = {"id": r.new_task_id(now), "text": text[:1000], "done": done, "added": now_rfc3339(),
                          "notion": row["id"], "notion_status": status}
+                    if stage:
+                        t["stage"] = t["notion_stage"] = stage
                     if r.head():
                         t["added_in"] = r.head()
                     if done:
@@ -362,6 +380,12 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
                         t.pop("done_at", None)
                         t.pop("done_in", None)
                 t["notion_status"] = status
+                if stage is not None and stage != (t.get("notion_stage") or ""):  # (changed in Notion)
+                    if stage:
+                        t["stage"] = t["notion_stage"] = stage
+                    else:
+                        t.pop("stage", None)
+                        t.pop("notion_stage", None)
         r.save_tasks(now)
         _save_queue(r, left)
         out["left"] = len(left)
@@ -402,9 +426,13 @@ def _send(b: Backend, it: dict, d: dict, p: dict, tasks: dict, tschema: dict, sp
             return {}
         status = done_v if t.get("done") else new_v
         props = {p["tasks"]["title"]: t["text"], sprop: status, p["tasks"]["song"]: [d["song"]]}
+        stp = _stage_prop(p, tschema)
+        if stp and t.get("stage"):
+            props[stp] = t["stage"]
         page = b.create_page(d["tasks"], props, tschema, p["tasks"].get("icon", ""))
         t["notion"] = page
-        return {"task": t["id"], "notion": page, "notion_status": status}
+        got = {"task": t["id"], "notion": page, "notion_status": status}
+        return {**got, "notion_stage": t["stage"]} if stp and t.get("stage") else got
     if op == "task.status":
         if not t.get("notion"):
             return {}
@@ -416,7 +444,12 @@ def _send(b: Backend, it: dict, d: dict, p: dict, tasks: dict, tschema: dict, sp
                 keep["notion_was"] = prev  # (to put back if it's unticked)
         else:
             status = t.get("notion_was") or new_v  # (unticked: back to what it was, e.g. In progress)
-        b.update_page(t["notion"], {sprop: status, p["tasks"]["title"]: t["text"]}, tschema)
+        props = {sprop: status, p["tasks"]["title"]: t["text"]}
+        stp = _stage_prop(p, tschema)
+        if stp and (t.get("stage") or "") != (t.get("notion_stage") or ""):
+            props[stp] = t.get("stage") or None  # (none: cleared there too)
+            keep["notion_stage"] = t.get("stage") or ""
+        b.update_page(t["notion"], props, tschema)
         return {**keep, "notion_status": status}
     return {}
 

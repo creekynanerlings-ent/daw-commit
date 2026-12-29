@@ -10,9 +10,11 @@ A profile:
      "songs": {"database": "Music Projects & Releases", "title": "Name", "status": "Status",
                "new": {"Status": "Idea", "Project Type": "Song"}, "capitals": true},
      "tasks": {"database": "Studio Tasks", "title": "Name", "status": "Status", "song": "Music Project",
-               "new_status": "Not started", "done": "Done"},
+               "new_status": "Not started", "done": "Done", "stage": "Task Type"},
      "milestones": {"Mix": "Mixing", "Master": "Mastering", "Released": "Released"}}
 
+``tasks.stage`` is the select a task's stage goes in (optional: leave it
+out, or name a property the database doesn't have, and stages stay here).
 ``songs.status`` and ``milestones`` are only used when "milestones move the
 card" is turned on for a song. ``tasks.status`` can be a checkbox property
 instead (then ``done``/``new_status`` aren't needed).
@@ -37,7 +39,7 @@ MUSIC_PROJECTS: dict = {
     "songs": {"database": "Music Projects & Releases", "title": "Name", "status": "Status",
               "new": {"Status": "Idea", "Project Type": "Song"}, "capitals": True, "icon": "icons/music-album_blue"},
     "tasks": {"database": "Studio Tasks", "title": "Name", "status": "Status", "song": "Music Project",
-              "new_status": "Not started", "done": "Done", "icon": "icons/verified_blue"},
+              "new_status": "Not started", "done": "Done", "icon": "icons/verified_blue", "stage": "Task Type"},
     "milestones": {"Mix": "Mixing", "Master": "Mastering", "Released": "Released"},
 }
 
@@ -143,7 +145,7 @@ def check(p) -> dict:
         raise NotionError("a template needs tasks: database, title, status and song properties", "refused")
     out: dict = {"name": str(p["name"]).strip()[:80],
            "songs": {k: s[k] for k in ("database", "title", "status", "new", "capitals", "icon") if k in s},
-           "tasks": {k: t[k] for k in ("database", "title", "status", "song", "new_status", "done", "icon") if k in t},
+           "tasks": {k: t[k] for k in ("database", "title", "status", "song", "new_status", "done", "icon", "stage") if k in t},
            "milestones": {str(k): str(v) for k, v in (p.get("milestones") or {}).items()}}
     if not isinstance(out["songs"].get("new", {}), dict):
         raise NotionError("songs.new: the properties a new song gets", "refused")

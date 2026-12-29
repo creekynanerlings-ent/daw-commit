@@ -6,7 +6,11 @@ changes no version)::
 
     {"format": 1, "tasks": [{"id": "t-3f9a1c2e", "text": "new bridge",
      "done": true, "added": "2026-12-29T20:00:00Z", "done_at": "...",
-     "done_in": "<version id>"}], "moved_todos": true}
+     "done_in": "<version id>", "stage": "Mixing"}], "moved_todos": true}
+
+The list's order is the song's order (you can move a task). A task's stage
+says which part of the work it is (Recording, Editing, Mixing, Mastering,
+Admin, or another name, as Notion's Task Type may have); it's optional.
 
 Before this, a to-do belonged to one version (in labels.json), and vanished
 when you switched branch or went back. The first time tasks are read, those
@@ -33,6 +37,8 @@ if TYPE_CHECKING:
 TASKS_FILE = "tasks.json"
 FORMAT = 1
 MAX_TASKS = 2000
+STAGES = ("Recording", "Editing", "Mixing", "Mastering", "Admin")
+MAX_STAGE = 40
 
 
 class TasksError(R3VError):
@@ -46,6 +52,20 @@ def _clean(text: str) -> str:
     if len(t) > MAX_TEXT:
         raise R3VError(f"a task is at most {MAX_TEXT} characters")
     return t
+
+
+def clean_stage(stage: str) -> str:
+    """A stage, as kept: one of STAGES in its own case when it's one of them;
+    "" for none ("", "none")."""
+    s = " ".join(str(stage).split())
+    if not s or s.casefold() == "none":
+        return ""
+    for k in STAGES:
+        if k.casefold() == s.casefold():
+            return k
+    if len(s) > MAX_STAGE:
+        raise R3VError(f"a stage is at most {MAX_STAGE} characters")
+    return s
 
 
 def _new_id(taken: set[str]) -> str:
@@ -116,7 +136,7 @@ class TasksMixin:
         return tasks
 
     def tasks(self: Repo) -> list[dict]:
-        """The song's tasks, in the order they were added.
+        """The song's tasks, in the song's order (as added, unless moved).
 
         Before tasks.json exists, the versions' old to-dos are read as the
         song's tasks (with the same ids each time); the first change writes them.
@@ -148,9 +168,10 @@ class TasksMixin:
         return n - 1
 
     def task(self: Repo, op: str, arg: str, fields: dict | None = None) -> tuple[list[dict], dict | None]:
-        """Changes the song's tasks: add TEXT, or done/undo/remove/edit a task
-        (by number from 1, or id). fields: for add, extra keys to keep (such
-        as where it came from).
+        """Changes the song's tasks: add TEXT, or done/undo/remove a task (by
+        number from 1, or id), or edit WHICH TEXT, move WHICH TO (TO: the
+        place, from 1) or stage WHICH STAGE ("none": no stage). fields: for
+        add, extra keys to keep (such as where it came from, or its stage).
 
         Returns:
             Every task now, and the one changed (None when removed).
@@ -163,7 +184,12 @@ class TasksMixin:
             head = self.head()
             if head:
                 t["added_in"] = head
-            t.update({k: v for k, v in (fields or {}).items() if k not in t})
+            extra = dict(fields or {})
+            if "stage" in extra:
+                stage = clean_stage(extra.pop("stage") or "")
+                if stage:
+                    t["stage"] = stage
+            t.update({k: v for k, v in extra.items() if k not in t})
             tasks.append(t)
             self._save_tasks(tasks)
             return tasks, t
@@ -173,6 +199,28 @@ class TasksMixin:
             tasks[i]["text"] = _clean(text)
             self._save_tasks(tasks)
             return tasks, tasks[i]
+        if op == "stage":
+            which, _, stage = arg.partition(" ")
+            i = self._find_task(tasks, which)
+            s = clean_stage(stage)
+            if s:
+                tasks[i]["stage"] = s
+            else:
+                tasks[i].pop("stage", None)
+            self._save_tasks(tasks)
+            return tasks, tasks[i]
+        if op == "move":
+            which, _, to = arg.partition(" ")
+            i = self._find_task(tasks, which)
+            try:
+                n = int(to.strip())
+            except ValueError:
+                raise R3VError("move a task to a place: dcm task move 3 1 (task 3 to the top)") from None
+            n = min(max(n, 1), len(tasks))
+            t = tasks.pop(i)
+            tasks.insert(n - 1, t)
+            self._save_tasks(tasks)
+            return tasks, t
         i = self._find_task(tasks, arg)
         if op == "remove":
             del tasks[i]

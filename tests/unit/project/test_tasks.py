@@ -90,3 +90,37 @@ def test_a_broken_file_is_kept(repo, two):
     with pytest.raises(TasksError):
         repo.task("add", "new bridge")
     assert open(path).read() == "{not json" and repo.open_tasks() == 0
+
+
+def test_move_puts_a_task_in_its_place(repo, two):
+    for t in ("one", "two", "three"):
+        repo.task("add", t)
+    tasks, t = repo.task("move", "3 1")
+    assert t["text"] == "three" and [x["text"] for x in tasks] == ["three", "one", "two"]
+    tasks, _ = repo.task("move", f"{tasks[0]['id']} 99")  # (by id; past the end: the end)
+    assert [x["text"] for x in tasks] == ["one", "two", "three"]
+    assert [x["text"] for x in repo.tasks()] == ["one", "two", "three"]  # (kept)
+    with pytest.raises(R3VError):
+        repo.task("move", "1 top")
+
+
+def test_a_stage_is_kept_cleaned_and_cleared(repo, two):
+    _, t = repo.task("add", "comp the vocals", {"stage": "recording"})
+    assert t["stage"] == "Recording"  # (one of the stages: its own case)
+    _, t = repo.task("stage", "1 Sound design")  # (another name, as Notion's may be)
+    assert t["stage"] == "Sound design"
+    _, t = repo.task("stage", "1 none")
+    assert "stage" not in t
+    _, t = repo.task("add", "no stage", {"stage": ""})
+    assert "stage" not in t
+    with pytest.raises(R3VError):
+        repo.task("stage", "1 " + "x" * 41)
+
+
+def test_old_task_files_without_order_or_stages_load(repo, two):
+    path = os.path.join(repo.dir, "tasks.json")
+    with open(path, "w") as f:
+        json.dump({"format": 1, "tasks": [{"id": "t-1", "text": "old", "done": False, "added": "x"}],
+                   "moved_todos": True}, f)
+    tasks, t = repo.task("stage", "1 Mixing")
+    assert t["stage"] == "Mixing" and tasks[0]["text"] == "old"

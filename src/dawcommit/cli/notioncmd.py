@@ -360,7 +360,7 @@ def on_task(r: Repo, op: str, t: dict | None, before: dict | None) -> None:
 
     try:
         sync.note_task(r, op, t, before)
-        if op in ("add", "done", "undo", "edit"):
+        if op in ("add", "done", "undo", "edit", "stage"):
             sync.kick(r.root)
     except Exception as e:  # noqa: BLE001  (Notion never stops a change)
         print(f"dcm: Notion: {e}", file=sys.stderr)

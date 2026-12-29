@@ -331,3 +331,35 @@ def test_status_fills_in_the_workspace_name_when_it_is_missing(connected):
     assert code == 0 and r["result"]["connection"]["workspace"], r
     assert keys.load()["workspace"] == r["result"]["connection"]["workspace"]
 
+
+
+def test_a_stage_is_the_task_type_both_ways(song):
+    root, s = song["root"], song["store"]
+    s.sources[song["tasks"]]["props"]["Task Type"] = {
+        "type": "select", "options": [{"name": n} for n in ("Recording", "Editing", "Mixing", "Mastering", "Admin")]}
+    js("task", "stage", "1", "Mixing", folder=root)  # (before linking: it goes when the task is made)
+    js("notion", "link", song["page"], folder=root)
+    row = [p for i, p in s.rows(song["tasks"]) if p["Name"] == "Record the bridge"][0]
+    assert row["Task Type"] == "Mixing"
+    js("task", "stage", "1", "Mastering", folder=root)
+    js("notion", "sync", folder=root)
+    assert row["Task Type"] == "Mastering"
+    js("task", "stage", "1", "none", folder=root)
+    js("notion", "sync", folder=root)
+    assert row["Task Type"] is None
+    lyr = [p for i, p in s.rows(song["tasks"]) if p["Name"] == "Finish Verse Lyrics"][0]
+    lyr["Task Type"] = "Editing"  # (changed in Notion)
+    js("notion", "sync", folder=root)
+    assert {t["text"]: t.get("stage") for t in _tasks(root)}["Finish Verse Lyrics"] == "Editing"
+    js("notion", "sync", folder=root)  # (and not changed back by the next sync)
+    assert lyr["Task Type"] == "Editing"
+
+
+def test_without_a_task_type_stages_stay_here(song):
+    root, s = song["root"], song["store"]
+    js("task", "stage", "1", "Mixing", folder=root)
+    code, r = js("notion", "link", song["page"], folder=root)
+    assert code == 0, r
+    row = [p for i, p in s.rows(song["tasks"]) if p["Name"] == "Record the bridge"][0]
+    assert "Task Type" not in row
+    assert {t["text"]: t.get("stage") for t in _tasks(root)}["Record the bridge"] == "Mixing"

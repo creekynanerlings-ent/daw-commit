@@ -28,6 +28,8 @@ ACTIONS = {
     "restore": ["restore", "HEAD", "notes.txt"],
     "summaries": ["summaries"],
     "task": ["task", "add", "new bridge"],
+    "task-move": ["task", "move", "3", "1"],
+    "task-stage": ["task", "stage", "2", "Mixing"],
     "notion-task": ["task", "add", "new bridge"],  # (the song linked to Notion: the task is queued to go too)
 }
 
@@ -47,6 +49,9 @@ def _prepare(template, root, action):
         must(p, "commit", "-m", "Notes")  # (merging with nothing unsaved)
     if action == "notion-task":
         project.link_notion(p)
+    if action in ("task-move", "task-stage"):
+        for t in ("one", "two", "three"):
+            must(p, "task", "add", t)
     return p
 
 
@@ -79,6 +84,12 @@ def _after(p, action):
         must(p, "task", "add", "new bridge")
         must(p, "task", "done", "1")
         assert must(p, "task")["result"]["tasks"][0]["done"] is True
+    elif action in ("task-move", "task-stage"):  # (moved or not, staged or not: never lost or doubled)
+        tasks = must(p, "task")["result"]["tasks"]
+        assert sorted(t["text"] for t in tasks) == ["one", "three", "two"], tasks
+        assert [t["text"] for t in tasks] in (["one", "two", "three"], ["three", "one", "two"]), tasks
+        assert {t.get("stage") for t in tasks} <= {None, "Mixing"}
+        must(p, *ACTIONS[action])
     elif action == "notion-task":  # (the task once or not at all; the queue whole; queued by the next sync if lost)
         from dawcommit.notion import sync
         from dawcommit.project import Repo
