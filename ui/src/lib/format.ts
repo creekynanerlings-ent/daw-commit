@@ -73,3 +73,55 @@ export function bytes(n: number): string {
   }
   return i === 0 ? `${n} bytes` : `${n < 10 ? n.toFixed(1) : Math.round(n)} ${units[i]}`
 }
+
+/** A file's status as a word, for its coloured label. */
+export const STATUS_WORD: Record<string, string> = {
+  added: 'New', untracked: 'New', modified: 'Changed', deleted: 'Removed', renamed: 'Moved',
+}
+
+/** A date and time, the same way everywhere: "Dec 20, 2026 at 3:05 PM". */
+export function dateTime(time: string): string {
+  const t = new Date(time)
+  if (isNaN(t.getTime())) return time
+  const d = t.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return `${d} at ${t.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+}
+
+const TRACK_KIND: Record<string, string> = { MidiTrack: 'MIDI track', AudioTrack: 'audio track', GroupTrack: 'group', ReturnTrack: 'return track' }
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const quoted = (s: string) => s.replace(/"([^"]*)"/g, '“$1”')
+const formats = (s: string) => s.replace(/\((Vst3|Vst|Au)\)/g, (_, f: string) => `(${f.toUpperCase()})`)
+
+/** One of R3V's change lines (dcm diff) said the way Live says it: '~
+ * MidiTrack "Bass" (id 13)' is "Bass (MIDI track)", "mixer volume: 0.0 dB
+ * -> -14.0 dB" is "Volume 0 dB → −14 dB", "+ device Reverb" is "Reverb
+ * added". The engine's own words stay R3V's; this is only how the window
+ * shows them. */
+export function plainChange(line: string): string {
+  const kind = mark(line)
+  let s = line.trim().replace(/^[+~-]\s/, '')
+  const track = /^(MidiTrack|AudioTrack|GroupTrack|ReturnTrack) "(.*)" \(id \d+\)$/.exec(s)
+  if (track) return `${track[2]} (${TRACK_KIND[track[1]]})`
+  const dB = (x: string) => x.replace(/([+-]?\d+(?:\.\d+)?) dB/g, (_, n: string) => `${Number(n) === 0 ? 0 : String(Number(n)).replace('-', '−')} dB`)
+  s = s.replace(/ -> /g, ' → ')
+  let m: RegExpExecArray | null
+  if ((m = /^tempo: (\S+) → (\S+)$/.exec(s))) return `Tempo ${Number(m[1])} → ${Number(m[2])} BPM`
+  if ((m = /^mixer (.*)$/.exec(s))) return cap(dB(m[1]))
+  if ((m = /^device (.*): params (.*)$/.exec(s))) return `${formats(m[1])}: ${m[2]} changed`
+  if ((m = /^device (.*): exposed params (.*)$/.exec(s))) return `${formats(m[1])}: ${m[2]} changed`
+  if ((m = /^device (.*): plugin state changed \(opaque\)$/.exec(s))) return `${formats(m[1])}: its sound changed (plug-in settings)`
+  if ((m = /^device (.*): (\d+) internal value\(s\) changed$/.exec(s))) return `${formats(m[1])}: ${m[2]} setting${m[2] === '1' ? '' : 's'} changed`
+  if ((m = /^device (.*): (.*)$/.exec(s))) return `${formats(m[1])}: ${m[2]}`
+  if ((m = /^device (.*)$/.exec(s))) return `${formats(m[1])} ${kind === 'add' ? 'added' : kind === 'del' ? 'removed' : 'changed'}`
+  if ((m = /^devices: (.*)$/.exec(s))) return m[1] === '(none)' ? 'No devices' : `Devices: ${formats(m[1])}`
+  if ((m = /^clip "(.*)" (\S+) (\S+)-(\S+)$/.exec(s))) return `Clip “${m[1]}” ${kind === 'add' ? 'added' : 'removed'} (${m[2]}, beats ${m[3]}–${m[4]})`
+  if ((m = /^clip "(.*)" (\S+): (.*)$/.exec(s))) return `Clip “${m[1]}”: ${m[3]}`
+  if ((m = /^(main track )?automation (.*)$/.exec(s))) {
+    const what = kind === 'add' ? 'added' : kind === 'del' ? 'removed' : 'changed'
+    return `${m[1] ? 'Main track: ' : ''}${m[1] ? 'automation' : 'Automation'} for ${m[2]} ${what}`
+  }
+  if ((m = /^renamed: (.*)$/.exec(s))) return `Renamed ${quoted(m[1])}`
+  if (/^group: /.test(s)) return 'Moved to another group'
+  if (s === 'other changes') return 'Other changes'
+  return cap(formats(quoted(s)))
+}

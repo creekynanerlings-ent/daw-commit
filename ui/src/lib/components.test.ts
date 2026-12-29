@@ -17,9 +17,12 @@ describe('ChangeList', () => {
     expect(screen.getByText('Song.als')).toBeTruthy()
     expect(screen.getByText('arrangement')).toBeTruthy()
     expect(screen.getByText('a.wav →', { exact: false })).toBeTruthy()
-    expect(screen.queryByText('+ device Reverb')).toBeNull()
+    expect(screen.getAllByText('Changed').length).toBeGreaterThan(0) // (words, not letters)
+    expect(screen.getByText('Moved')).toBeTruthy()
+    expect(screen.queryByText('Reverb added')).toBeNull()
     await fireEvent.click(screen.getByText('Song.als'))
-    expect(screen.getByText('+ device Reverb')).toBeTruthy()
+    expect(screen.getByText('Reverb added')).toBeTruthy()
+    expect(screen.getByText('Drums (audio track)')).toBeTruthy()
   })
 
   it('offers to discard each change', async () => {
@@ -65,7 +68,7 @@ describe('CommitBox', () => {
 describe('SetChanges', () => {
   it('nests a track\'s changes under it', () => {
     const { container } = render(SetChanges, { lines: ['+ MidiTrack "Bass" (id 3)', '    devices: (none)'] })
-    expect(container.querySelector('li > span.add')?.textContent).toBe('MidiTrack "Bass" (id 3)')
-    expect(container.querySelector('ul ul li')?.textContent).toBe('devices: (none)')
+    expect(container.querySelector('li > span.add')?.textContent).toBe('NewBass (MIDI track)')
+    expect(container.querySelector('ul ul li')?.textContent).toBe('No devices')
   })
 })

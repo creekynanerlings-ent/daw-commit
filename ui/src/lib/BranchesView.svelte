@@ -3,7 +3,7 @@
   import MergeDialog from './MergeDialog.svelte'
   import { api } from './api'
   import { branchColors } from './graph'
-  import { ago, short, title } from './format'
+  import { ago, title } from './format'
   import { AppState, app } from './state.svelte'
   import type { Branch } from './types'
 
@@ -57,7 +57,7 @@
         <div class="info">
           <div class="name">{b.name} {#if b.current}<span class="tag">current</span>{/if}</div>
           <div class="faint small">
-            {#if b.latest}{short(b.head)} · {title(b.latest.message)} · {ago(b.latest.time, app.now)}{:else}no versions yet{/if}
+            {#if b.latest}{title(b.latest.message)} · {ago(b.latest.time, app.now)}{:else}no versions yet{/if}
           </div>
         </div>
         <div class="actions">

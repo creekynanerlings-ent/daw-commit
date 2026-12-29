@@ -30,6 +30,12 @@ class ProjectBody(Body):
     project: str = required()
 
 
+class Settings(Body):
+    """PUT /api/settings: the window's settings for this computer."""
+
+    appearance: Literal["dark", "light", "system"] | None = None
+
+
 class AddProject(Body):
     """POST /api/projects: a folder to list; init: start tracking it too."""
 

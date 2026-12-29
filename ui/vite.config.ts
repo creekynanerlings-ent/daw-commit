@@ -18,6 +18,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true, // (testing-library cleans up after each test)
     include: ['src/**/*.test.ts'],
+    setupFiles: ['src/test-setup.ts'],
   },
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
 })

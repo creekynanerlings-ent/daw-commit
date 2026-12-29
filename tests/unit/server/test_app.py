@@ -711,3 +711,31 @@ def test_actions_from_the_page(client, proj):
     assert status == 200 and r["result"]["removed"] == id
     status, r = client.post("/api/action", {"project": proj, "op": "add", "on": [], "webhook": "https://x"})
     assert status != 200
+
+
+def test_appearance_is_kept_for_the_computer(client):
+    assert client.get("/api/settings")[1]["result"] == {"appearance": "dark"}  # (the default, like Live)
+    status, r = client.req("PUT", "/api/settings", {"appearance": "system"})
+    assert status == 200 and r["result"]["appearance"] == "system"
+    assert client.get("/api/settings")[1]["result"]["appearance"] == "system"
+    status, r = client.req("PUT", "/api/settings", {"appearance": "pink"})
+    assert status == 400
+
+
+def test_a_task_can_be_moved_and_given_a_stage(client, proj):
+    for t in ("one", "two"):
+        client.post("/api/task", {"project": proj, "op": "add", "arg": t})
+    status, r = client.post("/api/task", {"project": proj, "op": "add", "arg": "three", "stage": "Mixing"})
+    assert status == 200 and r["result"]["task"]["stage"] == "Mixing"
+    status, r = client.post("/api/task", {"project": proj, "op": "move", "arg": "3", "text": "1"})
+    assert [t["text"] for t in r["result"]["tasks"]] == ["three", "one", "two"]
+    status, r = client.post("/api/task", {"project": proj, "op": "stage", "arg": "1", "text": ""})
+    assert status == 200 and "stage" not in r["result"]["task"]
+
+
+def test_the_page_comes_with_its_appearance(client, monkeypatch, tmp_path):
+    (tmp_path / "index.html").write_text("<!doctype html><html lang=en><body></body></html>")
+    monkeypatch.setattr(appmod, "web_root", lambda: str(tmp_path))
+    client.req("PUT", "/api/settings", {"appearance": "light"})
+    status, body = client.req("GET", "/")
+    assert 'data-theme="light"' in str(body)

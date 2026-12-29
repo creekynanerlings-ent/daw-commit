@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ConflictPicker from './ConflictPicker.svelte'
 import ProjectMain from './ProjectMain.svelte'
+import { api } from './api'
 import { arrowTo } from './arrows'
 import { app } from './state.svelte'
 import type { Status } from './types'
@@ -26,23 +27,72 @@ describe('the project tabs', () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     render(ProjectMain)
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map(t => t.tabIndex)).toEqual([0, -1, -1])
+    expect(tabs.map(t => t.textContent?.replace(/\d.*/, '').trim())).toEqual(['Tasks', 'Changes', 'History', 'Branches'])
+    expect(tabs.map(t => t.tabIndex)).toEqual([-1, 0, -1, -1]) // (it opens on Changes: nothing to do yet)
     const panel = screen.getByRole('tabpanel')
-    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0].id)
-    expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[1].id)
+    expect(tabs[1].getAttribute('aria-controls')).toBe(panel.id)
   })
 
   it('move with the arrow keys', async () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     render(ProjectMain)
     const tabs = screen.getAllByRole('tab')
-    tabs[0].focus()
-    await fireEvent.keyDown(tabs[0], { key: 'ArrowRight' })
-    expect(tabs[1].getAttribute('aria-selected')).toBe('true')
-    expect(document.activeElement).toBe(tabs[1])
-    await fireEvent.keyDown(tabs[1], { key: 'End' })
+    tabs[1].focus()
+    await fireEvent.keyDown(tabs[1], { key: 'ArrowRight' })
     expect(tabs[2].getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tabs[2])
+    await fireEvent.keyDown(tabs[2], { key: 'End' })
+    expect(tabs[3].getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tabpanel').id).toBe('panel-branches')
+    await fireEvent.keyDown(tabs[3], { key: 'Home' })
+    expect(screen.getByRole('tabpanel').id).toBe('panel-tasks')
+  })
+
+  it('open on Tasks when there’s something to do and nothing changed, else on Changes', async () => {
+    app.project = '/p'
+    app.tasks = [{ id: 't-1', text: 'vocals', done: false }]
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    const first = render(ProjectMain)
+    expect(screen.getByRole('tabpanel').id).toBe('panel-tasks')
+    expect(screen.getByRole('tab', { name: /Tasks/ }).textContent).toMatch(/1 to do/)
+    first.unmount()
+    app.project = '/q'
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false,
+      changes: [{ path: 'Song.als', status: 'modified' }] } as unknown as Status
+    render(ProjectMain)
+    expect(screen.getByRole('tabpanel').id).toBe('panel-changes')
+    app.tasks = []
+    app.project = ''
+  })
+
+  it('keep Project check, Export, Notion, Refresh and Appearance in one menu', async () => {
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    render(ProjectMain)
+    const more = screen.getByRole('button', { name: 'More' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    await fireEvent.keyDown(more, { key: 'ArrowDown' })
+    await new Promise(r => setTimeout(r, 0))
+    const items = [...screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^=menuitem]')]
+    expect(items.map(i => i.textContent?.replace('●', '').trim())).toEqual(['Project check', 'Export…', 'Notion…', 'Refresh', 'Dark', 'Light', 'Match my computer'])
+    expect(document.activeElement).toBe(items[0])
+    expect(screen.getByRole('menuitemradio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true')
+    await fireEvent.keyDown(items[0], { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).toBe(more)
+  })
+
+  it('change the window’s appearance and keep it for the computer', async () => {
+    const save = vi.spyOn(api, 'saveSettings').mockResolvedValue({ appearance: 'light' })
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    render(ProjectMain)
+    await fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    await new Promise(r => setTimeout(r, 0))
+    await fireEvent.click(screen.getByRole('menuitemradio', { name: 'Light' }))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(save).toHaveBeenCalledWith({ appearance: 'light' })
+    app.appearance = 'dark'
+    document.documentElement.dataset.theme = 'dark'
   })
 })
 

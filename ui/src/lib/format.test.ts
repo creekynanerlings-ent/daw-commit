@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, changeSummary, details, groupSetChanges, mark, short, title } from './format'
+import { ago, changeSummary, details, groupSetChanges, mark, short, title, plainChange } from './format'
 
 describe('format', () => {
   it('splits a message as R3V does', () => {
@@ -36,5 +36,23 @@ describe('format', () => {
     expect(g.map(x => x.head)).toEqual(['~ tempo: 120 -> 111', '+ MidiTrack "Bass" (id 3)', '~ AudioTrack "Drums" (id 8)'])
     expect(g[2].details).toEqual(['+ device Reverb', '- clip "x" arrangement 0-8'])
     expect([mark('+ x'), mark('- x'), mark('~ x'), mark('renamed: a')]).toEqual(['add', 'del', 'mod', 'mod'])
+  })
+})
+
+describe('plainChange', () => {
+  it('says R3V’s change lines the way Live says them', () => {
+    expect(plainChange('~ MidiTrack "Bass" (id 13)')).toBe('Bass (MIDI track)')
+    expect(plainChange('+ AudioTrack "6 ExternalSample" (id 16)')).toBe('6 ExternalSample (audio track)')
+    expect(plainChange('    ~ mixer volume: +0.0 dB -> -14.0 dB')).toBe('Volume: 0 dB → −14 dB')
+    expect(plainChange('~ tempo: 120.0 -> 124.0')).toBe('Tempo 120 → 124 BPM')
+    expect(plainChange('    + device Reverb')).toBe('Reverb added')
+    expect(plainChange('    - device EQ Eight')).toBe('EQ Eight removed')
+    expect(plainChange('    ~ device Vital (Vst3): settings changed')).toBe('Vital (VST3): settings changed')
+    expect(plainChange('    ~ device Operator: params Volume, Tone')).toBe('Operator: Volume, Tone changed')
+    expect(plainChange('    devices: (none)')).toBe('No devices')
+    expect(plainChange('    + clip "Hook" session 0-4')).toBe('Clip “Hook” added (session, beats 0–4)')
+    expect(plainChange('    ~ automation Volume')).toBe('Automation for Volume changed')
+    expect(plainChange('    renamed: "Bass" -> "Sub"')).toBe('Renamed “Bass” → “Sub”')
+    expect(plainChange('~ track order changed')).toBe('Track order changed')
   })
 })

@@ -3,7 +3,7 @@
 
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
-import type { BackupJob, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, Version } from './types'
+import type { Appearance, BackupJob, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -99,7 +99,15 @@ export class AppState {
   backup = $state<BackupJob | null>(null) // a collect-all copy running in the engine
   toasts = $state<Toast[]>([])
   toastsHeld = $state(false) // the pointer or focus is on them: don't take any away
+  /** The window's look, for this computer: the engine serves the page with
+   * it already set on <html>, so it never flashes the wrong one. */
+  appearance = $state<Appearance>(AppState.themeNow())
+  /** The tab shown, and a version History should open at (from a task's
+   * "added in" link). */
+  tab = $state<'tasks' | 'changes' | 'history' | 'branches'>('changes')
+  showVersion = $state('')
   private nextToast = 1
+  private taskQueue: Promise<unknown> = Promise.resolve()
   private openWhenBackedUp = new Set<string>() // projects whose copy opens in Live when done
   private followingBackup = false
 
@@ -365,6 +373,54 @@ export class AppState {
     if (h.action === 'discard') return h.result?.result?.undone ? 'Put back' : 'Discarded'
     if (h.action === 'parked') return 'Done with the parked changes'
     return 'Done'
+  }
+
+  static themeNow(): Appearance {
+    const t = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme
+    return t === 'light' || t === 'system' ? t : 'dark'
+  }
+
+  /** Changes the window's look now, and keeps it for this computer. */
+  async setAppearance(a: Appearance): Promise<void> {
+    const was = this.appearance
+    this.appearance = a
+    document.documentElement.dataset.theme = a
+    try {
+      await api.saveSettings({ appearance: a })
+    } catch (e) {
+      this.appearance = was
+      document.documentElement.dataset.theme = was
+      this.toast('error', `Couldn’t keep that setting: ${(e as Error).message}`)
+    }
+  }
+
+  /** Changes one of the song's tasks. The list is changed here first (it
+   * answers at once), the engine's answer replaces it, and changes go to
+   * the engine one at a time, in the order they were made. */
+  task(op: TaskOp, arg: string, text = '', stage = '', local?: (tasks: Task[]) => Task[]): Promise<Task | null | undefined> {
+    const p = this.project
+    if (local) this.tasks = local(this.tasks.map(t => ({ ...t })))
+    const run = this.taskQueue.then(async () => {
+      try {
+        const r = await api.task(p, op, arg, text, stage)
+        if (p === this.project) this.tasks = r.tasks
+        void this.loadProjects() // (the list says how many are left)
+        return r.task
+      } catch (e) {
+        const err = e as ApiError
+        this.toast('error', err.message, err.hint)
+        if (p === this.project) this.tasks = await api.tasks(p).catch(() => this.tasks)
+        return undefined
+      }
+    })
+    this.taskQueue = run
+    return run
+  }
+
+  /** Opens History at a version. */
+  openVersion(id: string): void {
+    this.showVersion = id
+    this.tab = 'history'
   }
 
   /** Asks before going ahead: true for the yes button, false for Cancel or Esc. */

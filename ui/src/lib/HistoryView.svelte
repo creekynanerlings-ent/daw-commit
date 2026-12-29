@@ -6,7 +6,7 @@
   import VersionLabels from './VersionLabels.svelte'
   import { api } from './api'
   import { branchColors, layout } from './graph'
-  import { ago, details, isMerge, short, title } from './format'
+  import { STATUS_WORD, ago, details, isMerge, short, title, dateTime } from './format'
   import { AppState, app } from './state.svelte'
   import type { Change, DiffFile, Version } from './types'
 
@@ -54,6 +54,18 @@
   }
 
   let here = $derived(app.status?.version ?? '')
+
+  // Opened from somewhere else at a version (a task's "from" link).
+  $effect(() => {
+    const id = app.showVersion
+    if (!id) return
+    const v = app.allVersions.find(x => x.id === id) ?? app.versions.find(x => x.id === id)
+    if (!v) return
+    app.showVersion = ''
+    every = true
+    showHidden = showHidden || !!v.hidden
+    void pick(v)
+  })
 
   // The tree: every branch (or just this one), lanes beside the versions.
   let every = $state(true)
@@ -165,7 +177,7 @@
   async function restore(v: Version, path: string) {
     const r = await app.act('Restoring the file', () => api.restore(app.project, v.id, [path]), undefined,
       { action: 'restore', body: { ref: v.id, paths: [path] } }).catch(() => undefined)
-    if (r) app.discarded(`Restored ${path} from ${short(v.id)}`)
+    if (r) app.discarded(`Restored ${path} from “${title(v.message) || dateTime(v.time)}”`)
   }
   let graph = $derived(layout(shown))
   let colorOf = $derived(branchColors(app.allVersions.length ? app.allVersions : shown))
@@ -193,7 +205,7 @@
     const on = v.made_on || 'main'
     const p = v.parents.map(id => byId.get(id))
     if (p.length > 1 && p[1]) return `Merged ${p[1].made_on || 'main'} into ${on}`
-    if (p[0] && (p[0].made_on || 'main') !== on) return `Started ${on} from ${short(p[0].id)} on ${p[0].made_on || 'main'}`
+    if (p[0] && (p[0].made_on || 'main') !== on) return `Started ${on} from “${title(p[0].message) || dateTime(p[0].time)}” on ${p[0].made_on || 'main'}`
     return ''
   }
 </script>
@@ -263,7 +275,7 @@
             <span class="title">{title(v.message) || '(no message)'}</span>
             {#if summaryOf(v)}<span class="summary faint">{summaryOf(v)}</span>{/if}
             <span class="meta faint">
-              {short(v.id)} · {v.author} · {ago(v.time, app.now)}
+              {v.author} · {ago(v.time, app.now)}
               {#if v.branches?.length}
                 {#each v.branches as b}<span class="tag" style:--c="var(--lane-{colorOf(b)})">{b}</span>{/each}
               {/if}
@@ -289,7 +301,7 @@
       <h2>{title(selected.message)}</h2>
       {#if details(selected.message)}<p class="body">{details(selected.message)}</p>{/if}
       <p class="faint meta">
-        {short(selected.id)} · {selected.author} · {new Date(selected.time).toLocaleString()}
+        {selected.author} · {dateTime(selected.time)}
         <span class="marks">
           <button class="ghost tiny" aria-pressed={!!current.star} disabled={!!app.working}
             onclick={() => current && mark(current, 'star', !current.star)}>{current.star ? '★ Starred' : '☆ Star'}</button>
@@ -319,7 +331,7 @@
         {#each files as f (f.path)}
           <div class="file">
             <div class="fname">
-              <span class="st {f.status}">{f.status === 'renamed' ? 'moved' : f.status}</span>
+              <span class="st {f.status}">{STATUS_WORD[f.status] ?? f.status}</span>
               <span class="fpath">{#if f.from}<span class="faint">{f.from} → </span>{/if}{f.path}{#if f.status === 'renamed' && f.edited}<span class="faint"> (and changed)</span>{/if}</span>
               {#if f.status !== 'deleted'}
                 <button class="ghost tiny" disabled={!!app.working} onclick={() => selected && restore(selected, f.path)}
@@ -339,6 +351,10 @@
         <p class="muted">{selected.parents.length ? 'No file changes.' : 'The first version: the project as it was then.'}</p>
       {/if}
       <VersionLabels version={current} part="notes" />
+      <details class="more">
+        <summary>Details</summary>
+        <p class="faint small">Version id: <span class="mono">{selected.id}</span>{#if selected.made_on} · saved on {selected.made_on}{/if}</p>
+      </details>
     {:else}
       <p class="muted pick">Pick a version to see what it changed, go back to it, or back it up as a Live Set.</p>
     {/if}
@@ -644,9 +660,22 @@
 
   .st {
     font-size: var(--fs-xs);
-    text-transform: uppercase;
-    letter-spacing: .04em;
+    font-weight: 600;
     color: var(--mod);
+  }
+
+  .more {
+    margin-top: 14px;
+  }
+
+  .more summary {
+    cursor: pointer;
+    color: var(--faint);
+    font-size: var(--fs-sm);
+  }
+
+  .mono {
+    user-select: all;
   }
 
   .st.added { color: var(--add); }

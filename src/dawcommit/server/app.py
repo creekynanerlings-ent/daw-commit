@@ -40,7 +40,7 @@ from .. import __version__
 from ..cli import main as climain
 from ..platform import livecheck, opening
 from ..project import R3VError, Repo
-from . import backupjobs, enginefile, livehandoff, registry, summaryfill
+from . import backupjobs, enginefile, livehandoff, registry, settings, summaryfill
 from . import models as m
 
 if TYPE_CHECKING:
@@ -372,6 +372,16 @@ def create_app(api: API) -> FastAPI:
     def version() -> Response:
         """This program's version and platform."""
         return _ok({"version": __version__, "platform": sys.platform})
+
+    @app.get("/api/settings")
+    def get_settings() -> Response:
+        """The window's settings for this computer (appearance)."""
+        return _ok(settings.load())
+
+    @app.put("/api/settings")
+    def put_settings(body: m.Settings) -> Response:
+        """Changes the window's settings for this computer."""
+        return _ok(settings.save(**body.model_dump(exclude_none=True)))
 
     @app.get("/api/projects")
     def projects() -> Response:
@@ -905,6 +915,12 @@ def _static(path: str) -> Response:
     else:
         with open(target, "rb") as f:
             data = f.read()
+        if target.endswith("index.html"):
+            # The window's appearance, set before anything shows: no flash of
+            # the wrong theme (the page's own storage is lost when the
+            # engine's port changes, so it can't remember it there).
+            theme = settings.load()["appearance"]
+            data = data.replace(b"<html", f'<html data-theme="{theme}"'.encode(), 1)
         ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype in ("application/javascript", "image/svg+xml"):
             ctype += "; charset=utf-8"

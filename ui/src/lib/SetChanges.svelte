@@ -1,20 +1,21 @@
 <script lang="ts">
-  // A Live Set's changes as R3V words them: a line per track (added,
-  // removed, changed) with what changed in it underneath.
-  import { groupSetChanges, mark } from './format'
+  // A Live Set's changes: a line per track (new, removed, changed) with
+  // what changed in it underneath, in Live's words (format.plainChange).
+  import { groupSetChanges, mark, plainChange } from './format'
 
   let { lines = [] }: { lines?: string[] } = $props()
   let groups = $derived(groupSetChanges(lines))
+  const WORD = { add: 'New', del: 'Removed', mod: 'Changed' }
 </script>
 
 <ul class="set">
   {#each groups as g}
     <li>
-      <span class="line {mark(g.head)}">{g.head.replace(/^[+~-]\s/, '')}</span>
+      <span class="line head {mark(g.head)}"><span class="word">{WORD[mark(g.head)]}</span>{plainChange(g.head)}</span>
       {#if g.details.length}
         <ul>
           {#each g.details as d}
-            <li class="line {mark(d)}">{d}</li>
+            <li class="line {mark(d)}">{plainChange(d)}</li>
           {/each}
         </ul>
       {/if}
@@ -42,6 +43,29 @@
 
   .line {
     font-size: var(--fs-sm);
+  }
+
+  .head::before {
+    content: none !important;
+  }
+
+  .word {
+    display: inline-block;
+    min-width: 62px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+
+  .head.add .word {
+    color: var(--add);
+  }
+
+  .head.del .word {
+    color: var(--del);
+  }
+
+  .head.mod .word {
+    color: var(--mod);
   }
 
   .line::before {

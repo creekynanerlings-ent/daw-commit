@@ -28,6 +28,19 @@ export interface Task {
   added_in?: string // the version it was added on
   done_at?: string
   done_in?: string // the version it was ticked on
+  stage?: string // Recording, Editing, Mixing, Mastering, Admin (or the song's own)
+}
+
+export type TaskOp = 'add' | 'done' | 'undo' | 'remove' | 'edit' | 'move' | 'stage'
+
+/** The stages a task can have, in the order of the work; colours as in the Music Projects template. */
+export const STAGES = ['Recording', 'Editing', 'Mixing', 'Mastering', 'Admin'] as const
+
+export type Appearance = 'dark' | 'light' | 'system'
+
+/** The window's settings for this computer (GET/PUT /api/settings). */
+export interface Settings {
+  appearance: Appearance
 }
 
 /** Notion (optional): the connection (never a key) and the song's link. */

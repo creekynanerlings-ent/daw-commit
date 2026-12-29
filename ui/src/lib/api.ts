@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
+import type { Settings, TaskOp, Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -77,7 +77,7 @@ export function setFetch(f: Fetch): void {
   fetcher = f
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, params: Record<string, unknown> = {},
+async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, params: Record<string, unknown> = {},
   signal?: AbortSignal): Promise<T> {
   let url = '/api/' + path
   const init: RequestInit = { method, headers: { 'X-DCM-Token': token }, ...(signal ? { signal } : {}) }
@@ -151,9 +151,14 @@ export const api = {
   setNote: (project: string, ref: string, text: string) => call<Labels>('POST', 'note', { project, ref, text }),
   /** The song's tasks, the same on every branch and version. */
   tasks: (project: string) => call<{ tasks?: Task[] }>('GET', 'tasks', { project }).then(r => r?.tasks ?? []),
-  /** add: arg is the text; done, undo, remove: arg is the task's id; edit: its id, and the new text. */
-  task: (project: string, op: 'add' | 'done' | 'undo' | 'remove' | 'edit', arg: string, text = '') =>
-    call<{ tasks: Task[]; task: Task | null }>('POST', 'task', { project, op, arg, text }),
+  /** add: arg is the text (stage: its stage, if any); done, undo, remove: arg
+   * is the task's id; edit: its id, and the new text; move: its id, and its
+   * new place (1 is the top); stage: its id, and the stage ("" for none). */
+  task: (project: string, op: TaskOp, arg: string, text = '', stage = '') =>
+    call<{ tasks: Task[]; task: Task | null }>('POST', 'task', { project, op, arg, text, ...(stage ? { stage } : {}) }),
+  /** The window's settings for this computer (not the song). */
+  settings: () => call<Settings>('GET', 'settings'),
+  saveSettings: (s: Partial<Settings>) => call<Settings>('PUT', 'settings', s),
   /** The song's information as a file in Downloads (docs/data-format.md). */
   saveData: (project: string, format: 'json' | 'csv' | 'markdown', table: 'versions' | 'tasks' = 'versions') =>
     call<{ written: string; format: string }>('POST', 'data/save', { project, format, table }),

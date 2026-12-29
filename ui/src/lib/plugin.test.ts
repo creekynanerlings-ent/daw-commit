@@ -72,8 +72,9 @@ describe('PluginView', () => {
     window.dcmPluginGetProject = async () => '/Music/Song Project'
     serve({ ...common, '/api/projects': (u, b) => [200, { projects: b ? [{ path: b.path, name: 'Song', missing: false }] : [] }] })
     render(PluginView)
-    await waitFor(() => expect(screen.getByText('Change project…')).toBeTruthy())
-    expect(screen.getByRole('tab', { name: /Changes/ })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Changes/ })).toBeTruthy())
+    await fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Change project…' })).toBeTruthy())
   })
 
   it('suggests the set open in Live, then remembers the choice', async () => {

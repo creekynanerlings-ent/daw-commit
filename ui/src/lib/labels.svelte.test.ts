@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChangesView from './ChangesView.svelte'
 import HistoryView from './HistoryView.svelte'
@@ -64,31 +64,80 @@ describe('VersionLabels', () => {
 const task = (id: string, text: string, done = false): Task => ({ id, text, done })
 
 describe('TaskList', () => {
-  it('ticks, unticks, renames, removes and adds, by id; done ones fold away', async () => {
+  const answer = (tasks: Task[]) => ({ tasks, task: tasks[0] ?? null })
+
+  it('ticks with Undo, renames, removes with Undo and adds, by id; done ones fold away', async () => {
     app.project = '/p'
-    acting()
-    const call = vi.spyOn(api, 'task').mockResolvedValue({ tasks: [], task: null })
-    render(TaskList, { tasks: [task('t-1', 'bridge', true), task('t-2', 'low end')] })
+    const call = vi.spyOn(api, 'task').mockImplementation(async () => answer(app.tasks))
+    vi.spyOn(app, 'loadProjects').mockResolvedValue(undefined)
+    app.tasks = [task('t-1', 'bridge', true), task('t-2', 'low end')]
+    render(TaskList, { tasks: app.tasks })
     expect(screen.queryByText('bridge')).toBeNull() // (done: folded away)
     await fireEvent.click(screen.getByRole('checkbox', { name: 'low end' }))
-    expect(call).toHaveBeenLastCalledWith('/p', 'done', 't-2', '')
-    await fireEvent.click(screen.getByRole('button', { name: 'Remove the task “low end”' }))
-    expect(call).toHaveBeenLastCalledWith('/p', 'remove', 't-2', '')
+    await tick()
+    expect(call).toHaveBeenLastCalledWith('/p', 'done', 't-2', '', '')
+    expect(app.toasts[app.toasts.length - 1]?.text).toBe('Done: low end')
+    app.toasts[app.toasts.length - 1]?.action?.run() // Undo
+    await tick()
+    expect(call).toHaveBeenLastCalledWith('/p', 'undo', 't-2', '', '')
+    app.tasks = [task('t-1', 'bridge', true), task('t-2', 'low end')]
+    await tick()
     await fireEvent.click(screen.getByRole('button', { name: 'Rename the task “low end”' }))
     await fireEvent.input(screen.getByRole('textbox', { name: 'Rename the task “low end”' }), { target: { value: 'low end on headphones' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await tick()
-    expect(call).toHaveBeenLastCalledWith('/p', 'edit', 't-2', 'low end on headphones')
+    expect(call).toHaveBeenLastCalledWith('/p', 'edit', 't-2', 'low end on headphones', '')
     await fireEvent.input(screen.getByRole('textbox', { name: 'New task' }), { target: { value: 'vocals' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    expect(call).toHaveBeenLastCalledWith('/p', 'add', 'vocals', '')
+    await tick()
+    expect(call).toHaveBeenLastCalledWith('/p', 'add', 'vocals', '', '')
+    app.tasks = [task('t-1', 'bridge', true), task('t-2', 'low end')]
+    await tick()
     await fireEvent.click(screen.getByRole('button', { name: 'Show 1 done' }))
     await fireEvent.click(screen.getByRole('checkbox', { name: 'bridge' }))
-    expect(call).toHaveBeenLastCalledWith('/p', 'undo', 't-1', '')
+    await tick()
+    expect(call).toHaveBeenLastCalledWith('/p', 'undo', 't-1', '', '')
+    app.toasts = []
   })
 
-  it('says tasks are for the whole song when there are none', () => {
+  it('removes with Undo: it comes back in its place, with its stage', async () => {
+    app.project = '/p'
+    vi.spyOn(app, 'loadProjects').mockResolvedValue(undefined)
+    const call = vi.spyOn(api, 'task').mockImplementation(async (_p, op) =>
+      answer(op === 'add' ? [task('t-9', 'low end'), ...app.tasks] : app.tasks))
+    app.tasks = [task('t-1', 'vocals'), { ...task('t-2', 'low end'), stage: 'Mixing' }]
+    render(TaskList, { tasks: app.tasks })
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove the task “low end”' }))
+    await tick()
+    expect(call).toHaveBeenLastCalledWith('/p', 'remove', 't-2', '', '')
+    await app.toasts[app.toasts.length - 1]?.action?.run()
+    await tick()
+    expect(call.mock.calls.slice(-2)).toEqual([['/p', 'add', 'low end', '', 'Mixing'], ['/p', 'move', 't-9', '2', '']])
+    app.toasts = []
+  })
+
+  it('gives a task a stage, filters by stage, and moves a task with Alt+↓', async () => {
+    app.project = '/p'
+    vi.spyOn(app, 'loadProjects').mockResolvedValue(undefined)
+    const call = vi.spyOn(api, 'task').mockImplementation(async () => answer(app.tasks))
+    app.tasks = [task('t-1', 'vocals'), { ...task('t-2', 'low end'), stage: 'Mixing' }]
+    const { rerender } = render(TaskList, { tasks: app.tasks })
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Stage of “vocals”' }), { target: { value: 'Recording' } })
+    await tick()
+    expect(call).toHaveBeenLastCalledWith('/p', 'stage', 't-1', 'Recording', '')
+    await rerender({ tasks: app.tasks })
+    expect(screen.getByRole('radio', { name: /Recording/ })).toBeTruthy()
+    await fireEvent.click(screen.getByRole('radio', { name: /Mixing/ }))
+    await waitFor(() => expect(screen.queryByText('vocals')).toBeNull()) // (it fades out)
+    await fireEvent.click(screen.getByRole('radio', { name: /All/ }))
+    await fireEvent.keyDown(screen.getByRole('checkbox', { name: 'vocals' }), { key: 'ArrowDown', altKey: true })
+    await tick()
+    expect(call).toHaveBeenLastCalledWith('/p', 'move', 't-1', '2', '')
+  })
+
+  it('says what tasks are for when there are none', () => {
     render(TaskList, { tasks: [] })
+    expect(screen.getByText('No tasks yet')).toBeTruthy()
     expect(screen.getByText(/same on every branch and version/)).toBeTruthy()
   })
 })
@@ -118,9 +167,9 @@ describe('ChangesView', () => {
     app.tasks = [task('t-1', 'new bridge'), task('t-2', 'old', true)]
     app.status = { project: 'Song', branch: 'idea', version: v('a').id, on_older_version: false, changes: [] } as unknown as Status
     render(ChangesView)
-    expect(screen.getByText('new bridge')).toBeTruthy()
-    expect(screen.getByText(/1 to do/)).toBeTruthy()
-    expect(screen.queryByText('old')).toBeNull()
+    expect(screen.getByText(/1 task to do on this song/)).toBeTruthy()
+    await fireEvent.click(screen.getByRole('button', { name: 'See tasks' }))
+    expect(app.tab).toBe('tasks')
   })
 
   it('saves with what to try next', async () => {
