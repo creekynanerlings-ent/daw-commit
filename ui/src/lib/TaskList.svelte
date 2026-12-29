@@ -26,9 +26,9 @@
 
   let open = $derived(tasks.filter(t => !t.done))
   let done = $derived(tasks.filter(t => t.done))
-  // The stages in use: the filter row shows once there's one.
-  let used = $derived([...STAGES.filter(s => tasks.some(t => t.stage === s)),
-    ...[...new Set(tasks.map(t => t.stage).filter((s): s is string => !!s && !(STAGES as readonly string[]).includes(s)))]])
+  // The stages of the tasks still to do: the filter row shows once there's one.
+  let used = $derived([...STAGES.filter(s => open.some(t => t.stage === s)),
+    ...[...new Set(open.map(t => t.stage).filter((s): s is string => !!s && !(STAGES as readonly string[]).includes(s)))]])
   $effect(() => {
     if (filter && !used.includes(filter)) filter = ''
   })

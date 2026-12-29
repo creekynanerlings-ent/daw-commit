@@ -10,7 +10,7 @@ add an action that sends it.
 
 There are three ways to get the information:
 
-1. **Export a file:** in the plug-in window, **Export…**, or `dcm data` on
+1. **Export a file:** in the plug-in window, **⋯ → Export…**, or `dcm data` on
    the command line.
 2. **Actions:** "when this happens, run this". DAW Commit runs a script, or
    sends the event to a web address, when you save a version, tag a
@@ -79,7 +79,7 @@ your computer.
 
 ## Actions: "when this happens, run this"
 
-In the window: **Export… → Advanced**. On the command line:
+In the window: **⋯ → Export… → Advanced**. On the command line:
 
 ```sh
 dcm action add --on version.saved --webhook https://hooks.zapier.com/...

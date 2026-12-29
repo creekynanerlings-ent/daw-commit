@@ -21,7 +21,7 @@
   }
 
   function askKeep() {
-    keepMessage = `Back to ${short(app.status?.version ?? '')}${here ? ' · ' + title(here.message) : ''}`
+    keepMessage = `Back to “${here ? title(here.message) : short(app.status?.version ?? '')}”`
     keeping = true
   }
 
@@ -31,7 +31,7 @@
     if (!m) return
     // (it saves the files as they are: Live can keep the song open)
     const r = await app.act('Making it the latest', () => api.keep(app.project, m),
-      r => r.saved ? `Saved ${short(r.saved.id)}: this version is the latest again, and the newer ones are still in History`
+      r => r.saved ? 'Saved: this version is the latest again, and the newer ones are still in History'
         : 'It is the same as the latest version: you are on the latest')
     if (r) keeping = false
   }
@@ -49,7 +49,7 @@
 <div class="older" role="status">
   <p class="lead">
     <b>You're on an older version of {app.branch}</b>
-    ({short(app.status?.version ?? '')}{#if here}{' · '}{title(here.message)}{/if}).
+    {#if here}(“{title(here.message)}”){/if}.
   </p>
   <p class="why">
     {what} need the latest version, because a new version goes on top of it. Look and listen here, then:

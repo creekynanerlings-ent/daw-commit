@@ -34,10 +34,10 @@ describe('Make this the latest', () => {
     render(OlderVersionNotice)
     await fireEvent.click(screen.getByRole('button', { name: 'Make this the latest' }))
     const box = screen.getByRole('textbox', { name: 'Describe the new version' }) as HTMLInputElement
-    expect(box.value).toBe('Back to a1a1a1a1 · first mix')
+    expect(box.value).toBe('Back to “first mix”')
     expect(screen.getByText(/The newer versions stay/)).toBeTruthy()
     await fireEvent.click(screen.getByRole('button', { name: 'Save as latest' }))
-    expect(keep).toHaveBeenCalledWith('/Music/Song Project', 'Back to a1a1a1a1 · first mix')
+    expect(keep).toHaveBeenCalledWith('/Music/Song Project', 'Back to “first mix”')
     await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('ok', expect.stringMatching(/is the latest again/)))
     expect(screen.queryByRole('textbox', { name: 'Describe the new version' })).toBeNull()
   })
@@ -71,7 +71,7 @@ describe('History', () => {
     expect(fh).toHaveBeenCalledWith('/Music/Song Project', 'Song.als')
     const list = await screen.findByLabelText('History of Song.als')
     expect(await within(list).findByText('first mix')).toBeTruthy()
-    expect(within(list).getByText('added')).toBeTruthy()
+    expect(within(list).getByText('New')).toBeTruthy()
     await fireEvent.click(within(list).getByText('first mix')) // picks that version
     await vi.waitFor(() => expect(screen.getByRole('heading', { name: 'first mix' })).toBeTruthy())
   })

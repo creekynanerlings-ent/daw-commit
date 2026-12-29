@@ -23,11 +23,11 @@ function setup() {
 describe('ConflictPicker', () => {
   it('groups settings by track, naming each branch with its value', () => {
     setup()
-    expect(screen.getAllByText('AudioTrack "BASS"')).toHaveLength(1)
+    expect(screen.getAllByText('BASS (audio track)')).toHaveLength(1)
     expect(screen.getByText('Mixer › Volume')).toBeTruthy()
     expect(screen.getByText('-16.3 dB')).toBeTruthy()
     expect(screen.getByText('-6.0 dB')).toBeTruthy()
-    const vol = screen.getByRole('radiogroup', { name: 'AudioTrack "BASS": Mixer › Volume' })
+    const vol = screen.getByRole('radiogroup', { name: 'BASS (audio track): Mixer › Volume' })
     expect(vol.textContent).toContain('main')
     expect(vol.textContent).toContain('faster idea')
     // Keep both only for a whole track.
@@ -36,11 +36,11 @@ describe('ConflictPicker', () => {
 
   it('picks one setting, or everything from one branch', async () => {
     setup()
-    const vol = screen.getByRole('radiogroup', { name: 'AudioTrack "BASS": Mixer › Volume' })
+    const vol = screen.getByRole('radiogroup', { name: 'BASS (audio track): Mixer › Volume' })
     const theirs = [...vol.querySelectorAll('button')].find(b => b.textContent?.includes('faster idea'))!
     await fireEvent.click(theirs)
     expect(theirs.getAttribute('aria-checked')).toBe('true')
-    const eq = screen.getByRole('radiogroup', { name: 'AudioTrack "BASS": EQ Eight › Gain' })
+    const eq = screen.getByRole('radiogroup', { name: 'BASS (audio track): EQ Eight › Gain' })
     expect(eq.querySelector('[aria-checked="true"]')?.textContent).toContain('main')
 
     await fireEvent.click(screen.getByRole('button', { name: 'faster idea' }))
@@ -68,7 +68,7 @@ describe('UndoDialog', () => {
     render(UndoDialog, { version: preview.version, onclose: () => {} })
     expect(await screen.findByText('Changed again later')).toBeTruthy()
     expect(screen.getAllByText('Song.als').length).toBeGreaterThan(0)
-    const vol = screen.getByRole('radiogroup', { name: 'AudioTrack "BASS": Mixer › Volume' })
+    const vol = screen.getByRole('radiogroup', { name: 'BASS (audio track): Mixer › Volume' })
     await fireEvent.click([...vol.querySelectorAll('button')].find(b => b.textContent?.includes('Take back'))!)
     await fireEvent.click(screen.getByRole('button', { name: 'Undo it' }))
     expect(undo).toHaveBeenCalledWith('/Song', 'abc1234567',

@@ -3,6 +3,11 @@
   // setting with each side's value, a button per side to pick it. Shared by
   // merging (a branch each side) and undoing a version (current vs back).
   import { onArrows } from './arrows'
+  import { plainChange } from './format'
+
+  // 'AudioTrack "Bass"' as Live says it: "Bass (audio track)".
+  const unitName = (u: string) =>
+    /^(MidiTrack|AudioTrack|GroupTrack|ReturnTrack) "(.*)"$/.test(u) ? plainChange(`~ ${u} (id 0)`) : u
   import type { Choice, Conflict } from './types'
 
   let {
@@ -51,7 +56,7 @@
   {#each groups as g (g.file + g.unit)}
     <div class="group">
       <div class="unit">
-        <b>{g.unit}</b>
+        <b>{unitName(g.unit)}</b>
         {#if g.file !== g.unit}<span class="faint small">{g.file}</span>{/if}
       </div>
       {#each g.items as c (c.key)}
@@ -60,7 +65,7 @@
           <div class="what small">{c.setting || c.description}</div>
           <!-- Radio buttons (WAI-ARIA's pattern): Tab reaches the chosen one
                (or the first), arrow keys move the choice. -->
-          <div class="choices" role="radiogroup" aria-label={`${g.unit}: ${c.setting || c.description}`}>
+          <div class="choices" role="radiogroup" aria-label={`${unitName(g.unit)}: ${c.setting || c.description}`}>
             {#each options as s, i (s.choice)}
               {@const picked = choices[c.key] === s.choice}
               <button class="side" class:picked role="radio" aria-checked={picked}

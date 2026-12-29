@@ -53,7 +53,7 @@
 </script>
 
 <Modal label="Back up {title(message) || short(id)}" {onclose} closable={!busy}>
-  <h2>Back up <span class="accent">{short(id)}</span> · {title(message)}</h2>
+  <h2>Back up <span class="accent">{title(message) || 'this version'}</span></h2>
   <p class="muted small">On {branch}. Saves it as a Live Set you can open any time; your project doesn't change.</p>
 
   <div class="kinds" role="radiogroup" aria-label="What to save">

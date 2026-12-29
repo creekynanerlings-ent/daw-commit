@@ -29,9 +29,10 @@ you can save a song in Live, you can use DAW Commit.
 13. [Try an idea without risking your song (branches)](#try-an-idea-without-risking-your-song-branches)
 14. [Keep the idea (merge)](#keep-the-idea-merge)
 15. [When Live closes and reopens your song](#when-live-closes-and-reopens-your-song)
-16. [Good habits](#good-habits)
-17. [Problems and fixes](#problems-and-fixes)
-18. [Remove DAW Commit](#remove-daw-commit)
+16. [Dark or light window](#dark-or-light-window)
+17. [Good habits](#good-habits)
+18. [Problems and fixes](#problems-and-fixes)
+19. [Remove DAW Commit](#remove-daw-commit)
 
 ---
 
@@ -101,6 +102,8 @@ The plugin only sees what Live has saved. So the order is always:
 | **Restore this file** | Bring back one file as it was in an older version; the rest of the song stays. |
 | **Milestone** | A tag you put on a version to find it again, like **Demo**, **Mix** or **Master**. |
 | **Task** | Something to try or fix in the song, ticked off when it's done. A song has one task list, the same on every branch and version. |
+| **Stage** | What kind of work a task is: Recording, Editing, Mixing, Mastering or Admin. |
+| **⋯ (More)** | The menu at the top right: Project check, Export, Notion, Refresh, and whether the window is dark or light. |
 | **Changes** | What you've changed and saved in Live since your last version. |
 | **History** | The list of every version you've saved, newest at the top. |
 | **You are here** | The version your song is on right now. |
@@ -220,7 +223,7 @@ experimenting with.
    fader down.
 3. **Save in Live** (⌘S / Ctrl+S).
 4. **Look at Changes** in the plugin. Within a few seconds it shows what you
-   changed, in music words: *"tempo: 120 → 124"*.
+   changed, in music words: *"Tempo 120 → 124 BPM"*.
 5. **Save a second version** with a note: *"faster"*.
 6. **Open History.** Both versions are there, newest at the top, with
    **you are here** on the newest.
@@ -244,10 +247,10 @@ something risky.
    saved.
 2. Open the plugin window (wrench icon) and go to the **Changes** tab.
    Within a few seconds it lists what changed since your last version. Click a
-   file to see the details (for example "tempo: 120 → 124", or which tracks
-   and devices changed).
+   file to see the details, in Live's words: for example *"Tempo 124 → 126
+   BPM"*, *"Bass (MIDI track): Volume 0 dB → −6 dB"* or *"Reverb added"*.
 
-   ![Changes lists Midnight Drive.als; clicked open it shows tempo: 120 -> 124](images/changes-detail.png)
+   ![Changes lists Midnight Drive.als; clicked open it shows Tempo 124 → 126 BPM](images/changes-detail.png)
 
 3. Type a short note in **"What changed?"**, like *"new drum groove"*. There's
    a **Details** box under it if you want to write more, and a
@@ -265,15 +268,18 @@ now in the **History** tab.
 **Tip:** Short, clear notes make old versions easy to find later.
 "Louder chorus, new hi-hats" beats "stuff".
 
-### What the letters mean
+### What the words mean
 
-Next to each file in Changes is a letter:
+Next to each file in Changes is a coloured word:
 
-- **A** (added): a new file, like a sample you just recorded.
-- **M** (modified): a file you changed, usually your song's `.als`.
-- **D** (deleted): a file you removed.
-- **R** (moved): a file you moved or renamed, like a sample you put in
+- **New**: a new file, like a sample you just recorded.
+- **Changed**: a file you changed, usually your song's `.als`.
+- **Removed**: a file you deleted.
+- **Moved**: a file you moved or renamed, like a sample you put in
   another folder.
+
+Inside a song, each track says **New**, **Changed** or **Removed** the same
+way, with what changed in it underneath.
 
 ### Saved with which Live?
 
@@ -428,24 +434,38 @@ Click it again to see every version.
 
 ![Milestones only: just the versions tagged Mix, Arrangement locked and Demo](images/history-milestones.png)
 
-### Song tasks
+### Tasks
 
-The **Changes** tab has the song's **tasks**: things to try or fix, like
-*"record the bridge vocals"*. A song has one task list. It's the same on every
-branch and every version, so switching to a branch or going back to an older
-version never hides a task.
+The **Tasks** tab, the first tab, is the song's to-do list: things to try or
+fix, like *"record the bridge vocals"*. A song has one task list. It's the
+same on every branch and every version, so switching to a branch or going
+back to an older version never hides a task. The number on the tab is how
+many are left. When you open a song with tasks to do and nothing changed
+yet, the plugin opens on **Tasks**, so you see where you left off.
 
-- **Add one:** type it in the box and press **Enter** (or click **Add**). What
-  you type in **What to try next?** when you save a version is added here too.
-- **Tick it off** when it's done. Done tasks fold away under **Show N done**;
-  untick one there to bring it back.
-- **Rename** or **×** (remove) show up when you point at a task.
+- **Add one:** type it in the box at the top and press **Enter** (or click
+  **Add**). What you type in **What to try next?** when you save a version
+  is added here too.
+- **Tick it off:** click anywhere on the task. The message that says it's
+  done has **Undo**. Done tasks fold away under **Show N done**; untick one
+  there to bring it back.
+- **Give it a stage:** **Recording**, **Editing**, **Mixing**, **Mastering**
+  or **Admin**, from the box next to the task (or when you add it). Once a
+  task has a stage, a row of stages shows above the list: click one to see
+  only those tasks.
+- **Put them in order:** drag a task by its ⠿, or click it and press
+  **Alt+↑** or **Alt+↓**.
+- **Rename** a task in place, or **Remove** it. Removed by mistake? Click
+  **Undo** in the message: it comes back in its place.
+- Under each task, **from "..."** names the version it was added on. Click it
+  to see that version in History.
 
-![The Changes tab's Song tasks: Try the chop an octave up, Record the bridge vocals, the Add box, and Show 1 done](images/song-tasks.png)
+![The Tasks tab: the Add box, the stages Recording and Mixing, and the song's tasks with their stages](images/tasks-tab.png)
 
 The number next to a song in the project list is how many tasks are still to
 do. If you used to-dos on versions before, they're moved into the song's tasks
-the first time you open it.
+the first time you open it. If the song is [linked to Notion](#connect-notion-optional),
+the top of the tab says when it last synced, with **Sync now**.
 
 ### Notes
 
@@ -461,7 +481,7 @@ version in the list says how many.
 
 ### Take your song's information anywhere
 
-Click **Export…** at the top of the window to save your song's versions,
+Click **⋯** at the top right of the window, then **Export…**, to save your song's versions,
 tags, notes, summaries and tasks as a file in your **Downloads** folder:
 
 - **Versions** or **Tasks**: a table for a spreadsheet (Excel, Numbers,
@@ -488,7 +508,7 @@ If you plan your songs in Notion, DAW Commit can keep the song's tasks in
 step with it. You don't need Notion for anything else, and nothing is sent
 to Notion until you connect.
 
-1. Click **Notion…** at the top of the window, then **Connect with
+1. Click **⋯** at the top right of the window, then **Notion…**, then **Connect with
    Notion**. Your browser opens Notion's own sign-in.
 2. Choose the workspace you want, and click **Allow**. You can close the
    browser tab when it says DAW Commit is connected.
@@ -542,8 +562,8 @@ duplicate Music Projects yourself first: DAW Commit only makes it after
 
 Want a copy of a version as a normal Live Set, to send to someone, play
 live, or just keep? Click **Back up this version…** on a version in
-**History**, or **Back up…** on a branch in **Branches** (for that branch's
-newest version). DAW Commit asks which kind of backup you want:
+**History**, or **⋯** → **Back up…** on a branch in **Branches** (for that
+branch's newest version). DAW Commit asks which kind of backup you want:
 
 ![The Back up dialog: Just save the set, or Save and collect all, and Open it in Live afterwards](images/backup-dialog.png)
 
@@ -640,7 +660,8 @@ Liked the idea? **Merge** brings it into your main song.
 1. Switch to the branch you want to bring the idea **into** (usually
    **main**).
 2. In the **Branches** tab, click **Merge into main** next to your idea's
-   branch.
+   branch. (The button shows only when that branch has something new. Nothing
+   new? It's under the branch's **⋯** instead.)
 3. It shows which versions come in. Click **Merge**.
    Changes from both branches are combined, even on the same track: one
    branch can change a track's volume, an effect's settings or a plugin while
@@ -707,6 +728,19 @@ open, a yellow bar at the top of the plugin reminds you of this.
 
 ---
 
+## Dark or light window
+
+The plugin is dark, like Live. To change it, click **⋯** at the top right,
+and under **Appearance** choose **Dark**, **Light**, or **Match my computer**
+(light or dark with your Mac's or PC's own setting). It's kept for this
+computer, for every song.
+
+![The ⋯ menu: Project check, Export, Notion, Refresh, and Appearance with Dark, Light and Match my computer](images/more-menu.png)
+
+![The Tasks tab in the light window](images/appearance-light.png)
+
+---
+
 ## Good habits
 
 - **Save a version before anything risky**: before a big arrangement change,
@@ -757,15 +791,16 @@ affected while it's missing: the plugin passes audio through as normal.
 It's restarting its background helper. Wait a few seconds. If it stays, close
 the plugin window and open it again.
 
-### A yellow bar says the song "is open in Live"
+### The top says "Open in Live"
 
 That's information, not an error. It's a reminder that switching, going back
-or merging closes and reopens your song for a moment.
+or merging closes and reopens your song for a moment. The plugin asks first,
+and tells you which button to click when Live asks to save.
 
 ### Nothing shows up in Changes after I edited my song
 
 Save in Live first (⌘S / Ctrl+S). The plugin only sees saved changes. It
-updates within about 5 seconds, or click **Refresh**.
+updates within about 5 seconds, or click **⋯** → **Refresh**.
 
 ### Mac: it can't tell which song Live has open
 
@@ -780,7 +815,7 @@ computer, not about DAW Commit.
 
 ### Check the project: plugins, samples, which Live
 
-Click **Project check** at the top of the plugin. It lists each song in the
+Click **⋯** at the top right of the plugin, then **Project check**. It lists each song in the
 project, the Live that saved it and the plugins it uses, and where your
 samples are: in the project folder, elsewhere on your computer, or from Live
 packs. Samples that are **missing** are listed first in red; in Live, use
