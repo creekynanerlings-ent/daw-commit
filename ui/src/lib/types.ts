@@ -30,6 +30,44 @@ export interface Task {
   done_in?: string // the version it was ticked on
 }
 
+/** Notion (optional): the connection (never a key) and the song's link. */
+export interface NotionInfo {
+  connection: { connected: boolean; kind?: 'mcp' | 'token'; workspace?: string; renew_by?: number }
+  link?: {
+    song: string
+    title: string
+    workspace: string
+    profile: string
+    comments: boolean
+    milestones: boolean
+    synced_at?: string
+    last_error?: { code: string; message: string; at: string }
+  }
+  waiting?: number // changes not sent yet
+}
+
+export interface NotionSong {
+  id: string
+  title: string
+  status: string
+  match: boolean // the same name as this project
+}
+
+export interface NotionProfile {
+  name: string
+  songs: { database: string; title: string; status?: string; new?: Record<string, string>; capitals?: boolean }
+  tasks: { database: string; title: string; status: string; song: string; new_status?: string; done?: string }
+  milestones: Record<string, string>
+}
+
+export interface NotionSync {
+  sent: number
+  pulled: number
+  added: number
+  left: number
+  error?: { code: string; message: string }
+}
+
 /** "When this happens, run this": kept in your own settings (actions.json), never in the project. */
 export interface Action {
   id: string

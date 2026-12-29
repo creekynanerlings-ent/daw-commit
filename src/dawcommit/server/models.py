@@ -176,6 +176,41 @@ class Action(ProjectBody):
     all_projects: bool = False
 
 
+class NotionToken(BaseModel):
+    """POST /api/notion/token: Advanced, a personal access token (never logged or kept but in the keychain)."""
+
+    token: str
+
+
+class NotionTemplate(BaseModel):
+    """POST /api/notion/template: find the template (and make Music Projects when it's missing, with create)."""
+
+    project: str = ""
+    create: bool = False
+    profile: str = ""
+
+
+class NotionLink(ProjectBody):
+    """POST /api/notion/link: the song's page, or create one (asked for first)."""
+
+    page: str = ""
+    create: bool = False
+    profile: str = ""
+
+
+class NotionSet(ProjectBody):
+    """POST /api/notion/set: the song's choices."""
+
+    comments: bool | None = None
+    milestones: bool | None = None
+
+
+class NotionProfile(BaseModel):
+    """POST /api/notion/profile: a template profile of your own."""
+
+    profile: dict
+
+
 class Keep(ProjectBody):
     """POST /api/keep: on an older version, make it the latest, with this message."""
 

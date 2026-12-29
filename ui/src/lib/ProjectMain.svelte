@@ -9,6 +9,7 @@
   import LiveHandOff from './LiveHandOff.svelte'
   import OlderVersionNotice from './OlderVersionNotice.svelte'
   import ExportDialog from './ExportDialog.svelte'
+  import NotionDialog from './NotionDialog.svelte'
   import ProjectCheck from './ProjectCheck.svelte'
   import { short } from './format'
   import { app } from './state.svelte'
@@ -25,6 +26,7 @@
   let changes = $derived(app.status?.changes.length ?? 0)
   let checking = $state(false)
   let exporting = $state(false)
+  let notioning = $state(false)
 </script>
 
 <header class="top">
@@ -44,6 +46,8 @@
       title="The sets, the Live that saved them, their plugins, and where the samples are">Project check</button>
     <button class="ghost" onclick={() => (exporting = true)}
       title="Save the song's versions, notes and tasks as a file, for a spreadsheet or another app">Export…</button>
+    <button class="ghost" onclick={() => (notioning = true)}
+      title="Link this song to its page in Notion (optional)">{app.notion?.link ? 'Notion ✓' : 'Notion…'}</button>
     <button class="ghost" onclick={() => app.refresh()} title="Read the project again">↻ Refresh</button>
   </div>
 </header>
@@ -98,6 +102,9 @@
   {/if}
 </div>
 
+{#if notioning}
+  <NotionDialog onclose={() => (notioning = false)} />
+{/if}
 {#if exporting}
   <ExportDialog onclose={() => (exporting = false)} />
 {/if}

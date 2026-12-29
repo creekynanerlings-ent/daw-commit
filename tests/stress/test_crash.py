@@ -28,6 +28,7 @@ ACTIONS = {
     "restore": ["restore", "HEAD", "notes.txt"],
     "summaries": ["summaries"],
     "task": ["task", "add", "new bridge"],
+    "notion-task": ["task", "add", "new bridge"],  # (the song linked to Notion: the task is queued to go too)
 }
 
 MOST = 30  # points tried per action (all with DCM_STRESS=full)
@@ -44,6 +45,8 @@ def _prepare(template, root, action):
     p = project.copy(template, root)
     if action == "merge":
         must(p, "commit", "-m", "Notes")  # (merging with nothing unsaved)
+    if action == "notion-task":
+        project.link_notion(p)
     return p
 
 
@@ -76,6 +79,18 @@ def _after(p, action):
         must(p, "task", "add", "new bridge")
         must(p, "task", "done", "1")
         assert must(p, "task")["result"]["tasks"][0]["done"] is True
+    elif action == "notion-task":  # (the task once or not at all; the queue whole; queued by the next sync if lost)
+        from dawcommit.notion import sync
+        from dawcommit.project import Repo
+
+        texts = [t["text"] for t in must(p, "task")["result"]["tasks"]]
+        assert texts in ([], ["new bridge"]), texts
+        q = project.notion_queue(p)
+        assert len([x for x in q if x["op"] == "task.create"]) <= len(texts), q
+        r = Repo.open(p)
+        sync.queue(r, "comment", version="", title="after")  # (the queue can be added to)
+        must(p, "task", "add", "vocals")
+        assert len(project.notion_queue(p)) >= 2
     elif action == "summaries":  # (only a cache: a broken one is made again)
         must(p, "summaries")
         assert must(p, "summaries")["result"]["summarized"] == 0

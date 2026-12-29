@@ -33,6 +33,7 @@ dcm note HEAD "kick too loud"     # a version's note (dcm note HEAD: show it)
 dcm task add "new bridge"         # the song's tasks, the same on every branch: list, add, done N, undo N, remove N, edit N TEXT
 dcm data --format csv -o song.csv # the song's versions, tags, notes, summaries and tasks (json, csv, markdown)
 dcm action add --on version.saved --webhook URL   # when this happens, run this (or --run SCRIPT); see docs/data-format.md
+dcm notion connect                # optional: Connect with Notion, then: dcm notion link PAGE (or --create), dcm notion sync
 dcm commit -m "mix 2" --next "tame the kick"   # what to try next: added to the song's tasks
 dcm star HEAD~2                   # a star (dcm log --starred); dcm hide: out of the app's history
 dcm log --search "reese bass"     # words, notes, tags, tasks ticked in it, summary, or track/device/sample names

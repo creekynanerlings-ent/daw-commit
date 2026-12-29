@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
+import type { Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -163,6 +163,24 @@ export const api = {
   removeAction: (project: string, id: string) => call('POST', 'action', { project, op: 'remove', id }),
   testAction: (project: string, id: string) =>
     call<{ tested: string; ok: boolean; said: string }>('POST', 'action', { project, op: 'test', id }),
+  notion: (project = '') => call<NotionInfo>('GET', 'notion', { project }),
+  notionConnect: () => call<{ url: string }>('POST', 'notion/connect', {}),
+  notionToken: (token: string) => call<{ connection: NotionInfo['connection'] }>('POST', 'notion/token', { token }),
+  notionDisconnect: () => call('POST', 'notion/disconnect', {}),
+  notionTemplate: (project: string, create = false, profile = '') =>
+    call<{ found: boolean; made?: boolean; profile: string }>('POST', 'notion/template', { project, create, profile }),
+  notionSongs: (project: string) => call<{ songs: NotionSong[]; suggested: string }>('GET', 'notion/songs', { project }),
+  notionLink: (project: string, page: string, create = false, profile = '') =>
+    call<{ link: NotionInfo['link']; sync: NotionSync }>('POST', 'notion/link', { project, page, create, profile }),
+  notionUnlink: (project: string) => call('POST', 'notion/unlink', { project }),
+  notionSync: (project: string) => call<NotionSync>('POST', 'notion/sync', { project }),
+  notionSet: (project: string, s: { comments?: boolean; milestones?: boolean }) =>
+    call('POST', 'notion/set', { project, ...s }),
+  notionProfiles: () => call<{ profiles: NotionProfile[] }>('GET', 'notion/profiles'),
+  notionSaveProfile: (profile: unknown) => call<{ profile: NotionProfile }>('POST', 'notion/profile', { profile }),
+  notionDescribe: (db: string) =>
+    call<{ databases: { title: string; props: Record<string, { type: string; options?: string[] }> }[] }>(
+      'GET', 'notion/describe', { db }),
   newBranch: (project: string, name: string, from = '') =>
     call<{ op: string; head: string; move?: Move }>('POST', 'branch', { project, op: 'new', name, from }),
   archiveBranch: (project: string, name: string) => call('POST', 'branch', { project, op: 'archive', name }),

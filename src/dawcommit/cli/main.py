@@ -42,6 +42,7 @@ from ..project import NothingToSnapshot, R3VError, Repo
 from ..project.repo import is_set
 from ..store import manifest as mf
 from ..store.manifest import short
+from . import notioncmd
 from . import output as o
 from . import sharing as ev
 from .branching import cmd_branch, cmd_discard, cmd_goto, cmd_merge, cmd_parked, cmd_switch, cmd_undo
@@ -53,7 +54,7 @@ from .sharing import cmd_action, cmd_data, cmd_deliver
 JSON_COMMANDS = {"status", "log", "commit", "init", "switch", "goto", "parked", "discard", "verify", "branch",
                  "merge", "undo", "diff", "version", "export", "backup", "keep", "show",
                  "check", "tag", "note", "task", "todo", "star", "hide", "restore", "summaries", "data", "action",
-                 "deliver"}
+                 "deliver", "notion"}
 
 # Commands that read: they never wait for the project's lock.
 READING = {"status", "log", "diff", "verify", "version", "branch-list", "show", "check", "summaries"}
@@ -155,6 +156,7 @@ def build_parser() -> Parser:
     s.add_argument("--name", default="", help="what to call it")
     s.add_argument("--all-projects", action="store_true", help="for every project, not only this one")
     sub.add_parser("deliver", help="(started on its own) send queued events to their actions")
+    notioncmd.add_parser(sub)
     s = sub.add_parser("todo", help="(old) the song's tasks, as dcm todo VERSION add|done|undone|remove")
     s.add_argument("ref")
     s.add_argument("op", choices=["add", "done", "undone", "remove"])
@@ -342,6 +344,7 @@ def cmd_commit(args, out: o.Out) -> int:
         ev.saved(r, "commit", m.id)
         if args.next.strip():
             ev.task_event(r, "task.added", t)
+            ev.notion_task(r, "add", t, None)
     return 0
 
 
@@ -459,6 +462,7 @@ COMMANDS = {
     "discard": cmd_discard, "export": cmd_export, "backup": cmd_backup, "verify": cmd_verify,
     "version": cmd_version, "serve": cmd_serve, "tag": cmd_tag, "note": cmd_note, "task": cmd_task, "todo": cmd_todo,
     "data": cmd_data, "action": cmd_action, "deliver": cmd_deliver,
+    "notion": notioncmd.cmd_notion,
     "star": cmd_star, "hide": cmd_hide, "restore": cmd_restore,
 }
 

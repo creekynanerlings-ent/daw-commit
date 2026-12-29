@@ -70,7 +70,7 @@ def test_this_port_reads_r3vs_commits(repo, r3v):
 
 
 def test_r3v_leaves_tags_and_notes_alone(repo, r3v):
-    """labels.json, tasks.json and summaries.json are this port's: R3V reads the
+    """labels.json, tasks.json, summaries.json and the Notion files are this port's: R3V reads the
     project as before, and commits on top of it without touching them."""
     shutil.copy(LIVE / "Split-A.als", os.path.join(repo.root, "Song.als"))
     a = repo.snapshot("First version")
@@ -84,6 +84,10 @@ def test_r3v_leaves_tags_and_notes_alone(repo, r3v):
         before = f.read()
     with open(os.path.join(repo.dir, "tasks.json"), "rb") as f:
         tasks_before = f.read()
+    notion = {f: b'{"song": "00000000-0000-4000-8000-000000000001"}\n' for f in ("notion.json", "notion-queue.json")}
+    for f, data in notion.items():  # (a song linked to Notion, and what's waiting to go)
+        with open(os.path.join(repo.dir, f), "wb") as fh:
+            fh.write(data)
     assert [v["id"] for v in r3v(repo.root, "log")["versions"]] == [a.id]
     assert r3v(repo.root, "verify")["problems"] == []
     write(repo.root, "Notes/lyrics.txt", "a\n")
@@ -92,6 +96,9 @@ def test_r3v_leaves_tags_and_notes_alone(repo, r3v):
         assert f.read() == before
     with open(os.path.join(repo.dir, "tasks.json"), "rb") as f:
         assert f.read() == tasks_before
+    for f, data in notion.items():
+        with open(os.path.join(repo.dir, f), "rb") as fh:
+            assert fh.read() == data
     r = Repo.open(repo.root)
     assert r.resolve("Demo") == a.id and r.head() == b["id"]
     assert r.labels_of(a.id)["note"] == "kick too loud"

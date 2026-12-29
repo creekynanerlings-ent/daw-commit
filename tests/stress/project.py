@@ -85,3 +85,29 @@ def unsaved_kept(p: str) -> None:
     code, r = dcm(p, "discard", "--undo")
     assert code == 0, f"the unsaved change is lost: {r}"
     assert read(p, "notes.txt") == UNSAVED
+
+
+def link_notion(p: str) -> str:
+    """Links the project to a (made-up) Notion page: changes are queued to
+    go, and nothing is sent (no sync runs in tests)."""
+    import json
+
+    d = {"song": "00000000-0000-4000-8000-000000000001", "title": "SONG", "workspace": "w", "profile": "Music Projects",
+         "songs": "00000000-0000-4000-8000-000000000002", "tasks": "00000000-0000-4000-8000-000000000003",
+         "comments": True, "milestones": False}
+    with open(os.path.join(p, ".r3v", "notion.json"), "w") as f:
+        json.dump(d, f)
+    return p
+
+
+def notion_queue(p: str) -> list:
+    """What's queued for Notion: always readable JSON (a list), or nothing."""
+    import json
+
+    path = os.path.join(p, ".r3v", "notion-queue.json")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        q = json.load(f)
+    assert isinstance(q, list), q
+    return q

@@ -49,7 +49,8 @@ if TYPE_CHECKING:
 log = logging.getLogger("dawcommit.server")
 
 HTTP_STATUS = {"usage": 400, "not_a_project": 404, "merge_conflict": 409, "set_open_in_live": 423,
-               "project_busy": 503}
+               "project_busy": 503, "notion_refused": 400, "notion_not_found": 404, "notion_signed_out": 409,
+               "notion_offline": 502, "notion_answer": 502, "notion_rate_limited": 503}
 
 MAX_BODY = 1 << 20
 
@@ -99,6 +100,7 @@ class API:
         self.last_request = time.monotonic()
         self.active = 0  # requests being answered now (the summaries filler waits for none)
         self.filler = summaryfill.Filler(lambda: self.active) if fill_summaries else None
+        self.notion_pending: dict | None = None  # (a Connect with Notion under way: its PKCE verifier, only here)
 
     def busy(self) -> bool:
         """Work still running (a backup copying, Live handing a set over):
@@ -740,6 +742,130 @@ def create_app(api: API) -> FastAPI:
     def backup_stop(api: Engine, body: m.ProjectBody) -> Response:
         """Stops the project's backup copy and removes what it had made."""
         return _ok({"stopped": api.backups.stop(_project(body.project))})
+
+    # --- Notion (optional: nothing here reaches Notion until it's connected) ---
+
+    @app.get("/api/notion")
+    def notion_status(project: str = "") -> Response:
+        """What's connected, and the song's link: never a key."""
+        return _cli(_project(project), "notion", "status") if project else _ran(run_cli(["notion", "status"])[1])
+
+    @app.post("/api/notion/connect")
+    def notion_connect(api: Engine) -> Response:
+        """Connect with Notion: opens Notion's sign-in in the browser; it comes back to /notion/callback."""
+        from ..notion import oauth
+
+        try:
+            url, api.notion_pending = oauth.start(f"http://127.0.0.1:{api.port}/notion/callback")
+        except R3VError as e:
+            code = getattr(e, "code", "error")
+            return _answer(HTTP_STATUS.get(code, 502), _error(code, str(e)))
+        if not os.environ.get("DCM_NOTION_NO_BROWSER"):
+            try:
+                webbrowser.open(url)
+            except Exception:  # noqa: BLE001  (the page shows the address too)
+                pass
+        return _ok({"url": url})
+
+    @app.get("/notion/callback", include_in_schema=False)
+    def notion_callback(api: Engine, request: Request) -> Response:
+        """Where Notion sends the browser back: the one-time code, checked, swapped for a key."""
+        from ..cli.notioncmd import connected_workspace
+        from ..notion import oauth
+
+        pending, api.notion_pending = api.notion_pending, None  # (used once)
+        try:
+            oauth.finish(pending, dict(request.query_params))
+            ws = connected_workspace()
+            title, say = "Notion is connected", f"DAW Commit is connected to {ws or 'your Notion workspace'}."
+        except R3VError as e:
+            title, say = "Notion wasn't connected", str(e)
+        import html
+
+        body = (f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title>"
+                "<body style='font:16px system-ui;background:#0d0a14;color:#eee;display:grid;place-items:center;"
+                f"height:90vh'><div><h2>{html.escape(title)}</h2><p>{html.escape(say)}</p>"
+                "<p>You can close this tab and go back to DAW Commit.</p></div>")
+        return Response(body, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/notion/token")
+    def notion_token(body: m.NotionToken) -> Response:
+        """Advanced: connect with a personal access token."""
+        from ..cli.notioncmd import set_token
+
+        try:
+            return _ok(set_token(body.token.strip()))
+        except R3VError as e:
+            code = getattr(e, "code", "error")
+            return _answer(HTTP_STATUS.get(code, 502), _error(code, str(e)))
+
+    @app.post("/api/notion/disconnect")
+    def notion_disconnect(api: Engine) -> Response:
+        """Revokes the keys with Notion and forgets them."""
+        from ..cli.notioncmd import disconnect
+
+        api.notion_pending = None
+        disconnect()
+        return _ok({"connection": {"connected": False}})
+
+    @app.post("/api/notion/template")
+    def notion_template(body: m.NotionTemplate) -> Response:
+        """Finds the template in the workspace; with create, makes Music Projects when it isn't there."""
+        args = ["notion", "template", *(["--create"] if body.create else []),
+                *([f"--profile={body.profile}"] if body.profile else [])]
+        return _cli(_project(body.project), *args) if body.project else _ran(run_cli(args)[1])
+
+    @app.get("/api/notion/songs")
+    def notion_songs(project: str = "") -> Response:
+        """The song pages, this project's first (the one with its name marked match)."""
+        return _cli(_project(project), "notion", "songs")
+
+    @app.post("/api/notion/link")
+    def notion_link(body: m.NotionLink) -> Response:
+        """Links the song to its page, or makes the page (the window asks first)."""
+        extra = [*([f"--profile={body.profile}"] if body.profile else [])]
+        if body.create:
+            return _cli(_project(body.project), "notion", "link", "--create", *extra)
+        return _cli(_project(body.project), "notion", "link", *extra, "--", body.page)
+
+    @app.post("/api/notion/unlink")
+    def notion_unlink(body: m.ProjectBody) -> Response:
+        """Forgets the song's page (nothing in Notion changes)."""
+        return _cli(_project(body.project), "notion", "unlink")
+
+    @app.post("/api/notion/sync")
+    def notion_sync(body: m.ProjectBody) -> Response:
+        """Sends what's waiting and reads the song's tasks back."""
+        return _cli(_project(body.project), "notion", "sync")
+
+    @app.post("/api/notion/set")
+    def notion_set(body: m.NotionSet) -> Response:
+        """The song's choices: a comment per saved version; milestones move the card."""
+        args = [*([f"--comments={'on' if body.comments else 'off'}"] if body.comments is not None else []),
+                *([f"--milestones={'on' if body.milestones else 'off'}"] if body.milestones is not None else [])]
+        return _cli(_project(body.project), "notion", "set", *args)
+
+    @app.get("/api/notion/profiles")
+    def notion_profiles() -> Response:
+        """Advanced: the templates (Music Projects, then your own)."""
+        from ..notion import template
+
+        return _ok({"profiles": template.profiles()})
+
+    @app.post("/api/notion/profile")
+    def notion_profile(body: m.NotionProfile) -> Response:
+        """Advanced: keeps a template of your own."""
+        from ..notion import template
+
+        try:
+            return _ok({"profile": template.save_profile(body.profile)})
+        except R3VError as e:
+            return _answer(400, _error("usage", str(e)))
+
+    @app.get("/api/notion/describe")
+    def notion_describe(db: str = "") -> Response:
+        """Advanced: a database's properties, for making a template of your own."""
+        return _ran(run_cli(["notion", "describe", "--", db])[1])
 
     # --- the page ---
 

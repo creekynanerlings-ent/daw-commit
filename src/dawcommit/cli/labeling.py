@@ -129,12 +129,15 @@ def _task(args, out: o.Out, op: str, arg: str, command: str) -> int:
     if not arg.strip():
         raise o.usage("usage: dcm task add <text> (or done|undo|remove <number>, edit <number> <text>)")
     with Session(args, out, True, command) as r:
-        was_done = op == "done" and any(x.get("done") for x in [_which(r, arg)] if x)
+        before = None if op == "add" else _which(r, arg.partition(" ")[0] if op == "edit" else arg)
+        before = dict(before) if before else None
+        was_done = op == "done" and bool(before and before.get("done"))
         tasks, t = r.task(op, arg)
         res = {"tasks": [task_json(x) for x in tasks], "task": task_json(t) if t else None}
         out.result(command, res, lambda: _tasks_text(out, tasks))
         if op == "add" or (op == "done" and not was_done):
             ev.task_event(r, "task.added" if op == "add" else "task.done", t)
+        ev.notion_task(r, op, t, before)
     return 0
 
 

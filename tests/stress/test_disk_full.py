@@ -23,6 +23,7 @@ ACTIONS = {
     "star": ["star", "HEAD"],
     "restore": ["restore", "HEAD", "notes.txt"],
     "task": ["task", "add", "new bridge"],
+    "notion-task": ["task", "add", "new bridge"],  # (the song linked to Notion: the task is queued to go too)
 }
 
 MOST = 30
@@ -55,11 +56,19 @@ def test_disk_full_part_way(template, tmp_path, action):
     for i in points(n, MOST):
         root = str(tmp_path / f"{i}")
         p = project.copy(template, root)
+        if action == "notion-task":
+            project.link_notion(p)
         f = Faults(i, "full")
         with f.active():
             code, r = dcm(p, *ACTIONS[action])
         where = f"{action}: disk full from write {i} of {n}"
         assert f.hit, where
+        if action == "notion-task" and code == 0:  # (the task was saved; queuing it for Notion never stops that)
+            assert [t["text"] for t in must(p, "task")["result"]["tasks"]] == ["new bridge"], where
+            project.notion_queue(p)
+            assert _leftovers(root) == [], (where, _leftovers(root))
+            check_sound(p)
+            continue
         assert code != 0, (where, r)  # it says it failed...
         assert "No space left" in r["error"]["message"] or r["error"]["code"] in ("disk_full", "not_enough_space"), \
             (where, r)  # ...and why

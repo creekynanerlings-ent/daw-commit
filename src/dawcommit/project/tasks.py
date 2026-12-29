@@ -194,6 +194,14 @@ class TasksMixin:
         self._save_tasks(tasks)
         return tasks, t
 
+    def save_tasks(self: Repo, tasks: list[dict]) -> None:
+        """Writes the whole list, as given (for Notion's sync, under the project's lock)."""
+        self._save_tasks(tasks)
+
+    def new_task_id(self: Repo, tasks: list[dict]) -> str:
+        """An id no task in tasks has."""
+        return _new_id({x["id"] for x in tasks})
+
     def open_tasks(self: Repo) -> int:
         """How many of the song's tasks aren't done (0 when they can't be read)."""
         try:

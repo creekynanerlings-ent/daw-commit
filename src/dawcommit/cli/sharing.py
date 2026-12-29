@@ -119,6 +119,10 @@ def saved(r, how: str, id: str) -> None:
 
     if acts.for_project(r.root, "version.saved"):
         acts.emit(r, "version.saved", {"how": how, "version": version_record(r.header(id), {})})
+    from . import notioncmd
+
+    if notioncmd.linked(r):
+        notioncmd.on_saved(r, id, version_record(r.header(id), {})["title"])
 
 
 def tagged(r, id: str, tag: str) -> None:
@@ -127,6 +131,9 @@ def tagged(r, id: str, tag: str) -> None:
 
     if acts.for_project(r.root, "milestone.tagged"):
         acts.emit(r, "milestone.tagged", {"tag": tag, "version": version_record(r.header(id), r.labels_of(id))})
+    from . import notioncmd
+
+    notioncmd.on_tagged(r, tag)
 
 
 def task_event(r, event: str, t: dict | None) -> None:
@@ -135,3 +142,10 @@ def task_event(r, event: str, t: dict | None) -> None:
 
     if t and acts.for_project(r.root, event):
         acts.emit(r, event, {"task": task_record(t)})
+
+
+def notion_task(r, op: str, t: dict | None, before: dict | None) -> None:
+    """A task changed: to Notion, when the song is linked."""
+    from . import notioncmd
+
+    notioncmd.on_task(r, op, t, before)

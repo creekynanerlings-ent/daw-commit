@@ -3,7 +3,7 @@
 
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
-import type { BackupJob, BackupResult, Branch, HandOff, Live, Move, Project, Status, Task, Version } from './types'
+import type { BackupJob, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -84,6 +84,8 @@ export class AppState {
   versions = $state<Version[]>([]) // this branch's history, newest first
   allVersions = $state<Version[]>([]) // every branch's, for the tree in History
   tasks = $state<Task[]>([]) // the song's tasks, the same on every branch
+  notion = $state<NotionInfo | null>(null) // Notion (optional): connected? the song linked?
+  notionSyncing = $state(false)
   branches = $state<Branch[]>([])
   live = $state<Live>({ running: false })
   loading = $state(false)
@@ -131,7 +133,9 @@ export class AppState {
     this.tasks = []
     this.branches = []
     this.backup = null
+    this.notion = null
     await this.refresh()
+    void this.syncNotion(true) // (a linked song: its tasks from Notion; nothing at all otherwise)
     if (bridge.present) await this.followHandOff() // (how an action that reopened the set went)
   }
 
@@ -159,6 +163,30 @@ export class AppState {
       this.loading = false
     }
     void this.followBackup() // (one started before the window closed: its progress, or how it went)
+  }
+
+  /** Reads whether Notion is connected and the song linked; when it is (and
+   * not quiet: always), sends what's waiting and reads its tasks back. */
+  async syncNotion(quiet = false): Promise<void> {
+    const p = this.project
+    if (!p) return
+    try {
+      const n = await api.notion(p)
+      if (p !== this.project) return
+      this.notion = n
+      if (!n.link || !n.connection.connected) return
+      this.notionSyncing = true
+      const r = await api.notionSync(p)
+      if (p !== this.project) return
+      this.tasks = await api.tasks(p).catch(() => this.tasks)
+      this.notion = await api.notion(p)
+      if (!quiet && r.error) this.toast('error', `Notion: ${r.error.message}`)
+      else if (!quiet) this.toast('ok', r.added ? `Synced with Notion: ${r.added} new task${r.added === 1 ? '' : 's'}` : 'Synced with Notion')
+    } catch (e) {
+      if (!quiet) this.toast('error', `Notion: ${(e as Error).message}`)
+    } finally {
+      this.notionSyncing = false
+    }
   }
 
   /** Starts copying a version with all its samples, in the engine: it goes

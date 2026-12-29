@@ -482,6 +482,60 @@ computer, not in the song, so sharing a song never shares them.
 What's in each file and event is described in
 [Your song's information](data-format.md), for anyone building their own.
 
+### Connect Notion (optional)
+
+If you plan your songs in Notion, DAW Commit can keep the song's tasks in
+step with it. You don't need Notion for anything else, and nothing is sent
+to Notion until you connect.
+
+1. Click **Notion…** at the top of the window, then **Connect with
+   Notion**. Your browser opens Notion's own sign-in.
+2. Choose the workspace you want, and click **Allow**. You can close the
+   browser tab when it says DAW Commit is connected.
+3. DAW Commit looks for **Music Projects** in that workspace. If it isn't
+   there, click **Make Music Projects in Notion**, and it makes the page with
+   three databases: *Music Projects & Releases*, *Studio Tasks* and *Assets &
+   Tools*.
+4. It suggests the song page with your project's name (in capitals, like
+   *MIDNIGHT DRIVE*). Click **Link to MIDNIGHT DRIVE**. No page yet? Click
+   **Create MIDNIGHT DRIVE…**, and it asks before making one (Status *Idea*).
+
+**Once linked:**
+
+- The song's **Studio Tasks** show up as its tasks in DAW Commit. A task you
+  add here is added there (*Not started*); ticking one off sets it to
+  *Done*, and unticking puts it back the way it was.
+- A task you add or change in Notion comes back the next time the song is
+  opened, or when you click **Sync now**. If you changed the same task in
+  both, Notion's wins.
+- Each version you save adds a comment to the song's page, like "drop
+  finally hits: Bass down 6 dB". You can turn that off.
+- If you like, your milestone tags can move the song's card: **Mix** to
+  *Mixing*, **Master** to *Mastering*, **Released** to *Released*. That's
+  off until you turn it on.
+- Offline? Changes wait and go when you're back online.
+
+**What goes to Notion:** only the song's tasks, the version titles and
+summaries you save (as comments), and, if you turn it on, the song's
+status. Never your sets, samples or audio. The key Notion gives DAW Commit
+is kept in your computer's keychain, not in the song, so sharing a song
+never shares your Notion. **Disconnect Notion** (under Advanced) takes the
+key back from Notion.
+
+### Make your own Notion template
+
+Use your own Notion layout instead of Music Projects: under **Advanced** in
+the Notion window, open **Make your own template**, click **Start from
+Music Projects**, and change the database and property names to yours. Type
+a database's name next to **Show** to see its properties. Save it with a new
+name and pick it under **Template**. You can share a template as a file with
+anyone: it holds names only, nothing from your workspace.
+
+Can't use the sign-in? Under **Advanced** you can paste a *personal access
+token* from Notion's developer settings instead. With a token, make or
+duplicate Music Projects yourself first: DAW Commit only makes it after
+**Connect with Notion**.
+
 ---
 
 ## Back up a version
