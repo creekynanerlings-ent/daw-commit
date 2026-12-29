@@ -660,3 +660,18 @@ def test_stars_hiding_search_restore_and_project_state(client, proj):
     assert p["todos"] == 1 and p["changes"] == 0  # (notes.txt is back as it was)
     status, r = client.get("/api/show", project=proj, ref="HEAD")
     assert status == 200 and r["result"]["version"]["summary"] == "1 file changed"
+
+
+def test_history_starts_the_summaries_filling(client, proj):
+    client.post("/api/commit", {"project": proj, "message": "two"})
+    write(proj, "notes.txt", "more")
+    client.post("/api/commit", {"project": proj, "message": "three"})
+    status, r = client.get("/api/log", project=proj)
+    assert status == 200
+    end = time.monotonic() + 30
+    while r["result"].get("unsummarized"):  # (the engine works them out after answering)
+        assert time.monotonic() < end, r["result"]
+        time.sleep(0.1)
+        _, r = client.get("/api/log", project=proj)
+    _, r = client.get("/api/log", project=proj, search="file changed")
+    assert [v["message"] for v in r["result"]["versions"]] == ["three"]

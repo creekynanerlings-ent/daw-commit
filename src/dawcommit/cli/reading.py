@@ -213,12 +213,17 @@ def cmd_log(args, out: o.Out) -> int:
         if args.tag:
             tagged = set(r.tagged(args.tag))
             versions = [m for m in versions if m.id in tagged]
-        versions = _filter(r, versions, labels, args)
+        cache = r.summary_cache()
+        searched = versions
+        versions = _filter(versions, labels, cache, args)
         if args.n > 0:
             versions = versions[: args.n]
-        summaries = r.summaries()
         if args.summaries:
-            summaries.update({m.id: r.summary(m.id) for m in versions if m.id not in summaries})
+            r.summarize_versions([m.id for m in versions], cache=cache)
+        summaries = cache.summaries
+        # (versions not summarized yet: a search, which reads only what's cached, may miss them)
+        searching = bool(args.search.strip())
+        unsummarized = sum(1 for m in (searched if searching else versions) if m.parents and m.id not in summaries)
         vs = []
         for m in versions:
             v = o.version_json(m)
@@ -241,8 +246,13 @@ def cmd_log(args, out: o.Out) -> int:
                 out.text(f"{short(m.id)}  {m.time}  {m.author}{tags}{here}")
                 for l in m.message.split("\n"):
                     out.text("    " + l)
+            if unsummarized and searching:
+                out.text(f"({unsummarized} versions aren't summarized yet, so a search may miss them: "
+                         "dcm summaries works them all out)")
 
         res: dict = {"versions": vs}
+        if unsummarized:
+            res["unsummarized"] = unsummarized
         if labels_problem:
             res["warnings"] = [labels_problem]
         out.result("log", res, text)
@@ -266,8 +276,14 @@ def _local_day(time: str) -> date | None:
         return None
 
 
-def _filter(r, versions: list, labels: dict, args) -> list:
-    """dcm log's --search, --since, --until, --starred and --hide-hidden."""
+def _filter(versions: list, labels: dict, cache, args) -> list:
+    """dcm log's --search, --since, --until, --starred and --hide-hidden.
+
+    A search looks in each version's name and details, note, tags and
+    to-dos, and in what the summaries cache knows: its summary and the
+    names in its sets (tracks, devices, samples). It works nothing out, so
+    it's as quick as listing history.
+    """
     since, until = _day(args.since, "--since"), _day(args.until, "--until")
     if since or until:
         def in_range(m) -> bool:
@@ -284,8 +300,8 @@ def _filter(r, versions: list, labels: dict, args) -> list:
         def text_of(m) -> str:
             lab = labels.get(m.id, {})
             parts = [m.message, lab.get("note", ""), *lab.get("tags", []),
-                     *(t.get("text", "") for t in lab.get("todos", [])), r.summary(m.id)]
-            return "\n".join(parts).casefold()
+                     *(t.get("text", "") for t in lab.get("todos", [])), cache.summaries.get(m.id, "")]
+            return "\n".join(parts).casefold() + "\n" + (cache.names_of(m) or "")
 
         versions = [m for m in versions if all(w in text_of(m) for w in words)]
     return versions
@@ -421,4 +437,30 @@ def cmd_verify(args, out: o.Out) -> int:
         if res["open_problems"]:
             raise o.CLIError("verify_problems", res["summary"], details=res)
         out.result("verify", res, lambda: out.text(res["summary"]))
+    return 0
+
+
+def cmd_summaries(args, out: o.Out) -> int:
+    """``dcm summaries``: works out every version's summary now (what a
+    search reads), newest first, instead of waiting for the engine to.
+
+    Args:
+        args: The parsed command line.
+        out: Where the result goes (text, or one JSON object with --json).
+
+    Returns:
+        The exit status (0).
+    """
+    with Session(args, out, False, "summaries") as r:
+        cache = r.summary_cache()
+        ids = r.unsummarized(cache)
+
+        def progress(n: int) -> None:
+            if not out.json and (n % 25 == 0 or n == len(ids)):
+                print(f"  {n}/{len(ids)}", file=out.stderr, flush=True)
+
+        done = r.summarize_versions(ids, cache=cache, budget=5, progress=progress)
+        res = {"summarized": done}
+        out.result("summaries", res, lambda: out.text(
+            f"Summarized {done} versions." if done else "Every version is summarized already."))
     return 0

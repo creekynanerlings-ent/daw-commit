@@ -26,6 +26,7 @@ ACTIONS = {
     "star": ["star", "HEAD"],
     "hide": ["hide", "HEAD~1"],
     "restore": ["restore", "HEAD", "notes.txt"],
+    "summaries": ["summaries"],
 }
 
 MOST = 30  # points tried per action (all with DCM_STRESS=full)
@@ -68,6 +69,9 @@ def _after(p, action):
         assert project.read(p, "notes.txt") != project.UNSAVED
         must(p, "discard", "--undo")
         assert project.read(p, "notes.txt") == project.UNSAVED
+    elif action == "summaries":  # (only a cache: a broken one is made again)
+        must(p, "summaries")
+        assert must(p, "summaries")["result"]["summarized"] == 0
     check_sound(p)
 
 

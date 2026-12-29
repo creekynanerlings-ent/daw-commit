@@ -40,7 +40,7 @@ from .. import __version__
 from ..cli import main as climain
 from ..platform import livecheck, opening
 from ..project import R3VError, Repo
-from . import backupjobs, enginefile, livehandoff, registry
+from . import backupjobs, enginefile, livehandoff, registry, summaryfill
 from . import models as m
 
 if TYPE_CHECKING:
@@ -90,12 +90,15 @@ class API:
     background backups and Live hand-offs, and when it was last asked
     something (for --idle-exit)."""
 
-    def __init__(self, port: int = 0, handoffs: livehandoff.HandOffs | None = None, token: str = "") -> None:
+    def __init__(self, port: int = 0, handoffs: livehandoff.HandOffs | None = None, token: str = "",
+                 fill_summaries: bool = False) -> None:
         self.port = port
         self.token = token or enginefile.new_token()
         self.handoffs = handoffs or livehandoff.HandOffs(run_cli)
         self.backups = backupjobs.BackupJobs()
         self.last_request = time.monotonic()
+        self.active = 0  # requests being answered now (the summaries filler waits for none)
+        self.filler = summaryfill.Filler(lambda: self.active) if fill_summaries else None
 
     def busy(self) -> bool:
         """Work still running (a backup copying, Live handing a set over):
@@ -321,7 +324,11 @@ def create_app(api: API) -> FastAPI:
                 return _answer(400, _error("usage", "a post needs its Content-Length"))
             if int(size) > MAX_BODY:
                 return _answer(400, _error("usage", "request too big"))
-        response = await call_next(request)
+        api.active += 1
+        try:
+            response = await call_next(request)
+        finally:
+            api.active -= 1
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -466,7 +473,10 @@ def create_app(api: API) -> FastAPI:
                 *([f"--search={search}"] if search else []), *([f"--since={since}"] if since else []),
                 *([f"--until={until}"] if until else []), *(["--starred"] if starred else []),
                 *(["--", branch] if branch else [])]
-        return _cli(_project(project), *args)
+        p = _project(project)
+        if api.filler:  # (history is being looked at: work out what search will read)
+            api.filler.want(p)
+        return _cli(p, *args)
 
     @app.get("/api/branches")
     def branches(project: str = "") -> Response:

@@ -47,7 +47,7 @@ def _volume(name: str, d: str) -> str:
     return f"{name} {'up' if step > 0 else 'down'} {_plain(abs(step))} dB"
 
 
-def _device(label: str) -> str:
+def device_name(label: str) -> str:
     """A device as a musician knows it: 'DrumGroupDevice "909 Core Kit"' -> "909 Core Kit"."""
     m = re.fullmatch(r'\w+ "(.+)"', label)
     return m.group(1) if m else label
@@ -75,11 +75,11 @@ def _track_parts(tc: TrackChange) -> list[_Part]:
         elif d.startswith(("+ automation ", "- automation ", "~ automation ")):
             parts.append(_Part(f"{name} automation changed", MIX))
         elif d.startswith("+ device "):
-            parts.append(_Part(f"{_device(d[len('+ device '):])} on {name}", SOUND))
+            parts.append(_Part(f"{device_name(d[len('+ device '):])} on {name}", SOUND))
         elif d.startswith("- device "):
-            parts.append(_Part(f"{_device(d[len('- device '):])} off {name}", SOUND))
+            parts.append(_Part(f"{device_name(d[len('- device '):])} off {name}", SOUND))
         elif d.startswith("~ device "):
-            dev = _device(d[len("~ device "):].partition(": ")[0])
+            dev = device_name(d[len("~ device "):].partition(": ")[0])
             if dev not in devices_changed:
                 devices_changed.append(dev)
         elif d.startswith(("+ clip ", "- clip ", "~ clip ")):

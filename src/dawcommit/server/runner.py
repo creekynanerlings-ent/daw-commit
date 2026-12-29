@@ -109,7 +109,7 @@ def make_server(port: int = 8765, idle_exit: float = 0, token: str = "") -> Engi
     sock.bind(("127.0.0.1", port))
     sock.listen(128)
     sock.setblocking(False)
-    api = API(sock.getsockname()[1], token=token)
+    api = API(sock.getsockname()[1], token=token, fill_summaries=True)
     server = EngineServer(api, sock)
     if idle_exit > 0:
         threading.Thread(target=_stop_when_idle, args=(server, idle_exit, api.busy), daemon=True).start()

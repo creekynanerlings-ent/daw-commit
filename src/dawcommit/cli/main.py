@@ -45,15 +45,15 @@ from ..store.manifest import short
 from . import output as o
 from .branching import cmd_branch, cmd_discard, cmd_goto, cmd_merge, cmd_parked, cmd_switch, cmd_undo
 from .labeling import cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_todo
-from .reading import cmd_check, cmd_diff, cmd_log, cmd_show, cmd_status, cmd_verify, not_connected
+from .reading import cmd_check, cmd_diff, cmd_log, cmd_show, cmd_status, cmd_summaries, cmd_verify, not_connected
 from .session import Session
 
 JSON_COMMANDS = {"status", "log", "commit", "init", "switch", "goto", "parked", "discard", "verify", "branch",
                  "merge", "undo", "diff", "version", "export", "backup", "keep", "show",
-                 "check", "tag", "note", "todo", "star", "hide", "restore"}
+                 "check", "tag", "note", "todo", "star", "hide", "restore", "summaries"}
 
 # Commands that read: they never wait for the project's lock.
-READING = {"status", "log", "diff", "verify", "version", "branch-list", "show", "check"}
+READING = {"status", "log", "diff", "verify", "version", "branch-list", "show", "check", "summaries"}
 
 
 class Parser(argparse.ArgumentParser):
@@ -117,7 +117,7 @@ def build_parser() -> Parser:
     s.add_argument("--until", default="", metavar="YYYY-MM-DD", help="only versions saved on or before this day")
     s.add_argument("--starred", action="store_true", help="only starred versions")
     s.add_argument("--hide-hidden", action="store_true", help="leave out the versions hidden in the app")
-    s.add_argument("--summaries", action="store_true", help="work out each listed version's summary (slower)")
+    s.add_argument("--summaries", action="store_true", help="work out each listed version's summary first (slower)")
     s = sub.add_parser("tag", help="milestone tags: list them, or tag a version")
     s.add_argument("ref", nargs="?", default="", help="the version (a branch's name: its latest)")
     s.add_argument("name", nargs="*")
@@ -185,6 +185,7 @@ def build_parser() -> Parser:
     s.add_argument("ref")
     s.add_argument("out", nargs="?", default="", metavar="FOLDER")
     sub.add_parser("verify", help="check the history on this computer")
+    sub.add_parser("summaries", help="work out every version's summary now (what a search reads)")
     sub.add_parser("version", help="this program's version")
     s = sub.add_parser("serve", help="the app: a page for the browser and the plugin")
     s.add_argument("--port", type=int, default=8765)
@@ -428,7 +429,7 @@ def cmd_serve(args, out: o.Out) -> int:
 
 COMMANDS = {
     "init": cmd_init, "status": cmd_status, "diff": cmd_diff, "commit": cmd_commit,
-    "log": cmd_log, "show": cmd_show, "check": cmd_check, "keep": cmd_keep, "branch": cmd_branch,
+    "log": cmd_log, "show": cmd_show, "summaries": cmd_summaries, "check": cmd_check, "keep": cmd_keep, "branch": cmd_branch,
     "switch": cmd_switch, "goto": cmd_goto, "merge": cmd_merge, "undo": cmd_undo, "parked": cmd_parked,
     "discard": cmd_discard, "export": cmd_export, "backup": cmd_backup, "verify": cmd_verify,
     "version": cmd_version, "serve": cmd_serve, "tag": cmd_tag, "note": cmd_note, "todo": cmd_todo,
