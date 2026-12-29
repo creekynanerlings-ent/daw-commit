@@ -10,6 +10,10 @@
   import { AppState, app } from './state.svelte'
   import type { Change, DiffFile, Version } from './types'
 
+  const SEARCH_WAIT_MS = 300 // after typing stops
+  const SEARCH_AGAIN_MS = 3000 // while versions are still being summarized
+  const SUMMARIES_AGAIN_MS = 4000
+
   let selected = $state<Version | null>(null)
   // What it changed (dcm show: moves paired), each with the set's and
   // lines' details from the diff.
@@ -68,23 +72,44 @@
 
   // Finding a version: words (the engine looks in names, details, notes,
   // tags, to-dos and summaries), and when it was saved.
+  // The engine searches only what it has worked out: while versions are
+  // still being summarized, the search runs again to take them in.
   let query = $state('')
   let matched = $state<Set<string> | null>(null) // the versions the words match (null: no search)
+  let searching = $state(false)
+  let notYet = $state(0) // versions not summarized yet, so the search may miss them
+  let again = $state(0) // bumped to search again
   $effect(() => {
     const q = query.trim()
     const project = app.project
     const all = every
     void app.versions // (again after a save, or a tag or note changed)
+    void again
     if (!q) {
       matched = null
+      searching = false
+      notYet = 0
       return
     }
+    const stop = new AbortController() // (a newer search: this one's answer is never used)
+    let retry: ReturnType<typeof setTimeout> | undefined
     const t = setTimeout(() => {
-      api.log(project, { search: q, all, n: 1000 }).then(vs => {
-        if (query.trim() === q && app.project === project) matched = new Set(vs.map(v => v.id))
-      }, () => {})
-    }, 250)
-    return () => clearTimeout(t)
+      searching = true
+      api.history(project, { search: q, all, n: 1000 }, stop.signal).then(r => {
+        if (stop.signal.aborted) return // (a newer search took over)
+        matched = new Set(r.versions.map(v => v.id))
+        notYet = r.unsummarized
+        searching = false
+        if (r.unsummarized) retry = setTimeout(() => again++, SEARCH_AGAIN_MS)
+      }, () => {
+        if (!stop.signal.aborted) searching = false
+      })
+    }, SEARCH_WAIT_MS)
+    return () => {
+      clearTimeout(t)
+      clearTimeout(retry)
+      stop.abort()
+    }
   })
   let when = $state<'any' | 'week' | 'month' | 'pick'>('any')
   let since = $state('') // YYYY-MM-DD, with "Pick dates…"
@@ -105,8 +130,30 @@
   let shown = $derived(scoped.filter(v =>
     (showHidden || !v.hidden || v.id === here) && (!milestones || v.tags?.length) && (!starredOnly || v.star)
     && (matched === null || !query.trim() || matched.has(v.id)) && inTime(v)))
-  let summaries = $state<Record<string, string>>({}) // worked out when a version is opened
+  let summaries = $state<Record<string, string>>({}) // worked out since the history was read
   const summaryOf = (v: Version) => v.summary ?? summaries[v.id] ?? ''
+
+  // The engine works out summaries in the background: while the list still
+  // lacks some, read them again now and then.
+  let lacking = $derived(scoped.some(v => v.parents.length && !summaryOf(v)))
+  $effect(() => {
+    if (!lacking) return
+    const project = app.project
+    const all = every
+    const stop = new AbortController()
+    const t = setInterval(() => {
+      api.history(project, { n: 300, all }, stop.signal).then(r => {
+        const add: Record<string, string> = {}
+        if (stop.signal.aborted) return
+        for (const v of r.versions) if (v.summary && !summaries[v.id]) add[v.id] = v.summary
+        if (Object.keys(add).length) summaries = { ...summaries, ...add }
+      }, () => {})
+    }, SUMMARIES_AGAIN_MS)
+    return () => {
+      clearInterval(t)
+      stop.abort()
+    }
+  })
 
   async function mark(v: Version, what: 'star' | 'hide', on: boolean) {
     const verb = what === 'star' ? (on ? 'Starring it' : 'Taking the star off') : on ? 'Hiding it' : 'Showing it again'
@@ -164,6 +211,11 @@
         <option value="pick">Pick dates…</option>
       </select>
     </div>
+    {#if query.trim() && (searching || notYet)}
+      <p class="faint search-note" role="status">
+        {searching ? 'Searching…' : `Still summarizing ${notYet} version${notYet === 1 ? '' : 's'}: more may match.`}
+      </p>
+    {/if}
     {#if when === 'pick'}
       <div class="dates">
         <label>From <input type="date" bind:value={since} max={until || undefined} /></label>
@@ -348,6 +400,11 @@
     gap: 6px;
     align-content: start;
     min-height: 0;
+  }
+
+  .search-note {
+    margin: 2px 2px 6px;
+    font-size: var(--fs-sm);
   }
 
   .find {

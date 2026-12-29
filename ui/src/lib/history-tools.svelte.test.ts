@@ -55,17 +55,59 @@ describe('HistoryView: stars and hiding', () => {
 
 describe('HistoryView: finding a version', () => {
   it('searches through the engine, as you type', async () => {
-    const log = vi.spyOn(api, 'log').mockResolvedValue([v('a')])
+    const log = vi.spyOn(api, 'history').mockResolvedValue({ versions: [v('a')], unsummarized: 0 })
     history([v('b'), v('a')])
     await fireEvent.input(screen.getByRole('searchbox', { name: 'Search versions' }), { target: { value: 'reese' } })
-    await wait(300)
-    expect(log).toHaveBeenLastCalledWith('/p', expect.objectContaining({ search: 'reese' }))
+    await wait(350)
+    expect(log).toHaveBeenLastCalledWith('/p', expect.objectContaining({ search: 'reese' }), expect.any(AbortSignal))
     expect(screen.queryByText('Take b')).toBeNull()
     expect(screen.getByText('Take a')).toBeTruthy()
-    log.mockResolvedValue([])
+    log.mockResolvedValue({ versions: [], unsummarized: 0 })
     await fireEvent.input(screen.getByRole('searchbox', { name: 'Search versions' }), { target: { value: 'nothing' } })
-    await wait(300)
+    await wait(350)
     expect(screen.getByText('No versions match.')).toBeTruthy()
+  })
+
+  it('never shows an older search’s answer', async () => {
+    let answer: (r: { versions: Version[]; unsummarized: number }) => void = () => {}
+    const signals: AbortSignal[] = []
+    vi.spyOn(api, 'history').mockImplementation((_p, opts, signal) => {
+      signals.push(signal!)
+      return opts?.search === 'slow'
+        ? new Promise(r => (answer = r))
+        : Promise.resolve({ versions: [v('b')], unsummarized: 0 })
+    })
+    history([v('b'), v('a')])
+    const box = screen.getByRole('searchbox', { name: 'Search versions' })
+    await fireEvent.input(box, { target: { value: 'slow' } })
+    await wait(350)
+    expect(screen.getByText('Searching…')).toBeTruthy()
+    await fireEvent.input(box, { target: { value: 'fast' } })
+    expect(signals[0].aborted).toBe(true)
+    await wait(350)
+    answer({ versions: [v('a')], unsummarized: 0 }) // (the old one answers late)
+    await wait(10)
+    expect(screen.getByText('Take b')).toBeTruthy()
+    expect(screen.queryByText('Take a')).toBeNull()
+  })
+
+  it('says when versions are still being summarized, and searches again', async () => {
+    const log = vi.spyOn(api, 'history')
+      .mockResolvedValueOnce({ versions: [], unsummarized: 12 })
+      .mockResolvedValue({ versions: [v('a')], unsummarized: 0 })
+    history([v('b'), v('a')])
+    vi.useFakeTimers()
+    try {
+      await fireEvent.input(screen.getByRole('searchbox', { name: 'Search versions' }), { target: { value: 'reese' } })
+      await vi.advanceTimersByTimeAsync(350)
+      expect(screen.getByText('Still summarizing 12 versions: more may match.')).toBeTruthy()
+      await vi.advanceTimersByTimeAsync(3400)
+      expect(log).toHaveBeenCalledTimes(2)
+      expect(screen.getByText('Take a')).toBeTruthy()
+      expect(screen.queryByText(/Still summarizing/)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('filters by when it was saved', async () => {
@@ -83,6 +125,22 @@ describe('HistoryView: finding a version', () => {
 })
 
 describe('HistoryView: a version in short, and one file back', () => {
+  it('picks up summaries the engine works out meanwhile', async () => {
+    const b = v('b', { parents: ['a'.padEnd(64, '0')] })
+    const log = vi.spyOn(api, 'history').mockResolvedValue({ versions: [{ ...b, summary: 'Bass down 3 dB' }], unsummarized: 0 })
+    vi.useFakeTimers()
+    try {
+      history([b, v('a')])
+      expect(screen.queryByText('Bass down 3 dB')).toBeNull()
+      await vi.advanceTimersByTimeAsync(4100)
+      expect(screen.getByText('Bass down 3 dB')).toBeTruthy()
+      await vi.advanceTimersByTimeAsync(8200)
+      expect(log).toHaveBeenCalledTimes(1) // (nothing lacking any more: it stops asking)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows the summary and restores one file, with Undo', async () => {
     const b = v('b', { parents: ['a'.padEnd(64, '0')] })
     vi.spyOn(api, 'show').mockResolvedValue({ version: { ...b, summary: 'Bass down 2 dB' },

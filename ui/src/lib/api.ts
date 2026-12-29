@@ -77,9 +77,10 @@ export function setFetch(f: Fetch): void {
   fetcher = f
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, params: Record<string, unknown> = {}): Promise<T> {
+async function call<T>(method: 'GET' | 'POST', path: string, params: Record<string, unknown> = {},
+  signal?: AbortSignal): Promise<T> {
   let url = '/api/' + path
-  const init: RequestInit = { method, headers: { 'X-DCM-Token': token } }
+  const init: RequestInit = { method, headers: { 'X-DCM-Token': token }, ...(signal ? { signal } : {}) }
   if (method === 'GET') {
     const q = new URLSearchParams()
     for (const [k, v] of Object.entries(params)) {
@@ -94,7 +95,8 @@ async function call<T>(method: 'GET' | 'POST', path: string, params: Record<stri
   let res: Response
   try {
     res = await fetcher(url, init)
-  } catch {
+  } catch (e) {
+    if (signal?.aborted) throw e // (asked to stop: not the engine's fault)
     throw new ApiError(0, { code: 'unreachable', message: 'Can’t reach DAW Commit’s engine.' })
   }
   let body: any
@@ -120,6 +122,11 @@ export const api = {
   log: (project: string, opts: { n?: number; all?: boolean; branch?: string; tag?: string; search?: string;
     since?: string; until?: string; starred?: boolean } = {}) =>
     call<{ versions: Version[] }>('GET', 'log', { project, ...opts }).then(r => r.versions),
+  /** dcm log with what it says alongside: how many versions aren't summarized
+   * yet (a search, which reads only what's worked out, may miss them). */
+  history: (project: string, opts: { n?: number; all?: boolean; search?: string } = {}, signal?: AbortSignal) =>
+    call<{ versions: Version[]; unsummarized?: number }>('GET', 'log', { project, ...opts }, signal)
+      .then(r => ({ versions: r.versions, unsummarized: r.unsummarized ?? 0 })),
   branches: (project: string) => call<{ branches: Branch[] }>('GET', 'branches', { project }).then(r => r.branches),
   diff: (project: string, from = '', to = '') =>
     call<{ files: DiffFile[] }>('GET', 'diff', { project, from, to }).then(r => r.files),
