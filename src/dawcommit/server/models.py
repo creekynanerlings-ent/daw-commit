@@ -157,6 +157,25 @@ class Task(ProjectBody):
     text: str = ""
 
 
+class SaveData(ProjectBody):
+    """POST /api/data/save: the song's information written to the Downloads folder."""
+
+    format: Literal["json", "csv", "markdown"] = "json"
+    table: Literal["versions", "tasks"] = "versions"
+
+
+class Action(ProjectBody):
+    """POST /api/action: add (on, and run or webhook), remove ID or test ID."""
+
+    op: Literal["add", "remove", "test"]
+    id: str = ""
+    on: list[str] = []
+    run: str = ""
+    webhook: str = ""
+    name: str = ""
+    all_projects: bool = False
+
+
 class Keep(ProjectBody):
     """POST /api/keep: on an older version, make it the latest, with this message."""
 

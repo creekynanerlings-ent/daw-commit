@@ -467,7 +467,7 @@ def create_app(api: API) -> FastAPI:
     def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "", tag: str = "",
              search: str = "", since: str = "", until: str = "", starred: bool = False) -> Response:
         """dcm log: the versions (n: how many; all: of every branch; or of one branch; tag: only those with it;
-        search: whose words, notes, tags, to-dos or summary have this text; since/until: YYYY-MM-DD; starred)."""
+        search: whose words, notes, tags, ticked tasks or summary have this text; since/until: YYYY-MM-DD; starred)."""
         # (text from the page as --opt=value: one starting with "-" is never taken for an option)
         args = ["log", *(["-n", str(n)] if n else []), *(["--all"] if all else []), *([f"--tag={tag}"] if tag else []),
                 *([f"--search={search}"] if search else []), *([f"--since={since}"] if since else []),
@@ -513,6 +513,19 @@ def create_app(api: API) -> FastAPI:
     def tasks(project: str = "") -> Response:
         """dcm task list: the song's tasks, the same on every branch."""
         return _cli(_project(project), "task", "list")
+
+    @app.get("/api/data")
+    def data(project: str = "", format: str = "json", table: str = "versions") -> Response:
+        """dcm data: the song's information in the published format (docs/data-format.md);
+        for csv and markdown, as {"format", "text"}."""
+        if format not in ("json", "csv", "markdown") or table not in ("versions", "tasks"):
+            return _answer(400, _error("usage", "format: json, csv or markdown; table: versions or tasks"))
+        return _cli(_project(project), "data", f"--format={format}", f"--table={table}")
+
+    @app.get("/api/actions")
+    def actions_(project: str = "") -> Response:
+        """dcm action: what runs when something happens in this project, the events, and the recent log."""
+        return _cli(_project(project), "action")
 
     @app.get("/api/tags")
     def tags(project: str = "") -> Response:
@@ -576,6 +589,35 @@ def create_app(api: API) -> FastAPI:
         project = _project(body.project)
         arg = [body.arg, body.text] if body.op == "edit" else [body.arg]
         return _cli(project, "task", "--", body.op, *arg)
+
+    @app.post("/api/data/save")
+    def data_save(body: m.SaveData) -> Response:
+        """dcm data -o: the song's information written to your Downloads folder (a new file each time)."""
+        from ..cli.sharing import file_name
+        from ..project import Repo
+
+        project = _project(body.project)
+        folder = os.path.join(os.path.expanduser("~"), "Downloads")
+        if not os.path.isdir(folder):
+            folder = os.path.expanduser("~")
+        name = file_name(Repo.open(project).config.name, body.format, body.table)
+        stem, ext = os.path.splitext(name)
+        path, n = os.path.join(folder, name), 2
+        while os.path.exists(path):
+            path, n = os.path.join(folder, f"{stem} ({n}){ext}"), n + 1
+        return _cli(project, "data", f"--format={body.format}", f"--table={body.table}", f"--output={path}")
+
+    @app.post("/api/action")
+    def action(body: m.Action) -> Response:
+        """dcm action add|remove|test: what runs when something happens."""
+        project = _project(body.project)
+        args = ["action", body.op, *(["--all-projects"] if body.all_projects else [])]
+        if body.op == "add":
+            args += [f"--on={','.join(body.on)}", *([f"--run={body.run}"] if body.run else []),
+                     *([f"--webhook={body.webhook}"] if body.webhook else []), *([f"--name={body.name}"] if body.name else [])]
+        else:
+            args += ["--", body.id]
+        return _cli(project, *args)
 
     @app.post("/api/branch")
     def branch(body: m.BranchOp) -> Response:

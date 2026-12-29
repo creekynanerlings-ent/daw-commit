@@ -4,9 +4,10 @@ tasks (.r3v/tasks.json; see project/tasks.py)."""
 
 from __future__ import annotations
 
-from ..project.labels import SUGGESTED_TAGS
+from ..project.labels import SUGGESTED_TAGS, clean_tag
 from ..store.manifest import short
 from . import output as o
+from . import sharing as ev
 from .session import Session, guard_live
 
 
@@ -64,6 +65,8 @@ def cmd_tag(args, out: o.Out) -> int:
         id, lab = r.tag(args.ref, name, args.remove)
         res = {"version": id, **labels_json(lab)}
         out.result("tag", res, lambda: _text(out, id, lab))
+        if not args.remove:
+            ev.tagged(r, id, clean_tag(name))
     return 0
 
 
@@ -126,10 +129,22 @@ def _task(args, out: o.Out, op: str, arg: str, command: str) -> int:
     if not arg.strip():
         raise o.usage("usage: dcm task add <text> (or done|undo|remove <number>, edit <number> <text>)")
     with Session(args, out, True, command) as r:
+        was_done = op == "done" and any(x.get("done") for x in [_which(r, arg)] if x)
         tasks, t = r.task(op, arg)
         res = {"tasks": [task_json(x) for x in tasks], "task": task_json(t) if t else None}
         out.result(command, res, lambda: _tasks_text(out, tasks))
+        if op == "add" or (op == "done" and not was_done):
+            ev.task_event(r, "task.added" if op == "add" else "task.done", t)
     return 0
+
+
+def _which(r, arg: str) -> dict | None:
+    """The task a done/undo/remove names, as it is now (None when there's none)."""
+    try:
+        tasks = r.tasks()
+        return tasks[r._find_task(tasks, arg)]
+    except Exception:  # noqa: BLE001  (r.task says what's wrong)
+        return None
 
 
 def cmd_todo(args, out: o.Out) -> int:

@@ -682,3 +682,32 @@ def test_history_starts_the_summaries_filling(client, proj):
         _, r = client.get("/api/log", project=proj)
     _, r = client.get("/api/log", project=proj, search="file changed")
     assert [v["message"] for v in r["result"]["versions"]] == ["three"]
+
+
+def test_song_data_and_its_files(client, proj, monkeypatch, tmp_path):
+    client.post("/api/commit", {"project": proj, "message": "First", "next": "new bridge"})
+    status, r = client.get("/api/data", project=proj)
+    assert status == 200 and r["result"]["format"] == "daw-commit/1" and r["result"]["tasks"][0]["text"] == "new bridge"
+    status, r = client.get("/api/data", project=proj, format="csv", table="tasks")
+    assert status == 200 and r["result"]["text"].startswith("id,text,done")
+    status, r = client.get("/api/data", project=proj, format="xml")
+    assert status == 400
+    monkeypatch.setenv("HOME", str(tmp_path))  # (the Downloads folder: this test's own)
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    (tmp_path / "Downloads").mkdir()
+    paths = [client.post("/api/data/save", {"project": proj, "format": "csv"})[1]["result"]["written"] for _ in range(2)]
+    assert [os.path.basename(p) for p in paths] == ["Song - versions.csv", "Song - versions (2).csv"]
+    assert all(os.path.dirname(p) == str(tmp_path / "Downloads") for p in paths)
+
+
+def test_actions_from_the_page(client, proj):
+    status, r = client.get("/api/actions", project=proj)
+    assert status == 200 and r["result"]["actions"] == [] and "version.saved" in r["result"]["events"]
+    status, r = client.post("/api/action", {"project": proj, "op": "add", "on": ["task.added"],
+                                            "webhook": "https://example.invalid/hook", "name": "-zap"})
+    assert status == 200 and r["result"]["action"]["name"] == "-zap"
+    id = r["result"]["action"]["id"]
+    status, r = client.post("/api/action", {"project": proj, "op": "remove", "id": id})
+    assert status == 200 and r["result"]["removed"] == id
+    status, r = client.post("/api/action", {"project": proj, "op": "add", "on": [], "webhook": "https://x"})
+    assert status != 200
