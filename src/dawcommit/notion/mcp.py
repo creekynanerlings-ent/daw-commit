@@ -148,7 +148,8 @@ class Mcp(Backend):
         if relation and page:
             data["filter"] = {"type": "group", "operator": "and", "filters": [
                 {"type": "property", "property": relation, "propertyType": "relation", "operator": "relation_contains",
-                 "value": {"type": "exact", "value": page}}]}
+                 # (the page's address: Notion refuses its bare id here, "Cannot apply the filter")
+                 "value": {"type": "exact", "value": "https://app.notion.com/p/" + norm_id(page).replace("-", "")}}]}
         schema = self.schema(ds)
         out: list[dict] = []
         while len(out) < limit:

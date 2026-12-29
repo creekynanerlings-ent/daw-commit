@@ -266,7 +266,12 @@ class Fake:
             if f:
                 c = f["filters"][0]
                 assert c["operator"] == "relation_contains"
-                rows = [(i, p) for i, p in rows if c["value"]["value"] in p.get(c["property"], [])]
+                m = re.fullmatch(r"https://app\.notion\.com/p/([0-9a-f]{32})", c["value"]["value"])
+                if not m:  # (as the real one: a bare id is refused)
+                    raise ValueError('{"code":"validation_error","message":"Cannot apply the filter on '
+                                     + c["property"] + '"}')
+                want = str(uuid.UUID(m.group(1)))
+                rows = [(i, p) for i, p in rows if want in p.get(c["property"], [])]
             start = int(d.get("start_cursor") or 0)
             lim = d.get("limit", 50)
             out = []
