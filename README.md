@@ -33,7 +33,8 @@ dcm note HEAD "kick too loud"     # a version's note (dcm note HEAD: show it, wi
 dcm todo HEAD add "new bridge"    # and its to-dos: add, done N, undone N, remove N
 dcm commit -m "mix 2" --next "tame the kick"   # what to try next: the new version's first to-do
 dcm star HEAD~2                   # a star (dcm log --starred); dcm hide: out of the app's history
-dcm log --search "reese bass"     # versions whose words, notes, tags, to-dos or summary match
+dcm log --search "reese bass"     # words, notes, tags, to-dos, summary, or track/device/sample names
+dcm summaries                     # work out every version's summary now (what search reads)
 dcm log --since 2026-12-01 --until 2026-12-24   # saved between those days
 dcm restore HEAD~3 Samples/take2.wav   # one file back as it was (dcm discard --undo: back again)
 

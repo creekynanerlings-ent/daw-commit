@@ -341,9 +341,15 @@ Then you can:
 
 In a long history, type in the **search** box above the list: it looks in
 each version's name and details, its notes, tags and to-dos, and its
-**In short** line. *"bass"* finds every version where you wrote about the bass
-or changed its level. Next to it, pick **Past week**, **Past month** or
-**Pick dates…** to see only versions saved then.
+**In short** line, and in the names of the tracks, devices and samples in your
+song. *"bass"* finds every version where you wrote about the bass, changed its
+level, or had a track called Bass. Next to it, pick **Past week**, **Past
+month** or **Pick dates…** to see only versions saved then.
+
+The first time you open History on a song with a long history, DAW Commit
+works out each version's **In short** line in the background, newest first.
+Until it's done, the search box says *"Still summarizing 120 versions: more may
+match"*, and more results appear as it goes.
 
 ![The search box with "bass" typed in and a starred version in the list](images/history-find.png)
 
