@@ -37,7 +37,9 @@ class Store:
 
     def add_source(self, title: str, props: dict) -> str:
         ds, db = _id(), _id()
-        self.sources[ds] = {"title": title, "db": db, "props": props}
+        # (Notion makes every database with a table view, "Default view", no filter)
+        self.sources[ds] = {"title": title, "db": db, "props": props,
+                            "views": [{"id": _id(), "name": "Default view", "type": "table", "configure": ""}]}
         return ds
 
     def add_row(self, ds: str, props: dict) -> str:
@@ -204,6 +206,11 @@ class Fake:
                     fails = fake.fail.get(name)
                     if fails:
                         how = fails.pop(0)
+                        if how == "usage":  # (Notion's answer once a workspace's query allowance is used up)
+                            body = json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {"isError": True, "content": [
+                                {"type": "text", "text": '{"error":{"code":"usage_limit_reached"},'
+                                                         '"retry_after_seconds":3289}'}]}})
+                            return self._send(200, body.encode())
                         if how == "rate":
                             return self._send(429, {"error": "rate_limited"}, headers={"Retry-After": "0"})
                         return self._send(int(how), {"error": "boom"})
@@ -254,32 +261,30 @@ class Fake:
                         f"<data-source-state>\n{json.dumps(state)}\n</data-source-state>\n</data-source>")
                 return json.dumps({"metadata": {"type": "data_source"}, "title": d["title"], "text": text})
             for ds, d in s.sources.items():
-                if d["db"] == id:
+                if d["db"] == id or d["db"].replace("-", "") == id:
+                    views = "".join(
+                        f'<view url="view://{v["id"]}">\n' + json.dumps(
+                            {"dataSourceUrl": f"collection://{ds}", "name": v["name"], "type": v["type"],
+                             **({"filter": {"x": 1}} if "FILTER" in v["configure"] else {})}) + "\n</view>\n"
+                        for v in d["views"])
                     return json.dumps({"metadata": {"type": "database"}, "title": d["title"],
-                                       "text": f'<database><data-source url="collection://{ds}"></data-source></database>'})
+                                       "text": f'<database><data-source url="collection://{ds}"></data-source>'
+                                               f'<views>\n{views}</views></database>'})
             raise ValueError("not found")
+        if name == "notion-query-data-sources" and a["data"].get("mode") != "view":
+            # (as the real one on a free plan, once a few have been made: rows and SQL share a small allowance)
+            raise ValueError('{"error":{"code":"usage_limit_reached","message":"This workspace reached its Query '
+                             'Data Source usage limit"},"retry_after_seconds":3289}')
         if name == "notion-query-data-sources":
             d = a["data"]
-            assert d["mode"] == "rows"
-            ds = d["data_source_url"][len("collection://"):]
+            vid = d["view_url"][len("view://"):]
+            ds = next(k for k, v in s.sources.items() if any(x["id"] == vid for x in v["views"]))
             rows = s.rows(ds)
-            f = d.get("filter")
-            if f:
-                c = f["filters"][0]
-                assert c["operator"] == "relation_contains"
-                m = re.fullmatch(r"https://app\.notion\.com/p/([0-9a-f]{32})", c["value"]["value"])
-                if not m:  # (as the real one: a bare id is refused)
-                    raise ValueError('{"code":"validation_error","message":"Cannot apply the filter on '
-                                     + c["property"] + '"}')
-                want = str(uuid.UUID(m.group(1)))
-                rows = [(i, p) for i, p in rows if want in p.get(c["property"], [])]
             start = int(d.get("start_cursor") or 0)
-            lim = d.get("limit", 50)
+            lim = min(100, d.get("page_size", 100))
             out = []
             for i, p in rows[start:start + lim]:
-                r = {}
-                for k, v in p.items():
-                    r[k] = json.dumps([_url(x) for x in v]) if isinstance(v, list) else v
+                r = {k: json.dumps([_url(x) for x in v]) if isinstance(v, list) else v for k, v in p.items()}
                 r["url"] = _url(i)
                 out.append(r)
             more = start + lim < len(rows)
@@ -328,7 +333,8 @@ class Fake:
             d = s.sources[ds]
             if a["database_id"] != d["db"].replace("-", ""):  # (as the real one: the database's id, not its source's)
                 raise ValueError("Could not find database with ID: " + a["database_id"])
-            d.setdefault("views", []).append({k: a[k] for k in ("name", "type", "configure")})
+            d.setdefault("views", []).append({"id": _id(), "name": a["name"], "type": a["type"],
+                                              "configure": a.get("configure", "")})
             return f'Created view "{a["name"]}" ({a["type"]})'
         if name == "notion-create-database":
             self.ddl[a["title"]] = a["schema"]

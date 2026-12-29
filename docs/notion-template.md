@@ -152,6 +152,11 @@ from this description (`src/dawcommit/notion/template.py`):
 - new song pages with the blue album icon, and new tasks with the blue
   check badge.
 
+Notion also gives every new database its own table view, **Default view**,
+first; the views above come after it. Delete that tab in Notion if you
+don't want it (DAW Commit reads through any view without a filter, and adds
+one called **DAW Commit** only if a database has none).
+
 Notion doesn't let apps make buttons, so **New Music**, **New Assets** and
 **New Task** aren't made, and neither is the side-by-side layout of the two
 lower databases. Add them in Notion if you want them; DAW Commit doesn't need

@@ -29,6 +29,7 @@ class Mcp(Backend):
     def __init__(self) -> None:
         self.session = ""
         self.n = 0
+        self.views: dict[str, str] = {}  # data source -> the view its rows are read through
 
     # --- the wire ---
 
@@ -83,6 +84,12 @@ class Mcp(Backend):
             if not text and res.get("structuredContent") is not None:
                 text = json.dumps(res["structuredContent"])
             if res.get("isError"):
+                if "usage_limit_reached" in text or "usage limit" in text.lower():
+                    m = re.search(r"retry_after_seconds\D{0,5}(\d+)", text)
+                    mins = max(1, round(int(m.group(1)) / 60)) if m else 60
+                    raise NotionError(f"Notion's query allowance for this workspace is used up for now (it resets in "
+                                      f"about {mins} min); changes wait until then", "rate_limited",
+                                      int(m.group(1)) if m else 3600)
                 wait = _rate_limited(text)
                 if wait is not None and attempt < TRIES - 1:
                     time.sleep(min(MAX_WAIT, wait))
@@ -135,7 +142,10 @@ class Mcp(Backend):
             t = p.get("type", "")
             q: dict = {"type": t}
             if t == "status":
-                q["groups"] = {g: [o.get("name") for o in opts] for g, opts in (p.get("groups") or {}).items()}
+                groups = p.get("groups") or {}  # (in Notion's own order: to do, in progress, complete)
+                q["groups"] = {g: [o.get("name") for o in groups[g]] for g in
+                               sorted(groups, key=lambda g: ["to_do", "in_progress", "complete"].index(g)
+                                      if g in ("to_do", "in_progress", "complete") else 3)}
                 q["options"] = [n for opts in q["groups"].values() for n in opts]
             elif t in ("select", "multi_select"):
                 q["options"] = [o.get("name") if isinstance(o, dict) else str(o) for o in (p.get("options") or [])]
@@ -143,30 +153,62 @@ class Mcp(Backend):
         return {"id": ds, "title": state.get("name", ""), "props": props}
 
     def rows(self, ds: str, relation: str = "", page: str = "", limit: int = 2000) -> list[dict]:
-        """See Backend."""
-        data: dict = {"mode": "rows", "data_source_url": "collection://" + ds, "limit": 100}
-        if relation and page:
-            data["filter"] = {"type": "group", "operator": "and", "filters": [
-                {"type": "property", "property": relation, "propertyType": "relation", "operator": "relation_contains",
-                 # (the page's address: Notion refuses its bare id here, "Cannot apply the filter")
-                 "value": {"type": "exact", "value": "https://app.notion.com/p/" + norm_id(page).replace("-", "")}}]}
+        """See Backend. Read through a view with no filter (view mode): Notion's
+        row and SQL queries share a small allowance across the workspace on
+        its free plans, and stop at 100 rows; views don't. The song's rows are
+        picked out here."""
         schema = self.schema(ds)
+        data: dict = {"mode": "view", "view_url": self._view(ds), "page_size": 100}
+        want = norm_id(page) if relation and page else ""
         out: list[dict] = []
-        while len(out) < limit:
+        seen = 0
+        while len(out) < limit and seen < 20000:
             j = _json(self.call("notion-query-data-sources", {"data": data}))
             if not isinstance(j, dict):
                 raise NotionError("Notion's rows weren't readable", "answer")
             for r in j.get("results", []):
+                seen += 1
                 try:
                     id = norm_id(str(r.get("url") or r.get("id") or ""))
                 except NotionError:
                     continue
-                out.append({"id": id, "props": {n: value(p, r.get(n)) for n, p in schema["props"].items() if n in r}})
+                props = {n: value(p, r.get(n)) for n, p in schema["props"].items() if n in r}
+                if want and want not in (props.get(relation) or []):
+                    continue
+                out.append({"id": id, "props": props})
             cursor = j.get("next_cursor")
             if not j.get("has_more") or not cursor:
                 break
             data["start_cursor"] = cursor
         return out[:limit]
+
+    def _view(self, ds: str) -> str:
+        """A view of the data source that shows every row: one it has with no
+        filter (Notion's own Default view), else one made for DAW Commit."""
+        if ds in self.views:
+            return self.views[ds]
+        for attempt in range(2):
+            db = self._database(ds)
+            text = _inner(self.call("notion-fetch", {"id": db}))
+            for m in re.finditer(r'<view url="(view://[0-9a-f-]+)">\s*(\{.*?\})\s*</view>', text, re.S):
+                try:
+                    v = json.loads(m.group(2))
+                except ValueError:
+                    continue
+                if v.get("dataSourceUrl", "").endswith(ds) and not v.get("filter") and v.get("type") != "form":
+                    self.views[ds] = m.group(1)
+                    return m.group(1)
+            if attempt == 0:
+                self.create_view(ds, "table", "DAW Commit", "")
+        raise NotionError("Notion didn't give a view to read the database through", "answer")
+
+    def _database(self, ds: str) -> str:
+        """The database a data source is in (a view goes on it, not on its source)."""
+        text = _inner(self.call("notion-fetch", {"id": "collection://" + ds}))
+        m = re.search(r'database-url="[^"]*?([0-9a-f]{32})', text)
+        if not m:
+            raise NotionError("Notion didn't say which database the data source is in", "answer")
+        return m.group(1)
 
     def create_page(self, ds: str, props: dict, schema: dict, icon: str = "") -> str:
         """See Backend."""
@@ -207,12 +249,8 @@ class Mcp(Backend):
 
     def create_view(self, ds: str, kind: str, name: str, configure: str) -> None:
         """See Backend."""
-        text = _inner(self.call("notion-fetch", {"id": "collection://" + ds}))
-        m = re.search(r'database-url="[^"]*?([0-9a-f]{32})', text)  # (a view goes on the database, not its source)
-        if not m:
-            raise NotionError("Notion didn't say which database the data source is in", "answer")
-        self.call("notion-create-view", {"database_id": m.group(1), "data_source_id": "collection://" + ds,
-                                         "name": name, "type": kind, "configure": configure})
+        args = {"database_id": self._database(ds), "data_source_id": "collection://" + ds, "name": name, "type": kind}
+        self.call("notion-create-view", {**args, **({"configure": configure} if configure else {})})
 
 
 def _q(s: str) -> str:

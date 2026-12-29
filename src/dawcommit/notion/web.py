@@ -45,8 +45,8 @@ def request(method: str, url: str, body=None, headers: dict | None = None, form:
             return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, e.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise NotionError(f"can't reach Notion ({getattr(e, 'reason', e)})", "offline") from None
+    except (urllib.error.URLError, OSError, ValueError):
+        raise NotionError("can't reach Notion: are you online? Changes wait and go when it can be reached", "offline") from None
 
 
 def fail(status: int, headers: dict, text: str, what: str) -> NotionError:

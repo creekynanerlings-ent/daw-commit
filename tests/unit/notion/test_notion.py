@@ -106,9 +106,9 @@ def test_music_projects_is_made_when_missing_with_its_columns(connected):
     assert "'Song':brown" in connected.ddl["Music Projects & Releases"]
     assert "'Recording':orange" in connected.ddl["Studio Tasks"] and "'Stem':pink" in connected.ddl["Assets & Tools"]
     views = {d["title"]: d.get("views") for d in s.sources.values()}
-    assert views["Music Projects & Releases"][0]["type"] == "board"
-    assert 'GROUP BY "Status"' in views["Music Projects & Releases"][0]["configure"]
-    assert views["Studio Tasks"][0]["type"] == "list" and views["Assets & Tools"][0]["type"] == "gallery"
+    assert views["Music Projects & Releases"][1]["type"] == "board"  # (after Notion's own Default view)
+    assert 'GROUP BY "Status"' in views["Music Projects & Releases"][1]["configure"]
+    assert views["Studio Tasks"][1]["type"] == "list" and views["Assets & Tools"][1]["type"] == "gallery"
     assert len(s.sources) == 3 and [(p["props"], p["icon"]) for p in s.pages.values()] == [
         ({"title": "Music Projects"}, "icons/music_red")]
     assert template.find(b, p, "w")["songs"] == got["songs"]  # (found again: nothing made twice)
@@ -126,7 +126,7 @@ def test_making_it_carries_on_after_stopping_half_way(connected):
     connected.fail.clear()
     got = template.create(b, "w")
     s = connected.store
-    assert [len(d.get("views", [])) for d in s.sources.values()] == [1, 1, 1]
+    assert [len(d.get("views", [])) for d in s.sources.values()] == [2, 2, 2]
     assert list(s.sources[got["songs"]]["props"]).count("Relation") == 1
     assert len([p for p in s.pages.values() if p["ds"] is None]) == 1  # (one Music Projects page)
     assert sorted(d["title"] for d in s.sources.values()) == ["Assets & Tools", "Music Projects & Releases",
@@ -286,3 +286,38 @@ def test_nothing_reaches_notion_unless_linked(fake, new_project, monkeypatch):
     assert fake.requests == 0
     code, r = js("notion", folder=root)
     assert code == 0 and r["result"] == {"connection": {"connected": False}}
+
+
+def test_more_than_100_tasks_and_no_row_queries(song):
+    """Rows are read through a view (the fake, like Notion's free plan, refuses
+    row and SQL queries), 100 at a time, past the first 100."""
+    root, s = song["root"], song["store"]
+    for i in range(130):
+        s.add_row(song["tasks"], {"Name": f"Bulk {i:03d}", "Status": "Not started", "Music Project": [song["page"]]})
+    code, r = js("notion", "link", song["page"], folder=root)
+    assert code == 0, r
+    assert len(_tasks(root)) == 133
+    assert "notion-query-data-sources" in song["fake"].calls
+
+
+def test_a_database_with_only_filtered_views_gets_one_to_read(song):
+    s = song["store"]
+    s.sources[song["tasks"]]["views"] = [{"id": "00000000-0000-4000-8000-0000000000aa", "name": "Mine", "type": "board",
+                                          "configure": 'FILTER "Status" = "In progress"'}]
+    code, r = js("notion", "link", song["page"], folder=song["root"])
+    assert code == 0, r
+    assert [v["name"] for v in s.sources[song["tasks"]]["views"]] == ["Mine", "DAW Commit"]
+    assert len(_tasks(song["root"])) == 3
+
+
+def test_the_query_allowance_used_up_is_said_and_changes_wait(song):
+    root, fake = song["root"], song["fake"]
+    js("notion", "link", song["page"], folder=root)
+    js("task", "add", "Vocal comp", folder=root)
+    fake.fail["notion-query-data-sources"] = ["usage"]
+    code, r = js("notion", "sync", folder=root)
+    assert r["result"]["error"]["code"] == "notion_rate_limited", r
+    assert "resets in about 55 min" in r["result"]["error"]["message"]
+    assert js("notion", folder=root)[1]["result"]["waiting"] == 0  # (the task went; only reading back waits)
+    assert js("notion", "sync", folder=root)[1]["result"]["pulled"] == 4
+
