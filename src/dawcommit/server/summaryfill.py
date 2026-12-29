@@ -1,22 +1,24 @@
 """The engine works out version summaries in the background.
 
 A search reads only what's in each project's summaries cache
-(project/summaries.py), so the engine fills it while nothing else is
-going on: one project at a time, newest versions first. It never takes the
-project's lock (it only reads the history and writes the cache), and it
-stops between versions whenever a request is being answered, so it never
-keeps the page or the plug-in waiting longer than one version takes.
+(project/summaries.py), so the engine fills it once a project's history is
+looked at: one project at a time, newest versions first. The work runs as
+``dcm summaries`` in a child process at the lowest priority, not in the
+engine itself: reading a big set takes seconds of Python, and in the
+engine's own process that would hold up every request meanwhile (a save
+took 75% longer). The child never takes the project's lock (it only reads
+the history and writes the cache), and it's stopped if the engine stops.
 """
 
 from __future__ import annotations
 
+import atexit
+import os
+import subprocess
 import sys
 import threading
 import time
 from collections.abc import Callable
-
-from ..project import Repo
-from ..project.summaries import BATCH_SECONDS
 
 IDLE_STEP = 0.2  # how often to look again while requests are being answered
 
@@ -30,6 +32,7 @@ class Filler:
 
     def __init__(self, active: Callable[[], int] = lambda: 0) -> None:
         self.active = active
+        self._child: subprocess.Popen | None = None
         self._wanted: dict[str, None] = {}  # projects to fill, oldest asked first
         self._lock = threading.Lock()
         self._wake = threading.Event()
@@ -50,24 +53,35 @@ class Filler:
         with self._lock:
             return not self._wanted and not self.working
 
-    def fill(self, project: str) -> int:
-        """Fills one project's cache now, pausing while requests are answered.
+    def fill(self, project: str) -> None:
+        """Fills one project's cache now: once no request is being answered,
+        runs ``dcm summaries`` for it, at the lowest priority, and waits."""
+        while self.active():
+            time.sleep(IDLE_STEP)
+        flags = (getattr(subprocess, "IDLE_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                 if sys.platform == "win32" else 0)
+        child = subprocess.Popen([*dcm_command(), "-C", project, "summaries", "--json"],
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                 creationflags=flags)
+        self._child = child
+        if hasattr(os, "setpriority"):
+            try:
+                os.setpriority(os.PRIO_PROCESS, child.pid, 19)  # (the lowest: Live and the engine come first)
+            except OSError:  # pragma: no cover - it ended already
+                pass
+        _, err = child.communicate()
+        self._child = None
+        if child.returncode:
+            raise RuntimeError(err.decode(errors="replace").strip() or f"exit {child.returncode}")
 
-        Returns:
-            How many versions were summarized.
-        """
-        r = Repo.open(project)
-        cache = r.summary_cache()
-        ids = r.unsummarized(cache)
-        done = 0
-        while ids:
-            while self.active():
-                time.sleep(IDLE_STEP)
-            done += r.summarize_versions(ids, cache=cache, budget=BATCH_SECONDS, stop=lambda: self.active() > 0)
-            ids = [i for i in ids if i not in cache.summaries]
-        return done
+    def stop(self) -> None:
+        """Stops the child working now, if any (what it saved is kept)."""
+        child = self._child
+        if child is not None and child.poll() is None:
+            child.kill()
 
     def _run(self) -> None:
+        atexit.register(self.stop)  # (the engine is stopping: so is the work)
         while True:
             self._wake.wait()
             with self._lock:
@@ -84,3 +98,10 @@ class Filler:
             finally:
                 with self._lock:
                     self.working = ""
+
+
+def dcm_command() -> list[str]:
+    """How to run dcm: the engine's own program (frozen), or this Python."""
+    if getattr(sys, "frozen", False):  # pragma: no cover - the installed engine
+        return [sys.executable]
+    return [sys.executable, "-c", "import sys; from dawcommit.cli.main import main; sys.exit(main())"]

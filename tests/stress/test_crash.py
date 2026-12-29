@@ -80,7 +80,8 @@ def _after(p, action):
 def test_stopped_part_way_loses_nothing(template, tmp_path, action, kind):
     first = _prepare(template, str(tmp_path / "count"), action)
     n = steps(lambda: must(first, *ACTIONS[action]))
-    assert n > 3, n
+    # (summaries takes no lock: writing its cache, flushing and renaming are all its steps)
+    assert n >= 3 if action == "summaries" else n > 3, n
     for i in points(n, MOST):
         p = _prepare(template, str(tmp_path / f"{i}"), action)
         f = Faults(i, kind)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import shutil
 import threading
@@ -60,3 +61,23 @@ def test_a_broken_project_does_not_stop_it(repo, tmp_path, capsys):
     _wait(f)
     assert len(repo.summaries()) == 3
     assert "gone" in capsys.readouterr().err
+
+
+def test_the_work_never_holds_the_project_lock(repo):
+    from dawcommit.cli import main as climain
+
+    _history(repo)
+    release = repo.lock(0, "save")  # (a command working on the project all along)
+    try:
+        assert climain.main(["-C", repo.root, "summaries", "--json"], stdout=io.StringIO()) == 0
+    finally:
+        release()
+    assert len(repo.summaries()) == 5
+    f = Filler()
+    f.want(repo.root)
+    release = repo.lock(0, "save")
+    try:
+        assert repo.lock_holder()["command"] == "save"  # (the filler took nothing)
+    finally:
+        release()
+    _wait(f)

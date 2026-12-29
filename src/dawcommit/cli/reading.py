@@ -451,7 +451,7 @@ def cmd_summaries(args, out: o.Out) -> int:
     Returns:
         The exit status (0).
     """
-    with Session(args, out, False, "summaries") as r:
+    with Session(args, out, False, "summaries", lock=False) as r:
         cache = r.summary_cache()
         ids = r.unsummarized(cache)
 

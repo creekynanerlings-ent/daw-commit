@@ -34,10 +34,12 @@ class Session:
     """A project opened for a command: its lock taken (writing commands), and
     a switch left half-way put back first."""
 
-    def __init__(self, args, out: o.Out, write: bool, command: str) -> None:
+    def __init__(self, args, out: o.Out, write: bool, command: str, lock: bool = True) -> None:
         self.repo = Repo.open(args.folder)
         self.release = None
-        if write:
+        if not lock:  # (reads the history and writes only its own cache: never in a command's way)
+            pass
+        elif write:
             self.release = self.repo.lock(args.wait, command)
         else:
             try:
