@@ -148,12 +148,13 @@ class Note(ProjectBody):
     text: str = ""
 
 
-class Todo(ProjectBody):
-    """POST /api/todo: add TEXT, or done/undone/remove N (from 1)."""
+class Task(ProjectBody):
+    """POST /api/task: the song's tasks: add TEXT, done/undo/remove WHICH (a task's id,
+    or its number from 1), or edit WHICH TEXT."""
 
-    ref: str = required()
-    op: Literal["add", "done", "undone", "remove"]
+    op: Literal["add", "done", "undo", "remove", "edit"]
     arg: str = required()
+    text: str = ""
 
 
 class Keep(ProjectBody):

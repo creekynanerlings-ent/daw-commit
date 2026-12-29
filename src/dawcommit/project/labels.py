@@ -1,4 +1,4 @@
-"""Milestone tags, notes and to-dos on versions.
+"""Milestone tags, notes, stars and hidden marks on versions.
 
 A version's id is the hash of its record, so what's added to a version
 after it was saved can't go in the record: it's kept beside the history,
@@ -8,8 +8,10 @@ apart from commits). R3V has none of this, and leaves the file alone.
 The file::
 
     {"format": 1, "versions": {"<id>": {"tags": ["Mix", "Master"],
-     "note": "kick too loud", "todos": [{"text": "new bridge", "done": false}],
-     "star": true, "hidden": true}}}
+     "note": "kick too loud", "star": true, "hidden": true}}}
+
+Older files may have "todos" on versions too: they're read once as the
+song's tasks (project/tasks.py), and left in place.
 """
 
 from __future__ import annotations
@@ -62,7 +64,7 @@ def _text(s: str, what: str) -> str:
 
 
 class LabelsMixin:
-    """Tags, notes and to-dos: what's kept about versions besides their records."""
+    """Tags, notes and marks: what's kept about versions besides their records."""
 
     def _labels_path(self: Repo) -> str:
         return os.path.join(self.dir, LABELS_FILE)
@@ -177,7 +179,7 @@ class LabelsMixin:
 
         return self._change(ref, fn)
 
-    # --- notes and to-dos ---
+    # --- notes ---
 
     def set_note(self: Repo, ref: str, text: str) -> tuple[str, dict]:
         """Sets a version's note ("" takes it away)."""
@@ -185,31 +187,5 @@ class LabelsMixin:
 
         def fn(lab: dict) -> None:
             lab["note"] = note
-
-        return self._change(ref, fn)
-
-    def todo(self: Repo, ref: str, op: str, arg: str) -> tuple[str, dict]:
-        """Changes a version's to-dos: add TEXT, or done/undone/remove N
-        (counted from 1, as listed)."""
-
-        def fn(lab: dict) -> None:
-            todos = list(lab.get("todos", []))
-            if op == "add":
-                text = _text(arg, "to-do")
-                if not text:
-                    raise R3VError("a to-do needs some text")
-                todos.append({"text": text, "done": False})
-            else:
-                try:
-                    i = int(arg) - 1
-                except ValueError:
-                    raise R3VError(f"which to-do? give its number (1 to {len(todos)})") from None
-                if not 0 <= i < len(todos):
-                    raise R3VError(f"no to-do {arg}: that version has {len(todos)}")
-                if op == "remove":
-                    del todos[i]
-                else:
-                    todos[i] = {**todos[i], "done": op == "done"}
-            lab["todos"] = todos
 
         return self._change(ref, fn)

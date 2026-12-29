@@ -1,5 +1,6 @@
-"""``dcm tag``, ``dcm note`` and ``dcm todo``: milestone tags, notes and
-to-dos on versions (kept in .r3v/labels.json; see project/labels.py)."""
+"""``dcm tag``, ``dcm note`` and ``dcm task``: milestone tags and notes on
+versions (kept in .r3v/labels.json; see project/labels.py), and the song's
+tasks (.r3v/tasks.json; see project/tasks.py)."""
 
 from __future__ import annotations
 
@@ -16,8 +17,6 @@ def labels_json(lab: dict) -> dict:
         out["tags"] = list(lab["tags"])
     if lab.get("note"):
         out["note"] = lab["note"]
-    if lab.get("todos"):
-        out["todos"] = [dict(t) for t in lab["todos"]]
     if lab.get("star"):
         out["star"] = True
     if lab.get("hidden"):
@@ -33,8 +32,6 @@ def _text(out: o.Out, id: str, lab: dict) -> None:
     if lab.get("note"):
         for line in lab["note"].split("\n"):
             out.text("  " + line)
-    for i, t in enumerate(lab.get("todos", []), 1):
-        out.text(f"  {i}. [{'x' if t.get('done') else ' '}] {t.get('text', '')}")
 
 
 def cmd_tag(args, out: o.Out) -> int:
@@ -93,8 +90,22 @@ def cmd_note(args, out: o.Out) -> int:
     return 0
 
 
-def cmd_todo(args, out: o.Out) -> int:
-    """``dcm todo VERSION add TEXT | done N | undone N | remove N``: a version's to-dos.
+def task_json(t: dict) -> dict:
+    """A task for JSON output."""
+    return {k: t[k] for k in ("id", "text", "done", "added", "added_in", "done_at", "done_in") if t.get(k) is not None}
+
+
+def _tasks_text(out: o.Out, tasks: list[dict]) -> None:
+    if not tasks:
+        out.text('no tasks yet: dcm task add "new bridge"')
+    for i, t in enumerate(tasks, 1):
+        done = f"  (done in {short(t['done_in'])})" if t.get("done") and t.get("done_in") else ""
+        out.text(f"{i}. [{'x' if t.get('done') else ' '}] {t.get('text', '')}{done}")
+
+
+def cmd_task(args, out: o.Out) -> int:
+    """``dcm task [list]`` or ``dcm task add TEXT | done N | undo N | remove N | edit N TEXT``:
+    the song's tasks, the same on every branch and version (N: as listed, from 1, or a task's id).
 
     Args:
         args: The parsed command line.
@@ -103,13 +114,38 @@ def cmd_todo(args, out: o.Out) -> int:
     Returns:
         The exit status (0).
     """
-    arg = " ".join(args.arg)
-    if not arg:
-        raise o.usage("usage: dcm todo <version> add <text> (or done|undone|remove <number>)")
-    with Session(args, out, True, "todo") as r:
-        id, lab = r.todo(args.ref, args.op, arg)
-        out.result("todo", {"version": id, **labels_json(lab)}, lambda: _text(out, id, lab))
+    return _task(args, out, args.op, " ".join(args.arg), "task")
+
+
+def _task(args, out: o.Out, op: str, arg: str, command: str) -> int:
+    if op == "list":
+        with Session(args, out, False, command) as r:
+            tasks = r.tasks()
+            out.result(command, {"tasks": [task_json(t) for t in tasks]}, lambda: _tasks_text(out, tasks))
+        return 0
+    if not arg.strip():
+        raise o.usage("usage: dcm task add <text> (or done|undo|remove <number>, edit <number> <text>)")
+    with Session(args, out, True, command) as r:
+        tasks, t = r.task(op, arg)
+        res = {"tasks": [task_json(x) for x in tasks], "task": task_json(t) if t else None}
+        out.result(command, res, lambda: _tasks_text(out, tasks))
     return 0
+
+
+def cmd_todo(args, out: o.Out) -> int:
+    """``dcm todo VERSION add TEXT | done N | undone N | remove N``: the old way to change
+    to-dos, kept for scripts. To-dos are now the song's tasks (``dcm task``), so VERSION
+    no longer matters.
+
+    Args:
+        args: The parsed command line.
+        out: Where the result goes (text, or one JSON object with --json).
+
+    Returns:
+        The exit status (0).
+    """
+    op = {"undone": "undo"}.get(args.op, args.op)
+    return _task(args, out, op, " ".join(args.arg), "todo")
 
 
 def cmd_star(args, out: o.Out) -> int:

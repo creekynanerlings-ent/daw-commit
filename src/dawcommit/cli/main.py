@@ -44,13 +44,13 @@ from ..store import manifest as mf
 from ..store.manifest import short
 from . import output as o
 from .branching import cmd_branch, cmd_discard, cmd_goto, cmd_merge, cmd_parked, cmd_switch, cmd_undo
-from .labeling import cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_todo
+from .labeling import cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_task, cmd_todo, task_json
 from .reading import cmd_check, cmd_diff, cmd_log, cmd_show, cmd_status, cmd_summaries, cmd_verify, not_connected
 from .session import Session
 
 JSON_COMMANDS = {"status", "log", "commit", "init", "switch", "goto", "parked", "discard", "verify", "branch",
                  "merge", "undo", "diff", "version", "export", "backup", "keep", "show",
-                 "check", "tag", "note", "todo", "star", "hide", "restore", "summaries"}
+                 "check", "tag", "note", "task", "todo", "star", "hide", "restore", "summaries"}
 
 # Commands that read: they never wait for the project's lock.
 READING = {"status", "log", "diff", "verify", "version", "branch-list", "show", "check", "summaries"}
@@ -130,11 +130,14 @@ def build_parser() -> Parser:
     s.add_argument("ref")
     s.add_argument("paths", nargs="+", metavar="PATH")
     s.add_argument("--force", action="store_true", help="even if Live has the set open")
-    s = sub.add_parser("note", help="a version's note and to-dos: show, or set the note")
+    s = sub.add_parser("note", help="a version's note: show, or set it")
     s.add_argument("ref", nargs="?", default="HEAD")
     s.add_argument("text", nargs="*")
     s.add_argument("--clear", action="store_true", help="remove the note")
-    s = sub.add_parser("todo", help="a version's to-dos")
+    s = sub.add_parser("task", help="the song's tasks: list, add, done, undo, remove, edit")
+    s.add_argument("op", nargs="?", default="list", choices=["list", "add", "done", "undo", "remove", "edit"])
+    s.add_argument("arg", nargs="*", metavar="TEXT|N")
+    s = sub.add_parser("todo", help="(old) the song's tasks, as dcm todo VERSION add|done|undone|remove")
     s.add_argument("ref")
     s.add_argument("op", choices=["add", "done", "undone", "remove"])
     s.add_argument("arg", nargs="*", metavar="TEXT|N")
@@ -314,8 +317,8 @@ def cmd_commit(args, out: o.Out) -> int:
         res = {"action": "local", "saved": o.version_json(m), "from": frm, "to": m.id, "merged": [], "relinked": [],
                "shared": False, "warnings": [not_connected()]}
         if args.next.strip():
-            _, lab = r.todo(m.id, "add", args.next)
-            res["saved"]["todos"] = lab["todos"]
+            _, t = r.task("add", args.next)
+            res["task"] = task_json(t) if t else None
         out.result("commit", res, lambda: out.text(f"committed {short(m.id)}  {mf.title(m.message)}"
                                                    f"  ({m.file_count} files)"))
     return 0
@@ -432,7 +435,7 @@ COMMANDS = {
     "log": cmd_log, "show": cmd_show, "summaries": cmd_summaries, "check": cmd_check, "keep": cmd_keep, "branch": cmd_branch,
     "switch": cmd_switch, "goto": cmd_goto, "merge": cmd_merge, "undo": cmd_undo, "parked": cmd_parked,
     "discard": cmd_discard, "export": cmd_export, "backup": cmd_backup, "verify": cmd_verify,
-    "version": cmd_version, "serve": cmd_serve, "tag": cmd_tag, "note": cmd_note, "todo": cmd_todo,
+    "version": cmd_version, "serve": cmd_serve, "tag": cmd_tag, "note": cmd_note, "task": cmd_task, "todo": cmd_todo,
     "star": cmd_star, "hide": cmd_hide, "restore": cmd_restore,
 }
 

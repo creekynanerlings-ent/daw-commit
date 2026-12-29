@@ -509,6 +509,11 @@ def create_app(api: API) -> FastAPI:
         """dcm log --file: the versions that changed one file."""
         return _cli(_project(project), "log", "--file", file)
 
+    @app.get("/api/tasks")
+    def tasks(project: str = "") -> Response:
+        """dcm task list: the song's tasks, the same on every branch."""
+        return _cli(_project(project), "task", "list")
+
     @app.get("/api/tags")
     def tags(project: str = "") -> Response:
         """dcm tag: the milestone tags, and the ones the app suggests."""
@@ -565,11 +570,12 @@ def create_app(api: API) -> FastAPI:
             return _cli(project, "note", "--clear", "--", body.ref)
         return _cli(project, "note", "--", body.ref, body.text)
 
-    @app.post("/api/todo")
-    def todo(body: m.Todo) -> Response:
-        """dcm todo: a version's to-dos."""
+    @app.post("/api/task")
+    def task(body: m.Task) -> Response:
+        """dcm task: changes the song's tasks."""
         project = _project(body.project)
-        return _cli(project, "todo", "--", body.ref, body.op, body.arg)
+        arg = [body.arg, body.text] if body.op == "edit" else [body.arg]
+        return _cli(project, "task", "--", body.op, *arg)
 
     @app.post("/api/branch")
     def branch(body: m.BranchOp) -> Response:

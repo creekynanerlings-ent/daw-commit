@@ -22,6 +22,7 @@ ACTIONS = {
     "tag": ["tag", "HEAD", "Master"],
     "star": ["star", "HEAD"],
     "restore": ["restore", "HEAD", "notes.txt"],
+    "task": ["task", "add", "new bridge"],
 }
 
 MOST = 30

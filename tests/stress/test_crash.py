@@ -27,6 +27,7 @@ ACTIONS = {
     "hide": ["hide", "HEAD~1"],
     "restore": ["restore", "HEAD", "notes.txt"],
     "summaries": ["summaries"],
+    "task": ["task", "add", "new bridge"],
 }
 
 MOST = 30  # points tried per action (all with DCM_STRESS=full)
@@ -69,6 +70,12 @@ def _after(p, action):
         assert project.read(p, "notes.txt") != project.UNSAVED
         must(p, "discard", "--undo")
         assert project.read(p, "notes.txt") == project.UNSAVED
+    elif action == "task":  # (added once, or not at all; and the list is whole)
+        texts = [t["text"] for t in must(p, "task")["result"]["tasks"]]
+        assert texts in ([], ["new bridge"]), texts
+        must(p, "task", "add", "new bridge")
+        must(p, "task", "done", "1")
+        assert must(p, "task")["result"]["tasks"][0]["done"] is True
     elif action == "summaries":  # (only a cache: a broken one is made again)
         must(p, "summaries")
         assert must(p, "summaries")["result"]["summarized"] == 0

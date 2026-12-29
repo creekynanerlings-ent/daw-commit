@@ -214,8 +214,9 @@ def cmd_log(args, out: o.Out) -> int:
             tagged = set(r.tagged(args.tag))
             versions = [m for m in versions if m.id in tagged]
         cache = r.summary_cache()
+        done_in = _tasks_done_in(r)
         searched = versions
-        versions = _filter(versions, labels, cache, args)
+        versions = _filter(versions, labels, cache, args, done_in)
         if args.n > 0:
             versions = versions[: args.n]
         if args.summaries:
@@ -230,6 +231,8 @@ def cmd_log(args, out: o.Out) -> int:
             if m.id in at:
                 v["branches"] = sorted(at[m.id])
             v.update(labels_json(labels.get(m.id, {})))
+            if done_in.get(m.id):
+                v["tasks_done"] = done_in[m.id]
             if summaries.get(m.id):
                 v["summary"] = summaries[m.id]
             ps = m.parents or []
@@ -276,11 +279,26 @@ def _local_day(time: str) -> date | None:
         return None
 
 
-def _filter(versions: list, labels: dict, cache, args) -> list:
+def _tasks_done_in(r) -> dict[str, list[str]]:
+    """The song's tasks ticked in each version: {version id: [task text, ...]}."""
+    from ..project import TasksError
+
+    try:
+        tasks = r.tasks()
+    except TasksError:
+        return {}
+    out: dict[str, list[str]] = {}
+    for t in tasks:
+        if t.get("done") and t.get("done_in"):
+            out.setdefault(t["done_in"], []).append(t["text"])
+    return out
+
+
+def _filter(versions: list, labels: dict, cache, args, done_in: dict | None = None) -> list:
     """dcm log's --search, --since, --until, --starred and --hide-hidden.
 
     A search looks in each version's name and details, note, tags and
-    to-dos, and in what the summaries cache knows: its summary and the
+    the song's tasks ticked in it, and in what the summaries cache knows: its summary and the
     names in its sets (tracks, devices, samples). It works nothing out, so
     it's as quick as listing history.
     """
@@ -300,7 +318,7 @@ def _filter(versions: list, labels: dict, cache, args) -> list:
         def text_of(m) -> str:
             lab = labels.get(m.id, {})
             parts = [m.message, lab.get("note", ""), *lab.get("tags", []),
-                     *(t.get("text", "") for t in lab.get("todos", [])), cache.summaries.get(m.id, "")]
+                     *(done_in or {}).get(m.id, []), cache.summaries.get(m.id, "")]
             return "\n".join(parts).casefold() + "\n" + (cache.names_of(m) or "")
 
         versions = [m for m in versions if all(w in text_of(m) for w in words)]

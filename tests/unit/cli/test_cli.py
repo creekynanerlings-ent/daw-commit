@@ -602,12 +602,12 @@ def test_tags_notes_and_todos(proj):
     write(proj, "notes.txt", "more")
     code, r = js("commit", "-m", "Second", "--next", "try a new bridge", folder=proj)
     second = r["result"]["saved"]
-    assert code == 0 and second["todos"] == [{"text": "try a new bridge", "done": False}]
+    assert code == 0 and r["result"]["task"]["text"] == "try a new bridge" and r["result"]["task"]["added_in"] == second["id"]
     assert js("tag", "HEAD~1", "Demo", folder=proj)[0] == 0
     code, r = js("tag", "HEAD", "Sent", "to", "label", folder=proj)
     assert code == 0 and r["result"]["tags"] == ["Sent to label"]
     assert js("note", "Sent to label", "kick", "too", "loud", folder=proj)[1]["result"]["note"] == "kick too loud"
-    assert js("todo", "HEAD", "done", "1", folder=proj)[1]["result"]["todos"][0]["done"] is True
+    assert js("todo", "HEAD", "done", "1", folder=proj)[1]["result"]["tasks"][0]["done"] is True  # (the old way still works)
     code, r = js("tag", folder=proj)
     assert [t["name"] for t in r["result"]["tags"]] == ["Sent to label", "Demo"]
     assert "Master" in r["result"]["suggested"]
@@ -616,8 +616,8 @@ def test_tags_notes_and_todos(proj):
     vs = js("log", "--tag", "demo", folder=proj)[1]["result"]["versions"]
     assert [v["message"] for v in vs] == ["First version"]
     assert js("show", "Demo", folder=proj)[1]["result"]["version"]["tags"] == ["Demo"]
-    code, r = js("todo", "HEAD", "done", "7", folder=proj)
-    assert code != 0 and "no to-do 7" in r["error"]["message"]
+    code, r = js("task", "done", "7", folder=proj)
+    assert code != 0 and "no task 7" in r["error"]["message"]
     code, r = js("tag", "HEAD", folder=proj)
     assert code != 0 and r["error"]["code"] == "usage"
 
