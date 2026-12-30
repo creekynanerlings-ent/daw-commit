@@ -151,6 +151,10 @@ doesn't know that folder and would list its files as new.
 
 ## Development
 
+DAW Commit is a solo project and isn't taking code contributions; see
+[Contributing](.github/CONTRIBUTING.md) for issues, and for asking about
+joining later.
+
 ```sh
 git submodule update --init          # upstream/r3v: the Go original (spec + test oracle)
 uv sync

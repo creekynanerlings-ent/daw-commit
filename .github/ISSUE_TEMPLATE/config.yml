@@ -6,3 +6,6 @@ contact_links:
   - name: Report a security problem
     url: https://github.com/creekynanerlings-ent/daw-commit/security/policy
     about: Please don't open a public issue for security problems.
+  - name: Contributing
+    url: https://github.com/creekynanerlings-ent/daw-commit/blob/main/.github/CONTRIBUTING.md
+    about: A solo project, not taking code contributions. How to ask about joining later.
