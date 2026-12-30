@@ -7,9 +7,7 @@ from you. You can go back to any version, listen, and come back to today.
 You don't need to know anything about programming. If you can save a song
 in Live, you can use DAW Commit.
 
-![The DAW Commit plugin window open in Ableton Live](images/live-plugin-window.png)
-
-[Screenshot: the plugin window open in Live, with the tabs in the order Tasks, Changes, Branches, History]
+![The DAW Commit plugin window open in Ableton Live, on the Tasks tab, with the tabs Tasks, Changes, Branches and History](images/live-plugin-window.png)
 
 This guide has four parts:
 
@@ -89,8 +87,8 @@ This guide has four parts:
   both kinds of Mac.
 - The installer file, from the
   [Releases page](https://github.com/creekynanerlings-ent/daw-commit/releases):
-  - Mac: **DAW Commit 0.2.0.pkg**
-  - Windows: **DAW Commit 0.2.0 Setup.exe**
+  - Mac: **DAW Commit 0.3.0.pkg**
+  - Windows: **DAW Commit 0.3.0 Setup.exe**
 - A song saved as a **Live project**: a folder with your `.als` file and a
   folder called **Ableton Project Info** inside it. Live makes this folder
   the first time you save a song, so if you've saved your song once, you
@@ -100,7 +98,7 @@ This guide has four parts:
 
 Before you start, **quit Ableton Live**.
 
-1. Double-click `DAW Commit 0.2.0.pkg`.
+1. Double-click `DAW Commit 0.3.0.pkg`.
 2. If your Mac says the installer **"can't be opened"** or is from an
    **"unidentified developer"**: this is expected, because the installer
    isn't signed yet. To open it:
@@ -121,7 +119,7 @@ to install.
 
 Before you start, **close Ableton Live**.
 
-1. Double-click `DAW Commit 0.2.0 Setup.exe`.
+1. Double-click `DAW Commit 0.3.0 Setup.exe`.
 2. If Windows shows **"Windows protected your PC"**: click **More info**,
    then **Run anyway**. This appears because the installer isn't signed
    yet.
@@ -1049,6 +1047,14 @@ usual.
 
 The plugin is restarting its engine. Wait a few seconds. **If it stays**,
 close the plugin window and open it again.
+
+### "A switch that stopped half-way was put back"
+
+A switch to another branch or version was stopped before it finished, for
+example because the computer crashed or lost power. DAW Commit put your files back
+as they were before it started, so nothing is half-changed. Check that
+you're on the branch and version you expect (the name at the top and
+**you are here** in History), then do it again.
 
 ### Nothing shows up in Changes
 
