@@ -487,3 +487,19 @@ def test_macos_hidden_files_are_left_out(new_project):
     assert not any(p.rsplit("/", 1)[-1].startswith("._") or p.endswith(".DS_Store") for p in paths)
     assert is_set("Song.als") and is_set("a/B.ALS")
     assert not is_set("._Song.als") and not is_set("a/._B.als")
+
+
+def test_macos_hidden_files_inside_r3v_are_skipped(new_project):
+    """On exFAT macOS writes "._<name>" beside .r3v's own files too: a
+    branch named "._main" or a version "._<id>.json" mustn't appear."""
+    root = new_project()
+    r = Repo.init(root)
+    m = snap(r, "first")
+    junk = b"\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        \xb0\xff"
+    for rel in (".r3v/branches/._main", f".r3v/snapshots/._{m.id}.json", ".r3v/._HEAD", ".r3v/branches/.DS_Store"):
+        write(root, rel, junk)
+    r = Repo.open(root)
+    assert set(r.branch_heads()) == {"main"}
+    assert r.stored_versions() == [m.id]
+    assert [v.id for v in r.log()] == [m.id]
+    r.tags()  # (reads every branch's head: the error a real exFAT project hit)

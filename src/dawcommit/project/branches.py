@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from .. import gojson
 from ..store import manifest as mf
 from ..store.store import write_atomic
-from .repo import R3VError, now_rfc3339
+from .repo import R3VError, is_macos_litter, now_rfc3339
 
 if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
@@ -89,10 +89,12 @@ class BranchMixin:
         d = os.path.join(self.dir, BRANCHES_DIR)
         if os.path.isdir(d):
             for name in os.listdir(d):
+                if is_macos_litter(name):
+                    continue
                 try:
                     with open(os.path.join(d, name)) as f:
                         h = f.read().strip()
-                except OSError:
+                except (OSError, ValueError):  # (ValueError: not text)
                     continue
                 if mf.valid_hash(h):
                     heads[name] = h

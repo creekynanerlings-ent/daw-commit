@@ -193,6 +193,18 @@ def now_rfc3339() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def is_macos_litter(name: str) -> bool:
+    """Whether a file name is one macOS writes on its own, beside real files
+    on a drive that can't keep Finder details (exFAT, FAT, some shares):
+    ``._<name>``, or ``.DS_Store``. Inside ``.r3v`` too, where none is a
+    record: a folder listing skips them.
+
+    Args:
+        name: A file name (no folder).
+    """
+    return name.startswith("._") or name.lower() == ".ds_store"
+
+
 def is_set(rel: str) -> bool:
     """Whether a path names a Live Set.
 
@@ -204,7 +216,7 @@ def is_set(rel: str) -> bool:
         ``._`` files beside one (see rules.core), which aren't sets.
     """
     name = rel.rsplit("/", 1)[-1]
-    return os.path.splitext(name)[1].lower() == ".als" and not name.startswith("._")
+    return os.path.splitext(name)[1].lower() == ".als" and not is_macos_litter(name)
 
 
 # --- config ---
@@ -734,6 +746,8 @@ class _Base:
         ext = os.path.join(self.dir, "external", h)
         if os.path.isdir(ext):
             for name in sorted(os.listdir(ext)):
+                if is_macos_litter(name):
+                    continue
                 p = os.path.join(ext, name)
                 if os.path.isfile(p):
                     return p

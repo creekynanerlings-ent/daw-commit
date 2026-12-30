@@ -195,7 +195,7 @@ def deliver() -> int:
     try:
         acts = {a["id"]: a for a in load()}
         for name in sorted(os.listdir(box)):
-            if not name.endswith(".json"):
+            if not name.endswith(".json") or name.startswith("._"):  # (._: macOS's own)
                 continue
             path = os.path.join(box, name)
             try:
