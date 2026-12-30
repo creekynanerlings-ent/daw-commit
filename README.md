@@ -148,6 +148,9 @@ doesn't know that folder and would list its files as new.
 
 ## Development
 
+To work on DAW Commit, see [Contributing](.github/CONTRIBUTING.md): code
+changes come from the team, and you can ask to join.
+
 ```sh
 git submodule update --init          # upstream/r3v: the Go original (spec + test oracle)
 uv sync
