@@ -80,3 +80,53 @@ def test_every_call_failing_every_way_loses_nothing_and_sends_nothing_twice(conn
             notes = [c for c in connected.store.comments[comments:] if "drop finally hits" in c[1]]
             assert len(notes) <= 1, (k, mode, "the version's comment twice", notes)
             assert len(rows(connected, song)) == 6, (k, mode, [p["Name"] for p in rows(connected, song)])
+
+
+def test_a_short_wait_is_waited_out_and_a_long_one_keeps_the_changes(connected, setup):
+    root, song = setup()
+    connected.fail["*"] = [None, "rate", None, "rate"]  # (Notion: slow down, for a moment)
+    code, r = sync(root)
+    assert code == 0 and not r["result"].get("error"), r
+    agree(connected, root, song)
+
+    root, song = setup()
+    connected.fail["*"] = [None, "usage"]  # (the workspace's allowance used up: about 55 minutes)
+    code, r = sync(root)
+    connected.fail.clear()
+    err = r["result"]["error"]
+    assert err["code"] == "notion_rate_limited" and "min" in err["message"], err
+    from dawcommit.notion import sync as nsync
+    from dawcommit.project import Repo
+
+    assert nsync.queue_of(Repo.open(root)), "the changes were dropped"
+    code, r = sync(root)
+    assert code == 0 and not r["result"].get("error"), r
+    agree(connected, root, song)
+
+
+def test_the_key_running_out_mid_sync_is_renewed_once(connected, setup):
+    root, song = setup()
+    renewals = len(connected.used_refresh)
+    connected.fail["*"] = [None, None, "expire"]
+    code, r = sync(root)
+    assert code == 0 and not r["result"].get("error"), r
+    assert len(connected.used_refresh) == renewals + 1
+    agree(connected, root, song)
+
+
+def test_signed_out_mid_sync_loses_nothing_and_goes_on_after_connecting_again(connected, setup):
+    from dawcommit.notion import oauth
+
+    from ..unit.notion.conftest import allow
+
+    root, song = setup()
+    connected.fail["*"] = [None, None, "signout"]
+    code, r = sync(root)
+    err = r["result"].get("error") or r.get("error")
+    assert err and err["code"] == "notion_signed_out" and "connect again" in err["message"], r
+    assert len(tasks(root)) == 6  # (nothing lost here)
+    url, pending = oauth.start("http://127.0.0.1:9/notion/callback")
+    oauth.finish(pending, allow(url))
+    code, r = sync(root)
+    assert code == 0 and not r["result"].get("error"), r
+    agree(connected, root, song)

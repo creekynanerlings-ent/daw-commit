@@ -107,7 +107,8 @@ class Fake:
     (seconds). A failure is one of: a status (500, 502...), "rate" (429),
     "usage" (the query allowance used up), "lost" (the tool runs, then the
     answer is lost: a 502), "garbled" (200, but not an answer), or "drop"
-    (the connection closes with no answer at all). ``fail["*"]`` fails the
+    (the connection closes with no answer at all), "expire" (the key runs
+    out) or "signout" (it runs out and can't be renewed). ``fail["*"]`` fails the
     next call of any tool."""
 
     def __init__(self) -> None:
@@ -218,6 +219,11 @@ class Fake:
                         fake.calls.append(name)
                         fails = fake.fail.get(name) or fake.fail.get("*")
                         how = fails.pop(0) if fails else None
+                    if how in ("expire", "signout"):  # (the key runs out here; signout: renewing it is refused too)
+                        fake.access.pop(auth, None)
+                        if how == "signout":
+                            fake.refresh.clear()
+                        return self._send(401, {"error": "invalid_token"})
                     if how == "drop":
                         self.close_connection = True
                         self.wfile.flush()
