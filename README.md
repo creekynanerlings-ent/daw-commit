@@ -22,6 +22,9 @@ track. Mac (Apple Silicon or Intel) and Windows.
     behind it, and good habits.
 - **Privacy:** your versions stay on your computer. See
   [What DAW Commit sends where](docs/privacy.md).
+- **Accessibility:** what works with a screen reader, the keyboard and
+  large text, and what doesn't yet. See
+  [Accessibility](.github/ACCESSIBILITY.md).
 - **Something wrong?** See
   [Problems and messages](docs/user-guide.md#problems-and-messages), then
   [report a problem](docs/user-guide.md#get-help-and-report-a-problem).

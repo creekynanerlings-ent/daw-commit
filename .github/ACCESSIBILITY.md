@@ -1,0 +1,60 @@
+# Accessibility
+
+DAW Commit is for musicians, and that includes musicians who use a screen
+reader, only the keyboard, large text, or particular display settings. We
+want every part of the plug-in's window to work for them. Our aim is
+[WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA for the window.
+
+## What works today
+
+- **The keyboard does everything the mouse does.** The arrow keys move
+  between the tabs and between choices (such as yours or theirs in a
+  merge), Home and End go to the first and last, and Alt+↑/↓ moves a task.
+  When a dialog opens, the keyboard goes into it and stays there, Esc
+  closes it, and the keyboard goes back to where it was.
+- **Messages are read out.** A screen reader announces what a step did
+  ("Saved"), and errors are announced at once. Errors stay on screen until
+  you close them, so you have time to read them.
+- **Text follows your computer's text size,** and the window rearranges
+  itself when it's small or the text is large.
+- **Colours are easy to read.** Text and controls meet WCAG AA contrast in
+  both the dark and the light window, and the window can follow your
+  computer's dark or light setting (**⋯ → Appearance**).
+- **Less motion** when your computer asks for reduced motion.
+- **The user guide's pictures** all have alt text that says what they show.
+- **Checked automatically:** an accessibility check (axe) runs in the tests
+  on every tab, the ⋯ menu and the dialogs. Colour contrast is checked in a
+  real browser on each screen, in dark and light.
+
+## What isn't there yet
+
+We'd rather tell you than have you find out:
+
+- **No one who uses a screen reader every day has tested it yet,** with
+  VoiceOver on a Mac or NVDA on Windows. The checks above catch a lot, but
+  not everything.
+- **Windows' high-contrast themes** aren't handled: the window keeps its
+  own colours.
+- **The first "Starting…" page** the plug-in shows, before the window
+  loads, hasn't been checked.
+- **Live's own windows**, such as the Plug-Ins list, the device's wrench
+  and the "Save changes?" question, are Ableton's, not ours.
+- **A few steps in the user guide** point at a picture. The words say what
+  to do, but some say it more clearly with the picture.
+
+## Tell us when something is hard to use
+
+[Open an accessibility issue](https://github.com/creekynanerlings-ent/daw-commit/issues/new?template=accessibility.yml)
+and say what you use (a screen reader, the keyboard only, zoom, a display
+setting), what you tried, and what happened. We treat these as bugs, not
+wishes, and you'll get an answer within two weeks.
+
+If you'd rather not post in public, use the same form and leave out any
+details you don't want to share: we'll ask for what we need.
+
+## How we keep to it
+
+- Each change to the window keeps the automatic accessibility check
+  passing, and new screens get the same contrast check in dark and light.
+- Each release checks the screens it changed, and the release notes say
+  when accessibility gets better or a gap is closed.
