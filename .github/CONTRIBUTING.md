@@ -25,8 +25,7 @@ Everyone taking part, in issues or on the team, follows the
 
 DAW Commit is a solo project: it isn't taking contributions to the code
 right now, and pull requests from outside will be closed with a link to
-this page. That isn't a judgement on the work. It keeps one clear idea of
-how DAW Commit is built, and keeps it compatible with R3V.
+this page.
 
 There may be room for team members later. If you'd like to be considered,
 **email [creekynanerlings@gmail.com](mailto:creekynanerlings@gmail.com)**
