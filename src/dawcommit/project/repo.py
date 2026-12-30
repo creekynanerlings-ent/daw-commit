@@ -200,9 +200,11 @@ def is_set(rel: str) -> bool:
         rel: A project-relative (or any) path.
 
     Returns:
-        True for a ``.als`` file, in any letter case.
+        True for a ``.als`` file, in any letter case, except macOS's hidden
+        ``._`` files beside one (see rules.core), which aren't sets.
     """
-    return os.path.splitext(rel)[1].lower() == ".als"
+    name = rel.rsplit("/", 1)[-1]
+    return os.path.splitext(name)[1].lower() == ".als" and not name.startswith("._")
 
 
 # --- config ---

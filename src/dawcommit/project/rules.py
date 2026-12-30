@@ -472,6 +472,13 @@ def core(rel: str, is_dir: bool) -> str:
         # stop at it too).
         if base in ("desktop.ini", "thumbs.db", ".ds_store", "icon\r"):
             return "system file"
+        # "._<name>": macOS's AppleDouble file, the Finder details (tags,
+        # labels, where it was downloaded from) it writes beside every file
+        # on a drive that can't hold them itself (exFAT, FAT, some network
+        # shares). Never part of a song, and "._Song.als" isn't a set.
+        # (R3V keeps them: here they're left out, like Icon\r.)
+        if base.startswith("._"):
+            return "macOS's hidden Finder details (._ file)"
         if base.startswith(".r3v-"):
             return "R3V's temporary file"
         if base.endswith("~lock~"):
