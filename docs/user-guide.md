@@ -268,6 +268,10 @@ now in the **History** tab.
 **Tip:** Short, clear notes make old versions easy to find later.
 "Louder chorus, new hi-hats" beats "stuff".
 
+Above the note box, **Saving on main** (or the branch's name) tells you
+where the version will go. Wrong branch? **Switch…** next to it opens the
+**Branches** tab.
+
 ### What the words mean
 
 Next to each file in Changes is a coloured word:
@@ -301,7 +305,7 @@ only until you save a version, switch, or change those files again.
 
 ## Look back at old versions
 
-Open the **History** tab. It lists every version, newest at the top, with
+Open the **History** tab (the last tab). It lists every version, newest at the top, with
 your notes. **"you are here"** marks the version you're on.
 
 ![History: a list of versions with notes and dates, and a tree of colored lines on the left](images/history.png)
@@ -684,6 +688,9 @@ it in.
 
 The name at the top of the plugin (*on main*, *on faster chorus*) always
 tells you which branch you're on.
+
+Each branch shows its latest version. **See its versions** next to it opens
+**History** at that version.
 
 ### Switch between branches
 

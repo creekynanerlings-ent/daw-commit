@@ -60,10 +60,14 @@
   {#if openTasks}
     <p class="reminder muted">
       {openTasks} task{openTasks === 1 ? '' : 's'} to do on this song
-      <button class="ghost tiny" onclick={() => (app.tab = 'tasks')}>See tasks</button>
+      <button class="ghost tiny" onclick={() => app.jump('tasks')}>See tasks</button>
     </p>
   {/if}
 
+  <p class="reminder muted where">
+    {#if older}On an older version of <b class="branch">{app.branch}</b>{:else}Saving on <b class="branch">{app.branch}</b>{/if}
+    <button class="ghost tiny" aria-label="Switch… (opens Branches)" onclick={() => app.jump('branches')}>Switch…</button>
+  </p>
   <div class="card">
     <CommitBox disabled={!changes.length || older || !!app.working} oncommit={commit} />
   </div>
@@ -87,6 +91,11 @@
 </section>
 
 <style>
+  .where .branch {
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
   .view {
     display: grid;
     gap: 14px;

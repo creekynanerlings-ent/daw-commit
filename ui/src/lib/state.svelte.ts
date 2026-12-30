@@ -120,6 +120,7 @@ export class AppState {
    * "added in" link). */
   tab = $state<'tasks' | 'changes' | 'history' | 'branches'>('changes')
   showVersion = $state('')
+  jumped = false // (the tab was opened by a link: focus moves into it)
   private nextToast = 1
   private taskQueue: Promise<unknown> = Promise.resolve()
   private openWhenBackedUp = new Set<string>() // projects whose copy opens in Live when done
@@ -500,7 +501,14 @@ export class AppState {
   /** Opens History at a version. */
   openVersion(id: string): void {
     this.showVersion = id
-    this.tab = 'history'
+    this.jump('history')
+  }
+
+  /** A link to another tab: it's shown, and focus moves into it (so
+   * keyboard and screen reader users land there too). */
+  jump(tab: AppState['tab']): void {
+    this.jumped = true
+    this.tab = tab
   }
 
   /** Asks before going ahead: true for the yes button, false for Cancel or Esc. */

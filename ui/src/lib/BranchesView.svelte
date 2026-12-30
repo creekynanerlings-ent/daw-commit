@@ -74,7 +74,9 @@
         <div class="info">
           <div class="name">{b.name} {#if b.current}<span class="tag">current</span>{/if}</div>
           <div class="faint small">
-            {#if b.latest}{title(b.latest.message)} · {ago(b.latest.time, app.now)}{:else}no versions yet{/if}
+            {#if b.latest}{title(b.latest.message)} · {ago(b.latest.time, app.now)}
+              <button class="link" aria-label="See its versions on {b.name} (opens History)" onclick={() => app.openVersion(b.latest!.id)}>See its versions</button>
+            {:else}no versions yet{/if}
           </div>
         </div>
         <div class="actions">
@@ -110,6 +112,17 @@
 {/if}
 
 <style>
+  .link {
+    border: none;
+    background: none;
+    padding: 0;
+    margin-left: 6px;
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-size: inherit;
+  }
+
   .branches {
     display: grid;
     gap: 10px;
