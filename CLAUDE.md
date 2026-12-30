@@ -110,6 +110,9 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
   - Don't add steps that open windows on its screen, which is why
     pluginval runs with `--skip-gui-tests`.
   - Fork pull requests run on Windows only.
+  - `outside-prs.yml` comments on and closes pull requests from anyone who
+    isn't the owner, a member or a collaborator (a solo project; see
+    `.github/CONTRIBUTING.md`).
 - **User-facing text** (the UI, `docs/user-guide.md`, the release notes) is
   for musicians:
   - Use plain words, and the same terms everywhere: version, branch, park,
