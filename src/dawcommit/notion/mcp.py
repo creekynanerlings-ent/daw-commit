@@ -149,6 +149,8 @@ class Mcp(Backend):
                 q["options"] = [n for opts in q["groups"].values() for n in opts]
             elif t in ("select", "multi_select"):
                 q["options"] = [o.get("name") if isinstance(o, dict) else str(o) for o in (p.get("options") or [])]
+                q["colors"] = {o.get("name"): o.get("color") or "default" for o in (p.get("options") or [])
+                               if isinstance(o, dict)}
             props[name] = q
         return {"id": ds, "title": state.get("name", ""), "props": props}
 
@@ -246,6 +248,19 @@ class Mcp(Backend):
         """See Backend."""
         if statements:
             self.call("notion-update-data-source", {"data_source_id": ds, "statements": "; ".join(statements)})
+
+    def add_option(self, ds: str, prop: str, name: str, color: str, schema: dict) -> None:
+        """See Backend. Notion keeps only the options listed, so every one there is listed again, with its colour."""
+        if "," in name:
+            raise NotionError("Notion's option names can't have a comma", "refused")
+        q = schema["props"][prop]
+        opts = list(q.get("options") or [])
+        colors = q.get("colors") or {}
+        listed = ", ".join(f"'{_q(n)}':{colors.get(n) or 'default'}" for n in opts) + (", " if opts else "")
+        new = f"'{_q(name)}':{color}"
+        self.alter(ds, [f'ALTER COLUMN "{prop.replace(chr(34), "")}" SET SELECT({listed}{new})'])
+        q["options"] = [*opts, name]
+        q.setdefault("colors", {})[name] = color
 
     def create_view(self, ds: str, kind: str, name: str, configure: str) -> None:
         """See Backend."""

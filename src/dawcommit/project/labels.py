@@ -130,6 +130,54 @@ class LabelsMixin:
 
         return self._change(ref, fn)
 
+    def rename_tag(self: Repo, ref: str, old: str, new: str) -> tuple[str, dict]:
+        """Renames one tag on one version (the tag keeps its place among the version's tags).
+
+        Returns:
+            The version's id and its labels now.
+
+        Raises:
+            R3VError: the version has no tag old.
+        """
+        o, n = " ".join(old.split()), clean_tag(new)
+
+        def fn(lab: dict) -> None:
+            tags = list(lab.get("tags", []))
+            i = next((k for k, x in enumerate(tags) if x.casefold() == o.casefold()), -1)
+            if i < 0:
+                raise R3VError(f'that version has no tag "{o}"')
+            tags[i] = n
+            lab["tags"] = [x for k, x in enumerate(tags) if k == i or x.casefold() != n.casefold()]
+
+        return self._change(ref, fn)
+
+    def rename_tag_everywhere(self: Repo, old: str, new: str) -> int:
+        """Renames a tag on every version that has it (case ignored).
+
+        Returns:
+            How many versions changed (0: none had it, and nothing is written).
+
+        Raises:
+            LabelsError: labels.json can't be read.
+        """
+        o, n = " ".join(old.split()).casefold(), clean_tag(new)
+        versions = self.labels()
+        count = 0
+        for lab in versions.values():
+            tags = lab.get("tags") or []
+            if not any(t.casefold() == o for t in tags):
+                continue
+            out: list[str] = []
+            for t in tags:
+                t = n if t.casefold() == o else t
+                if t.casefold() not in (x.casefold() for x in out):
+                    out.append(t)
+            lab["tags"] = out
+            count += 1
+        if count:
+            self._save_labels(versions)
+        return count
+
     def tags(self: Repo) -> dict[str, list[str]]:
         """Each tag (as first written) and the versions that have it, newest first."""
         out: dict[str, list[str]] = {}

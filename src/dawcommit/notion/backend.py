@@ -91,6 +91,41 @@ class Backend:
         """Adds a view (board, list, gallery...) to the database the data source is in."""
         raise NotImplementedError
 
+    def add_option(self, ds: str, prop: str, name: str, color: str, schema: dict) -> None:
+        """Adds an option (with a Notion colour) to a select column, keeping the
+        others as they are; schema (the data source's, as read) gets it too."""
+        raise NotImplementedError
+
+
+NOTION_COLORS = ("default", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red")
+
+
+def notion_color(hex: str) -> str:
+    """The nearest of Notion's ten option colours to a colour code ("#ff8a3d": orange)."""
+    import colorsys
+
+    try:
+        r, g, b = (int(hex.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except ValueError:
+        return "default"
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    if s < 0.25 or l > 0.93 or l < 0.08:
+        return "gray"
+    deg = h * 360
+    if deg < 15 or deg >= 345:
+        return "red"
+    if deg < 36:
+        return "brown" if l < 0.38 else "orange"
+    if deg < 66:
+        return "brown" if l < 0.3 else "yellow"
+    if deg < 170:
+        return "green"
+    if deg < 250:
+        return "blue"
+    if deg < 290:
+        return "purple"
+    return "pink"
+
 
 def connect() -> Backend:
     """The backend for this computer's connection.

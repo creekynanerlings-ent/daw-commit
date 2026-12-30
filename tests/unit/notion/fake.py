@@ -89,8 +89,8 @@ def parse_ddl(ddl: str) -> dict:
             opts = re.findall(r"'((?:[^']|'')+)':\w+:(\w+)", args)
             props[name] = status_state(name, [(n.replace("''", "'"), g) for n, g in opts])
         elif t in ("select", "multi_select"):
-            props[name] = {"type": t, "options": [{"name": n.replace("''", "'")}
-                                                   for n in re.findall(r"'((?:[^']|'')+)':\w+", args)]}
+            props[name] = {"type": t, "options": [{"name": n.replace("''", "'"), "color": c}
+                                                   for n, c in re.findall(r"'((?:[^']|'')+)':(\w+)", args)]}
         elif t == "relation":
             props[name] = {"type": "relation", "to": re.findall(r"'([0-9a-f-]+)'", args)[0],
                            "dual": (re.findall(r"DUAL '((?:[^']|'')+)'", args) or [""])[0]}
@@ -116,6 +116,7 @@ class Fake:
         self.fail: dict[str, list] = {}
         self.expire_next = False
         self.ddl: dict[str, str] = {}  # (each database's schema, as sent)
+        self.altered: list[str] = []  # (ALTER COLUMN statements, as sent)
         fake = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -239,6 +240,15 @@ class Fake:
 
     # --- the tools ---
 
+    def _check_selects(self, ds, props: dict) -> None:
+        """As we take the real one to be: a select value that isn't one of its options is refused."""
+        if not ds:
+            return
+        for k, v in props.items():
+            prop = self.store.sources[ds]["props"].get(k) or {}
+            if prop.get("type") == "select" and v is not None and v not in [o["name"] for o in prop.get("options", [])]:
+                raise ValueError(f'"{v}" isn\'t an option of {k}')
+
     def _tool(self, name: str, a: dict) -> str:
         s = self.store
         if name == "notion-get-self":
@@ -298,6 +308,7 @@ class Fake:
                     s.pages[id] = {"ds": None, "props": pg["properties"], "icon": pg.get("icon")}
                 else:
                     ds = parent["data_source_id"]
+                    self._check_selects(ds, pg["properties"])
                     props = {}
                     for k, v in pg["properties"].items():
                         prop = s.sources[ds]["props"].get(k)
@@ -316,6 +327,7 @@ class Fake:
             p = s.pages.get(a["page_id"])
             if p is None:
                 raise ValueError("page not found")
+            self._check_selects(p.get("ds"), a["properties"])
             p["props"].update(a["properties"])
             return json.dumps({"page_id": a["page_id"]})
         if name == "notion-create-comment":
@@ -324,6 +336,13 @@ class Fake:
         if name == "notion-update-data-source":
             d = s.sources[a["data_source_id"]]
             for st in a["statements"].split(";"):
+                alter = re.fullmatch(r'\s*ALTER COLUMN "([^"]+)" SET (SELECT\(.*\))\s*', st)
+                if alter:  # (as the real one: the options listed are all it keeps)
+                    name = alter.group(1)
+                    assert d["props"][name]["type"] == "select", name
+                    self.altered.append(st.strip())
+                    d["props"][name] = {**parse_ddl(f'("{name}" {alter.group(2)})')[name]}
+                    continue
                 m = re.fullmatch(r'\s*ADD COLUMN (.+)', st)
                 assert m, st
                 d["props"].update(parse_ddl("(" + m.group(1) + ")"))

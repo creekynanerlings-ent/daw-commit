@@ -714,7 +714,7 @@ def test_actions_from_the_page(client, proj):
 
 
 def test_appearance_is_kept_for_the_computer(client):
-    assert client.get("/api/settings")[1]["result"] == {"appearance": "dark"}  # (the default, like Live)
+    assert client.get("/api/settings")[1]["result"]["appearance"] == "dark"  # (the default, like Live)
     status, r = client.req("PUT", "/api/settings", {"appearance": "system"})
     assert status == 200 and r["result"]["appearance"] == "system"
     assert client.get("/api/settings")[1]["result"]["appearance"] == "system"

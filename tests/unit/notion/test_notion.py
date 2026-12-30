@@ -101,7 +101,7 @@ def test_music_projects_is_made_when_missing_with_its_columns(connected):
     assert tasks["props"]["Music Project"] == {"type": "relation", "to": got["songs"], "dual": "Studio Tasks"}
     assert set(tasks["props"]) == {"Name", "Assigned To", "Due Date", "Music Project", "Status", "Task Type"}
     assert songs["props"]["Relation"] == {"type": "relation", "to": got["songs"], "dual": ""}  # (a song's album)
-    assert songs["props"]["Genre"]["options"] == [{"name": n} for n in ("Hip-Hop", "Lo-Fi", "Trap", "Chill R&B")]
+    assert [o["name"] for o in songs["props"]["Genre"]["options"]] == ["Hip-Hop", "Lo-Fi", "Trap", "Chill R&B"]
     assert "'Hip-Hop':purple" in connected.ddl["Music Projects & Releases"]  # (the colours as docs/notion-template.md)
     assert "'Song':brown" in connected.ddl["Music Projects & Releases"]
     assert "'Recording':orange" in connected.ddl["Studio Tasks"] and "'Stem':pink" in connected.ddl["Assets & Tools"]
@@ -374,3 +374,80 @@ def test_an_engine_with_its_own_settings_folder_keeps_its_own_key(monkeypatch, t
     a = keys._name()
     monkeypatch.setenv("DCM_CONFIG_DIR", str(tmp_path / "b"))
     assert a.startswith("notion-") and a != keys._name()  # (never the real one: no password prompt)
+
+
+def _task_type(s, song):
+    s.sources[song["tasks"]]["props"]["Task Type"] = {
+        "type": "select", "options": [{"name": n, "color": c} for n, c in
+                                      (("Recording", "orange"), ("Mixing", "blue"), ("Admin", "yellow"))]}
+
+
+def test_a_new_stage_is_added_to_the_task_type_once(song):
+    root, s, fake = song["root"], song["store"], song["fake"]
+    _task_type(s, song)
+    js("stages", "add", "Sound design", "--color", "#3fbf6f")
+    js("task", "stage", "1", "Sound design", folder=root)
+    js("notion", "link", song["page"], folder=root)
+    row = [p for i, p in s.rows(song["tasks"]) if p["Name"] == "Record the bridge"][0]
+    assert row["Task Type"] == "Sound design"
+    opts = {o["name"]: o["color"] for o in s.sources[song["tasks"]]["props"]["Task Type"]["options"]}
+    assert opts == {"Recording": "orange", "Mixing": "blue", "Admin": "yellow", "Sound design": "green"}  # (the others kept)
+    js("task", "--stage", "Sound design", "add", "pads", folder=root)
+    js("notion", "sync", folder=root)
+    assert len(fake.altered) == 1  # (added once)
+
+
+def test_a_renamed_stage_moves_the_songs_tasks_in_notion(song):
+    root, s = song["root"], song["store"]
+    _task_type(s, song)
+    js("task", "stage", "1", "Mixing", folder=root)
+    js("notion", "link", song["page"], folder=root)
+    from dawcommit.server import registry
+
+    registry.add(root)
+    code, r = js("stages", "rename", "Mixing", "Mix down")
+    assert code == 0 and r["result"]["songs"][0]["count"] == 1
+    js("notion", "sync", folder=root)
+    row = [p for i, p in s.rows(song["tasks"]) if p["Name"] == "Record the bridge"][0]
+    assert row["Task Type"] == "Mix down"
+    names = [o["name"] for o in s.sources[song["tasks"]]["props"]["Task Type"]["options"]]
+    assert "Mixing" in names and "Mix down" in names  # (the old option stays, for you to delete there)
+    js("notion", "sync", folder=root)
+    assert {t["text"]: t.get("stage") for t in _tasks(root)}["Record the bridge"] == "Mix down"  # (not changed back)
+
+
+def test_a_stage_notion_wont_take_is_left_out_and_the_rest_syncs(song):
+    root, s = song["root"], song["store"]
+    _task_type(s, song)
+    js("stages", "add", "Bass, drums")  # (Notion's option names can't have a comma)
+    js("task", "stage", "1", "Bass, drums", folder=root)
+    code, r = js("notion", "link", song["page"], folder=root)
+    assert code == 0, r
+    row = [p for i, p in s.rows(song["tasks"]) if p["Name"] == "Record the bridge"][0]
+    assert row.get("Task Type") is None and row["Status"] == "Not started"
+    assert {t["text"]: t.get("stage") for t in _tasks(root)}["Record the bridge"] == "Bass, drums"
+
+
+def test_a_milestone_moves_the_card_where_the_list_says(song):
+    root, s = song["root"], song["store"]
+    js("notion", "link", song["page"], folder=root)
+    js("notion", "set", "--milestones", "on", folder=root)
+    js("commit", "-m", "v1", folder=root)
+    js("milestones", "add", "Vocals done")
+    js("milestones", "status", "Vocals done", "In progress")
+    js("tag", "HEAD", "Vocals done", folder=root)
+    js("notion", "sync", folder=root)
+    assert s.pages[song["page"]]["props"]["Status"] == "In progress"
+    js("milestones", "status", "Mix", "none")  # (the template's Mix -> Mixing, turned off here)
+    js("tag", "HEAD", "Mix", folder=root)
+    js("notion", "sync", folder=root)
+    assert s.pages[song["page"]]["props"]["Status"] == "In progress"
+
+
+def test_a_colour_gets_the_nearest_notion_colour():
+    from dawcommit.notion.backend import notion_color
+
+    got = {c: notion_color(c) for c in ("#ff9a76", "#93b2ff", "#ff7ad9", "#f2c46d", "#b7adc9", "#3fbf6f", "#e5484d",
+                                         "#7a4a1c", "#a678ff", "nope")}
+    assert got == {"#ff9a76": "orange", "#93b2ff": "blue", "#ff7ad9": "pink", "#f2c46d": "yellow", "#b7adc9": "gray",
+                   "#3fbf6f": "green", "#e5484d": "red", "#7a4a1c": "brown", "#a678ff": "purple", "nope": "default"}

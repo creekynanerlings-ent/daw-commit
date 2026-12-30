@@ -240,6 +240,31 @@ def _stage_prop(p: dict, schema: dict) -> str:
     return name if name and schema["props"].get(name, {}).get("type") == "select" else ""
 
 
+def _stage_value(b: Backend, ds: str, tschema: dict, stp: str, stage: str) -> str | None:
+    """The Task Type value to send for a stage: the option as Notion has it
+    (case ignored), added there first (with the nearest Notion colour) when
+    it's new. None when Notion refused to add it: the stage isn't sent."""
+    q = tschema["props"][stp]
+    for o in q.get("options") or []:
+        if o == stage:
+            return o
+    for o in q.get("options") or []:
+        if o.casefold() == stage.casefold():
+            return o
+    if q.get("refused"):
+        return None
+    from ..server import settings
+    from .backend import notion_color
+
+    mine = next((x for x in settings.load()["stages"] if x["name"].casefold() == stage.casefold()), None)
+    try:
+        b.add_option(ds, stp, stage, notion_color(mine["color"]) if mine else "default", tschema)
+    except (NotionError, NotImplementedError):
+        q["refused"] = True  # (once a sync: the rest still goes)
+        return None
+    return stage
+
+
 def _is_done(schema: dict, prop: str, v, done) -> bool:
     s = schema["props"].get(prop, {})
     if s.get("type") == "checkbox":
@@ -380,7 +405,7 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
                         t.pop("done_at", None)
                         t.pop("done_in", None)
                 t["notion_status"] = status
-                if stage is not None and stage != (t.get("notion_stage") or ""):  # (changed in Notion)
+                if stage is not None and stage.casefold() != (t.get("notion_stage") or "").casefold():  # (changed in Notion)
                     if stage:
                         t["stage"] = t["notion_stage"] = stage
                     else:
@@ -427,12 +452,13 @@ def _send(b: Backend, it: dict, d: dict, p: dict, tasks: dict, tschema: dict, sp
         status = done_v if t.get("done") else new_v
         props = {p["tasks"]["title"]: t["text"], sprop: status, p["tasks"]["song"]: [d["song"]]}
         stp = _stage_prop(p, tschema)
-        if stp and t.get("stage"):
-            props[stp] = t["stage"]
+        sv = _stage_value(b, d["tasks"], tschema, stp, t["stage"]) if stp and t.get("stage") else None
+        if sv:
+            props[stp] = sv
         page = b.create_page(d["tasks"], props, tschema, p["tasks"].get("icon", ""))
         t["notion"] = page
         got = {"task": t["id"], "notion": page, "notion_status": status}
-        return {**got, "notion_stage": t["stage"]} if stp and t.get("stage") else got
+        return {**got, "notion_stage": t["stage"]} if sv else got
     if op == "task.status":
         if not t.get("notion"):
             return {}
@@ -447,8 +473,10 @@ def _send(b: Backend, it: dict, d: dict, p: dict, tasks: dict, tschema: dict, sp
         props = {sprop: status, p["tasks"]["title"]: t["text"]}
         stp = _stage_prop(p, tschema)
         if stp and (t.get("stage") or "") != (t.get("notion_stage") or ""):
-            props[stp] = t.get("stage") or None  # (none: cleared there too)
-            keep["notion_stage"] = t.get("stage") or ""
+            sv = _stage_value(b, d["tasks"], tschema, stp, t["stage"]) if t.get("stage") else ""
+            if sv is not None:
+                props[stp] = sv or None  # (none: cleared there too)
+                keep["notion_stage"] = t.get("stage") or ""
         b.update_page(t["notion"], props, tschema)
         return {**keep, "notion_status": status}
     return {}

@@ -167,6 +167,30 @@ class TasksMixin:
             raise R3VError(f"no task {n}: the song has {len(tasks)}" if tasks else "the song has no tasks yet")
         return n - 1
 
+    def rename_stage(self: Repo, old: str, new: str) -> list[tuple[dict, dict]]:
+        """Gives every task with stage old (case ignored) the stage new.
+
+        Returns:
+            Each task changed, as (now, before); [] when none had it (nothing is written).
+
+        Raises:
+            TasksError: tasks.json can't be read.
+        """
+        o, n = " ".join(old.split()).casefold(), clean_stage(new)
+        tasks = self.tasks()
+        changed = []
+        for t in tasks:
+            if (t.get("stage") or "").casefold() == o and o:
+                before = dict(t)
+                if n:
+                    t["stage"] = n
+                else:
+                    t.pop("stage", None)
+                changed.append((t, before))
+        if changed:
+            self._save_tasks(tasks)
+        return changed
+
     def task(self: Repo, op: str, arg: str, fields: dict | None = None) -> tuple[list[dict], dict | None]:
         """Changes the song's tasks: add TEXT, or done/undo/remove a task (by
         number from 1, or id), or edit WHICH TEXT, move WHICH TO (TO: the

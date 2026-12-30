@@ -47,6 +47,7 @@ from . import output as o
 from . import sharing as ev
 from .branching import cmd_branch, cmd_discard, cmd_goto, cmd_merge, cmd_parked, cmd_switch, cmd_undo
 from .labeling import cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_task, cmd_todo, task_json
+from .listscmd import cmd_lists
 from .reading import cmd_check, cmd_diff, cmd_log, cmd_show, cmd_status, cmd_summaries, cmd_verify, not_connected
 from .session import Session
 from .sharing import cmd_action, cmd_data, cmd_deliver
@@ -54,7 +55,7 @@ from .sharing import cmd_action, cmd_data, cmd_deliver
 JSON_COMMANDS = {"status", "log", "commit", "init", "switch", "goto", "parked", "discard", "verify", "branch",
                  "merge", "undo", "diff", "version", "export", "backup", "keep", "show",
                  "check", "tag", "note", "task", "todo", "star", "hide", "restore", "summaries", "data", "action",
-                 "deliver", "notion"}
+                 "deliver", "notion", "milestones", "stages"}
 
 # Commands that read: they never wait for the project's lock.
 READING = {"status", "log", "diff", "verify", "version", "branch-list", "show", "check", "summaries"}
@@ -126,6 +127,16 @@ def build_parser() -> Parser:
     s.add_argument("ref", nargs="?", default="", help="the version (a branch's name: its latest)")
     s.add_argument("name", nargs="*")
     s.add_argument("--remove", action="store_true", help="take the tag off")
+    s.add_argument("--rename", default=None, metavar="NEW", help="rename the tag NAME on this version to NEW")
+    for name, what in (("milestones", "the milestone tags offered in every song"),
+                       ("stages", "the task stages offered in every song")):
+        s = sub.add_parser(name, help=what)
+        s.add_argument("op", nargs="?", default="list",
+                       choices=["list", "add", "rename", "remove", "move", "color", "reset"]
+                       + (["status"] if name == "milestones" else []))
+        s.add_argument("arg", nargs="*")
+        s.add_argument("--color", default="", metavar="#RRGGBB", help="for add: its colour")
+        s.add_argument("--at", type=int, default=0, metavar="N", help="for add: its place, from 1")
     for name, what in (("star", "star a version"), ("hide", "hide a version from the app's history")):
         s = sub.add_parser(name, help=what)
         s.add_argument("ref")
@@ -466,6 +477,7 @@ COMMANDS = {
     "data": cmd_data, "action": cmd_action, "deliver": cmd_deliver,
     "notion": notioncmd.cmd_notion,
     "star": cmd_star, "hide": cmd_hide, "restore": cmd_restore,
+    "milestones": cmd_lists, "stages": cmd_lists,
 }
 
 

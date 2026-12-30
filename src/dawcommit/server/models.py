@@ -125,11 +125,23 @@ class Discard(ProjectBody):
 
 
 class Tag(ProjectBody):
-    """POST /api/tag: a milestone tag on a version (remove: take it off)."""
+    """POST /api/tag: a milestone tag on a version (remove: take it off; rename: rename it on this version)."""
 
     ref: str = required()
     name: str = required()
     remove: bool = False
+    rename: str | None = None
+
+
+class ListChange(Body):
+    """POST /api/lists/{kind}: a change to the milestone or stage list (see dcm milestones)."""
+
+    op: Literal["add", "rename", "remove", "move", "color", "status", "reset"]
+    name: str = ""
+    to: str = ""  # rename: the new name
+    color: str = ""
+    pos: int = 0  # add, move: its place, from 1
+    status: str | None = None  # status: a Notion Status, "" for none, None for the template's own
 
 
 class Mark(ProjectBody):

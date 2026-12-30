@@ -79,6 +79,7 @@ class Rest(Backend):
                 q["options"] = list(opts.values())
             elif t in ("select", "multi_select"):
                 q["options"] = [o["name"] for o in (p.get(t) or {}).get("options", [])]
+                q["colors"] = {o["name"]: o.get("color") or "default" for o in (p.get(t) or {}).get("options", [])}
             props[name] = q
         return {"id": ds, "title": _text(j.get("title")), "props": props}
 
@@ -108,6 +109,18 @@ class Rest(Backend):
     def update_page(self, page: str, props: dict, schema: dict) -> None:
         """See Backend."""
         self._call("PATCH", f"/v1/pages/{page}", {"properties": _write(props, schema)})
+
+    def add_option(self, ds: str, prop: str, name: str, color: str, schema: dict) -> None:
+        """See Backend (the options there are listed again, so none is lost)."""
+        if "," in name:
+            raise NotionError("Notion's option names can't have a comma", "refused")
+        q = schema["props"][prop]
+        opts = list(q.get("options") or [])
+        colors = q.get("colors") or {}
+        listed = [{"name": n, "color": colors.get(n) or "default"} for n in opts] + [{"name": name, "color": color}]
+        self._call("PATCH", f"/v1/data_sources/{ds}", {"properties": {prop: {"select": {"options": listed}}}})
+        q["options"] = [*opts, name]
+        q.setdefault("colors", {})[name] = color
 
     def comment(self, page: str, text: str) -> None:
         """See Backend."""

@@ -31,6 +31,8 @@ ACTIONS = {
     "task-move": ["task", "move", "3", "1"],
     "task-stage": ["task", "stage", "2", "Mixing"],
     "notion-task": ["task", "add", "new bridge"],  # (the song linked to Notion: the task is queued to go too)
+    "rename-milestone": ["milestones", "rename", "Master", "Final"],  # (in every song on the list)
+    "rename-stage": ["stages", "rename", "Mixing", "Mix down"],
 }
 
 MOST = 30  # points tried per action (all with DCM_STRESS=full)
@@ -52,6 +54,8 @@ def _prepare(template, root, action):
     if action in ("task-move", "task-stage"):
         for t in ("one", "two", "three"):
             must(p, "task", "add", t)
+    if action.startswith("rename-"):
+        project.listed_with_labels(p)
     return p
 
 
@@ -102,6 +106,8 @@ def _after(p, action):
         sync.queue(r, "comment", version="", title="after")  # (the queue can be added to)
         must(p, "task", "add", "vocals")
         assert len(project.notion_queue(p)) >= 2
+    elif action.startswith("rename-"):  # (the songs first, then the list: renaming again finishes it)
+        project.renamed_or_not(p, action)
     elif action == "summaries":  # (only a cache: a broken one is made again)
         must(p, "summaries")
         assert must(p, "summaries")["result"]["summarized"] == 0

@@ -26,6 +26,8 @@ ACTIONS = {
     "task-move": ["task", "move", "3", "1"],
     "task-stage": ["task", "stage", "2", "Mixing"],
     "notion-task": ["task", "add", "new bridge"],  # (the song linked to Notion: the task is queued to go too)
+    "rename-milestone": ["milestones", "rename", "Master", "Final"],  # (in every song on the list)
+    "rename-stage": ["stages", "rename", "Mixing", "Mix down"],
 }
 
 MOST = 30
@@ -56,6 +58,8 @@ def _setup(p: str, action: str) -> str:
     if action in ("task-move", "task-stage"):
         for t in ("one", "two", "three"):
             must(p, "task", "add", t)
+    if action.startswith("rename-"):
+        project.listed_with_labels(p)
     return p
 
 
@@ -82,6 +86,11 @@ def test_disk_full_part_way(template, tmp_path, action):
         assert "No space left" in r["error"]["message"] or r["error"]["code"] in ("disk_full", "not_enough_space"), \
             (where, r)  # ...and why
         assert _leftovers(root) == [], (where, _leftovers(root))
+        if action.startswith("rename-"):  # (the list as it was; the song renamed or not, never half)
+            check_sound(p)
+            project.renamed_or_not(p, action, list_kept=True)  # (and with room again, renaming again finishes it)
+            check_sound(p)
+            continue
         if action in ("task-move", "task-stage"):  # (the list as it was: nothing lost or half-changed)
             tasks = must(p, "task")["result"]["tasks"]
             assert [t["text"] for t in tasks] == ["one", "two", "three"] and not any(t.get("stage") for t in tasks), \

@@ -348,6 +348,11 @@ def on_tagged(r: Repo, tag: str) -> None:
     except R3VError:
         return
     col = next((v for k, v in p.get("milestones", {}).items() if k.casefold() == tag.casefold()), None)
+    from ..server import settings
+
+    mine = next((m for m in settings.load()["milestones"] if m["name"].casefold() == tag.casefold()), None)
+    if mine is not None and "status" in mine:  # (chosen in the Milestones list: it wins, "" for none)
+        col = mine["status"] or None
     if col:
         _queue(r, "song.status", status=col)
 

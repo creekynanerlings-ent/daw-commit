@@ -4,7 +4,8 @@ tasks (.r3v/tasks.json; see project/tasks.py)."""
 
 from __future__ import annotations
 
-from ..project.labels import SUGGESTED_TAGS, clean_tag
+from ..project.labels import clean_tag
+from ..server import settings
 from ..store.manifest import short
 from . import output as o
 from . import sharing as ev
@@ -49,7 +50,8 @@ def cmd_tag(args, out: o.Out) -> int:
     if not args.ref:
         with Session(args, out, False, "tag") as r:
             tags = r.tags()
-            res = {"tags": [{"name": t, "versions": ids} for t, ids in tags.items()], "suggested": SUGGESTED_TAGS}
+            res: dict = {"tags": [{"name": t, "versions": ids} for t, ids in tags.items()],
+                   "suggested": [m["name"] for m in settings.load()["milestones"]]}
 
             def text():
                 if not tags:
@@ -61,6 +63,11 @@ def cmd_tag(args, out: o.Out) -> int:
         return 0
     if not name:
         raise o.usage('usage: dcm tag <version> <name>, e.g. dcm tag HEAD "Sent to label"')
+    if args.rename is not None:
+        with Session(args, out, True, "tag") as r:
+            id, lab = r.rename_tag(args.ref, name, args.rename)
+            out.result("tag", {"version": id, **labels_json(lab)}, lambda: _text(out, id, lab))
+        return 0
     with Session(args, out, True, "tag") as r:
         id, lab = r.tag(args.ref, name, args.remove)
         res = {"version": id, **labels_json(lab)}

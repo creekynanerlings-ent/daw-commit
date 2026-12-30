@@ -29,7 +29,7 @@ import sys
 import time
 import webbrowser
 from importlib import resources
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -375,13 +375,35 @@ def create_app(api: API) -> FastAPI:
 
     @app.get("/api/settings")
     def get_settings() -> Response:
-        """The window's settings for this computer (appearance)."""
+        """The window's settings for this computer (appearance, the milestone and stage lists)."""
         return _ok(settings.load())
 
     @app.put("/api/settings")
     def put_settings(body: m.Settings) -> Response:
         """Changes the window's settings for this computer."""
         return _ok(settings.save(**body.model_dump(exclude_none=True)))
+
+    @app.post("/api/lists/{kind}")
+    def change_list(kind: Literal["milestones", "stages"], body: m.ListChange) -> Response:
+        """dcm milestones / dcm stages: a change to a list every song shares
+        (a rename renames it in every listed song too)."""
+        a = body
+        if a.op == "add":
+            args = ["add", *(["--color", a.color] if a.color else []), *(["--at", str(a.pos)] if a.pos else []),
+                    "--", a.name]
+        elif a.op == "rename":
+            args = ["rename", "--", a.name, a.to]
+        elif a.op == "move":
+            args = ["move", "--", a.name, str(a.pos)]
+        elif a.op == "color":
+            args = ["color", "--", a.name, a.color]
+        elif a.op == "status":
+            args = ["status", "--", a.name, "auto" if a.status is None else (a.status or "none")]
+        elif a.op == "remove":
+            args = ["remove", "--", a.name]
+        else:
+            args = ["reset"]
+        return _ran(run_cli([kind, *args])[1])
 
     @app.get("/api/projects")
     def projects() -> Response:
@@ -570,6 +592,8 @@ def create_app(api: API) -> FastAPI:
         """dcm tag: a milestone tag on a version, or taken off."""
         project = _project(body.project)
         # (text from the page goes after "--": one starting with "-" is never taken for an option)
+        if body.rename is not None:
+            return _cli(project, "tag", "--rename", body.rename, "--", body.ref, body.name)
         return _cli(project, "tag", *(["--remove"] if body.remove else []), "--", body.ref, body.name)
 
     @app.post("/api/star")
