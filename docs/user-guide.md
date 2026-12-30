@@ -87,8 +87,8 @@ This guide has four parts:
   both kinds of Mac.
 - The installer file, from the
   [Releases page](https://github.com/creekynanerlings-ent/daw-commit/releases):
-  - Mac: **DAW Commit 0.3.0.pkg**
-  - Windows: **DAW Commit 0.3.0 Setup.exe**
+  - Mac: **DAW Commit 0.3.1.pkg**
+  - Windows: **DAW Commit 0.3.1 Setup.exe**
 - A song saved as a **Live project**: a folder with your `.als` file and a
   folder called **Ableton Project Info** inside it. Live makes this folder
   the first time you save a song, so if you've saved your song once, you
@@ -98,7 +98,7 @@ This guide has four parts:
 
 Before you start, **quit Ableton Live**.
 
-1. Double-click `DAW Commit 0.3.0.pkg`.
+1. Double-click `DAW Commit 0.3.1.pkg`.
 2. If your Mac says the installer **"can't be opened"** or is from an
    **"unidentified developer"**: this is expected, because the installer
    isn't signed yet. To open it:
@@ -119,7 +119,7 @@ to install.
 
 Before you start, **close Ableton Live**.
 
-1. Double-click `DAW Commit 0.3.0 Setup.exe`.
+1. Double-click `DAW Commit 0.3.1 Setup.exe`.
 2. If Windows shows **"Windows protected your PC"**: click **More info**,
    then **Run anyway**. This appears because the installer isn't signed
    yet.
@@ -1047,6 +1047,15 @@ usual.
 
 The plugin is restarting its engine. Wait a few seconds. **If it stays**,
 close the plugin window and open it again.
+
+### "This project's history names a file outside the project"
+
+You went back to a version, switched to it, or backed it up, and its
+records name a file outside the song's folder. DAW Commit never saves
+versions like that itself, so the project's hidden **.r3v** folder was
+probably changed on purpose, for example in a project someone sent you.
+Nothing was written. Don't go back to that project's versions, and ask the
+person who sent it where it came from.
 
 ### "A switch that stopped half-way was put back"
 
