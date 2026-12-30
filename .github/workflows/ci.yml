@@ -22,6 +22,10 @@ on:
       - "LICENSE"
       - "NOTICE"
 
+# Every job only reads the repo (and uploads artifacts, which needs no token).
+permissions:
+  contents: read
+
 jobs:
   test:
     strategy:

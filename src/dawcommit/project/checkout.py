@@ -18,7 +18,7 @@ from ..store.manifest import FileEntry, Manifest
 from ..store.store import hash_file, sync_dir, sync_file, write_atomic
 from ..store.store import remove as store_remove
 from .index import Index
-from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, now_rfc3339, short
+from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, join_inside, now_rfc3339, short
 
 if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
@@ -545,13 +545,13 @@ class CheckoutMixin:
                 progress(done[0])
 
         for f in m.files or []:
-            self.export_object(f.hash, os.path.join(dir, *f.path.split("/")))
+            self.export_object(f.hash, join_inside(dir, f.path))
             copied(f.size)
         external = {e.path: e for e in m.external or []}
         imported: dict[str, str] = {}
         for f in m.files or []:
             if is_set(f.path):
-                self._relink_export(os.path.join(dir, *f.path.split("/")), dir, external, imported, copied)
+                self._relink_export(join_inside(dir, f.path), dir, external, imported, copied)
         return m
 
     def _relink_export(self: Repo, abs: str, dir: str, external: dict[str, FileEntry], imported: dict[str, str],

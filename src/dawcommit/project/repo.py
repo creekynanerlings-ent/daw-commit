@@ -126,6 +126,47 @@ class Busy(R3VError):
             super().__init__("another R3V window or command is working on this project; try again when it's done")
 
 
+class UnsafePath(R3VError):
+    """A version names a file outside its project (``..``, an absolute path,
+    a drive): only a crafted project does that, so nothing is written."""
+    code = "unsafe_path"
+
+    def __init__(self, rel: str) -> None:
+        super().__init__(f"this project's history names a file outside the project ({rel!r}): "
+                         "nothing was written. The project may have been changed on purpose: "
+                         "don't go back to its versions, and ask where it came from")
+
+
+def join_inside(base: str, rel: str) -> str:
+    """A slash-separated relative path from a project's records, joined to base,
+    refused when it would lead outside base.
+
+    Stored paths come from the ``.r3v`` folder, which a project sent by
+    someone else could have crafted, so none is trusted to stay inside.
+
+    Args:
+        base: The folder the path is relative to (the project, or a backup).
+        rel: The stored path, e.g. ``Samples/Recorded/take 1.wav``.
+
+    Returns:
+        The OS path inside base.
+
+    Raises:
+        UnsafePath: rel has a ``.`` or ``..`` part, an empty part, a part
+            that is a path on its own on this system (a ``\\`` or a drive on
+            Windows), or otherwise leads outside base.
+    """
+    parts = rel.split("/")
+    bad = ("\\", ":") if os.name == "nt" else ()
+    if not rel or any(p in ("", ".", "..") or "\0" in p or any(c in p for c in bad) for p in parts):
+        raise UnsafePath(rel)
+    root = os.path.normpath(os.path.abspath(base))
+    path = os.path.normpath(os.path.join(root, *parts))
+    if os.path.commonpath([os.path.normcase(root), os.path.normcase(path)]) != os.path.normcase(root) or path == root:
+        raise UnsafePath(rel)
+    return path
+
+
 class FilesInUse(R3VError):
     """Files another program has open, so they can't be read or replaced.
 
@@ -399,8 +440,9 @@ class _Base:
         write_atomic(os.path.join(self.dir, "config.json"), self.config.encode())
 
     def abs(self, rel: str) -> str:
-        """A slash-separated project-relative path as an OS path."""
-        return os.path.join(self.root, *rel.split("/"))
+        """A slash-separated project-relative path as an OS path, never outside
+        the project (see join_inside)."""
+        return join_inside(self.root, rel)
 
     # --- identity ---
 

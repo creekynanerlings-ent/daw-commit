@@ -7,6 +7,10 @@ name: installers
 on:
   workflow_call:
 
+# It only reads the repo and uploads artifacts.
+permissions:
+  contents: read
+
 jobs:
   build:
     strategy:

@@ -63,8 +63,10 @@ def parse_tree(hash: str, data: bytes) -> list[TreeEntry]:
             parts = line.split(" ", 3)
             if len(parts) == 4 and _is_size(parts[2]):
                 e = TreeEntry(name=parts[3], dir=False, hash=parts[1], size=int(parts[2]))
-        # a name is one path part: never empty, never with a /
-        if e is None or e.name == "" or "/" in e.name or not valid_hash(e.hash):
+        # a name is one path part: never empty, never with a /, never . or ..
+        # (R3V never writes those; a crafted tree could, to reach outside the
+        # project: see join_inside for the rest)
+        if e is None or e.name in ("", ".", "..") or "/" in e.name or "\0" in e.name or not valid_hash(e.hash):
             raise ValueError(f"tree {short(hash)}: bad line {line!r}")
         out.append(e)
     return out
