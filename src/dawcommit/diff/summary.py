@@ -3,7 +3,10 @@
 Built from the same set diffs ``dcm show`` lists, biggest first:
 "Tempo 120 → 124 BPM, Bass down 14 dB, new track “Vocal chop”". At most
 MAX_PARTS parts are named; the rest are counted ("and 3 more changes").
-A plugin re-saving its own state (noise) is left out.
+A plugin re-saving its own state (noise) is left out. What a newer Live
+changes by itself when it re-saves a set (a whole set-wide part, a device's
+unnamed values, a clip's internal elements) is named only after what the
+musician changed, however R3V weighs it.
 """
 
 from __future__ import annotations
@@ -15,6 +18,17 @@ from .diff import SetDiff, TrackChange
 from .weight import _RANK, ARRANGEMENT, MIX, NOISE, SOUND, TIDY, detail_weight
 
 MAX_PARTS = 3
+
+# The set-wide parts R3V compares whole, as Live calls them, and how much
+# each says here: only scenes are music; the rest change whole when Live
+# re-saves, without saying what (R3V's own weights are kept for dcm diff).
+_SECTIONS = {"main": ("main track", TIDY), "transport": ("transport", TIDY), "locators": ("locators", TIDY),
+             "scenes": ("scenes", ARRANGEMENT), "grooves": ("groove pool", TIDY),
+             "sends_pre": ("send settings", TIDY)}
+
+# The clip parts a musician changes (diff.CLIP_PARTS); any other element
+# (AutomationEnvelopesListWrapper, SampleRef...) is Live's own bookkeeping.
+_CLIP_PARTS = {"notes", "fades", "loop", "warp markers", "clip envelopes", "name", "color"}
 
 SAMPLE_EXTS = (".wav", ".aif", ".aiff", ".mp3", ".flac", ".ogg", ".m4a")
 
@@ -61,7 +75,9 @@ def _track_parts(tc: TrackChange) -> list[_Part]:
         return [_Part(f"removed track “{name}”", ARRANGEMENT)]
     parts: list[_Part] = []
     clips = {"+": 0, "-": 0, "~": 0}
+    resaved_clips = 0  # changed only in Live's own elements
     devices_changed: list[str] = []
+    devices_resaved: list[str] = []  # only unnamed values changed
     for d in tc.details:
         w = detail_weight(d)
         if w == NOISE:
@@ -80,8 +96,11 @@ def _track_parts(tc: TrackChange) -> list[_Part]:
             parts.append(_Part(f"{device_name(d[len('- device '):])} off {name}", SOUND))
         elif d.startswith("~ device "):
             dev = device_name(d[len("~ device "):].partition(": ")[0])
-            if dev not in devices_changed:
-                devices_changed.append(dev)
+            into = devices_resaved if d.endswith(" internal value(s) changed") else devices_changed
+            if dev not in into:
+                into.append(dev)
+        elif d.startswith("~ clip ") and w != TIDY and not _musical_clip_change(d):
+            resaved_clips += 1
         elif d.startswith(("+ clip ", "- clip ", "~ clip ")):
             if w != TIDY:
                 clips[d[0]] += 1
@@ -90,6 +109,9 @@ def _track_parts(tc: TrackChange) -> list[_Part]:
             parts.append(_Part(f"renamed “{old.strip(chr(34))}” to “{new.strip(chr(34))}”", TIDY))
     for dev in devices_changed:
         parts.append(_Part(f"{dev} on {name} tweaked", SOUND))
+    for dev in devices_resaved:
+        if dev not in devices_changed:
+            parts.append(_Part(f"{dev} on {name} tweaked", TIDY))
     n_clips = sum(clips.values())
     if n_clips:
         if clips["+"] == n_clips:
@@ -97,7 +119,17 @@ def _track_parts(tc: TrackChange) -> list[_Part]:
         else:
             what = "1 clip changed" if n_clips == 1 else f"{n_clips} clips changed"
         parts.append(_Part(f"{name}: {what}", ARRANGEMENT))
+    elif resaved_clips:
+        what = "1 clip changed" if resaved_clips == 1 else f"{resaved_clips} clips changed"
+        parts.append(_Part(f"{name}: {what}", TIDY))
     return parts
+
+
+def _musical_clip_change(d: str) -> bool:
+    """Whether a "~ clip" line names a part a musician changes (notes, loop,
+    warp markers...), not only Live's own elements."""
+    what = d[d.rfind(": ") + 2 :].removesuffix(" changed")
+    return any(p in _CLIP_PARTS for p in what.split(", "))
 
 
 def _global_parts(lines: list[str]) -> list[_Part]:
@@ -112,7 +144,8 @@ def _global_parts(lines: list[str]) -> list[_Part]:
             parts.append(_Part("main track automation changed", MIX))
         elif g.endswith(" changed"):
             sec = g.removesuffix(" changed")
-            parts.append(_Part(f"{sec} changed", TIDY if sec in ("Locators",) else ARRANGEMENT))
+            text, weight = _SECTIONS.get(sec, (sec, ARRANGEMENT))
+            parts.append(_Part(f"{text} changed", weight))
     return parts
 
 

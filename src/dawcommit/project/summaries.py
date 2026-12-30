@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from . import Repo
 
 SUMMARIES_FILE = "summaries.json"
-FORMAT = 2
+FORMAT = 3  # (raised whenever summarize() words things differently: old caches are worked out again)
 
 BATCH_SECONDS = 2.0  # work out summaries for this long, then save them together
 SETS_KEPT = 4  # parsed sets kept while summarizing (a version's set is the next one's older side)
