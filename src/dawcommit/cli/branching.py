@@ -9,6 +9,7 @@ from ..project import Repo
 from ..store import manifest as mf
 from ..store.manifest import short
 from . import output as o
+from . import sharing as ev
 from .session import Session, guard_live, merge_options
 
 
@@ -206,6 +207,8 @@ def cmd_merge(args, out: o.Out) -> int:
                 out.text("  " + l)
 
         out.result("merge", res, text)
+        if res.get("saved"):
+            ev.saved(r, "merge", res["saved"]["id"])
     return 0
 
 
@@ -251,6 +254,7 @@ def cmd_undo(args, out: o.Out) -> int:
                 out.text("  " + l)
 
         out.result("undo", res, text)
+        ev.saved(r, "undo", res["saved"]["id"])
     return 0
 
 

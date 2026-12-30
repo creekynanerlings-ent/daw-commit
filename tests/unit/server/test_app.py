@@ -611,7 +611,7 @@ def test_slow_commands_dont_hold_up_others(client, proj, monkeypatch):
 
 def test_tags_notes_and_todos(client, proj):
     status, r = client.post("/api/commit", {"project": proj, "message": "First", "next": "-3 dB on the kick"})
-    assert status == 200 and r["result"]["saved"]["todos"] == [{"text": "-3 dB on the kick", "done": False}]
+    assert status == 200 and r["result"]["task"]["text"] == "-3 dB on the kick"
     # (text starting with "-" is text, not an option)
     status, r = client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "--remove"})
     assert status == 200 and r["result"]["tags"] == ["--remove"]
@@ -620,15 +620,22 @@ def test_tags_notes_and_todos(client, proj):
     client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": "Demo"})
     status, r = client.post("/api/note", {"project": proj, "ref": "Demo", "text": "- kick too loud\nsecond line"})
     assert status == 200 and r["result"]["note"] == "- kick too loud\nsecond line"
-    status, r = client.post("/api/todo", {"project": proj, "ref": "HEAD", "op": "done", "arg": "1"})
-    assert status == 200 and r["result"]["todos"][0]["done"] is True
+    status, r = client.post("/api/task", {"project": proj, "op": "done", "arg": "1"})
+    assert status == 200 and r["result"]["tasks"][0]["done"] is True
+    status, r = client.post("/api/task", {"project": proj, "op": "add", "arg": "--remove the click"})
+    assert status == 200 and r["result"]["task"]["text"] == "--remove the click"
+    status, r = client.post("/api/task", {"project": proj, "op": "edit", "arg": r["result"]["task"]["id"],
+                                          "text": "-remove the click at 1:02"})
+    assert status == 200 and r["result"]["task"]["text"] == "-remove the click at 1:02"
+    status, r = client.get("/api/tasks", project=proj)
+    assert [t["text"] for t in r["result"]["tasks"]] == ["-3 dB on the kick", "-remove the click at 1:02"]
     status, r = client.get("/api/tags", project=proj)
     assert [t["name"] for t in r["result"]["tags"]] == ["Demo"] and "Master" in r["result"]["suggested"]
     status, r = client.get("/api/log", project=proj, tag="Demo")
     assert [v["note"] for v in r["result"]["versions"]] == ["- kick too loud\nsecond line"]
     status, r = client.post("/api/note", {"project": proj, "ref": "HEAD", "text": "  "})
     assert status == 200 and "note" not in r["result"]
-    status, r = client.post("/api/todo", {"project": proj, "ref": "HEAD", "op": "explode", "arg": "1"})
+    status, r = client.post("/api/task", {"project": proj, "op": "explode", "arg": "1"})
     assert status == 400
     status, r = client.post("/api/tag", {"project": proj, "ref": "HEAD", "name": ""})
     assert status == 400
@@ -675,3 +682,60 @@ def test_history_starts_the_summaries_filling(client, proj):
         _, r = client.get("/api/log", project=proj)
     _, r = client.get("/api/log", project=proj, search="file changed")
     assert [v["message"] for v in r["result"]["versions"]] == ["three"]
+
+
+def test_song_data_and_its_files(client, proj, monkeypatch, tmp_path):
+    client.post("/api/commit", {"project": proj, "message": "First", "next": "new bridge"})
+    status, r = client.get("/api/data", project=proj)
+    assert status == 200 and r["result"]["format"] == "daw-commit/1" and r["result"]["tasks"][0]["text"] == "new bridge"
+    status, r = client.get("/api/data", project=proj, format="csv", table="tasks")
+    assert status == 200 and r["result"]["text"].startswith("id,text,done")
+    status, r = client.get("/api/data", project=proj, format="xml")
+    assert status == 400
+    monkeypatch.setenv("HOME", str(tmp_path))  # (the Downloads folder: this test's own)
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    (tmp_path / "Downloads").mkdir()
+    paths = [client.post("/api/data/save", {"project": proj, "format": "csv"})[1]["result"]["written"] for _ in range(2)]
+    assert [os.path.basename(p) for p in paths] == ["Song - versions.csv", "Song - versions (2).csv"]
+    assert all(os.path.dirname(p) == str(tmp_path / "Downloads") for p in paths)
+
+
+def test_actions_from_the_page(client, proj):
+    status, r = client.get("/api/actions", project=proj)
+    assert status == 200 and r["result"]["actions"] == [] and "version.saved" in r["result"]["events"]
+    status, r = client.post("/api/action", {"project": proj, "op": "add", "on": ["task.added"],
+                                            "webhook": "https://example.invalid/hook", "name": "-zap"})
+    assert status == 200 and r["result"]["action"]["name"] == "-zap"
+    id = r["result"]["action"]["id"]
+    status, r = client.post("/api/action", {"project": proj, "op": "remove", "id": id})
+    assert status == 200 and r["result"]["removed"] == id
+    status, r = client.post("/api/action", {"project": proj, "op": "add", "on": [], "webhook": "https://x"})
+    assert status != 200
+
+
+def test_appearance_is_kept_for_the_computer(client):
+    assert client.get("/api/settings")[1]["result"]["appearance"] == "dark"  # (the default, like Live)
+    status, r = client.req("PUT", "/api/settings", {"appearance": "system"})
+    assert status == 200 and r["result"]["appearance"] == "system"
+    assert client.get("/api/settings")[1]["result"]["appearance"] == "system"
+    status, r = client.req("PUT", "/api/settings", {"appearance": "pink"})
+    assert status == 400
+
+
+def test_a_task_can_be_moved_and_given_a_stage(client, proj):
+    for t in ("one", "two"):
+        client.post("/api/task", {"project": proj, "op": "add", "arg": t})
+    status, r = client.post("/api/task", {"project": proj, "op": "add", "arg": "three", "stage": "Mixing"})
+    assert status == 200 and r["result"]["task"]["stage"] == "Mixing"
+    status, r = client.post("/api/task", {"project": proj, "op": "move", "arg": "3", "text": "1"})
+    assert [t["text"] for t in r["result"]["tasks"]] == ["three", "one", "two"]
+    status, r = client.post("/api/task", {"project": proj, "op": "stage", "arg": "1", "text": ""})
+    assert status == 200 and "stage" not in r["result"]["task"]
+
+
+def test_the_page_comes_with_its_appearance(client, monkeypatch, tmp_path):
+    (tmp_path / "index.html").write_text("<!doctype html><html lang=en><body></body></html>")
+    monkeypatch.setattr(appmod, "web_root", lambda: str(tmp_path))
+    client.req("PUT", "/api/settings", {"appearance": "light"})
+    status, body = client.req("GET", "/")
+    assert 'data-theme="light"' in str(body)

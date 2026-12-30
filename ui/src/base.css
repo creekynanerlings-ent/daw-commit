@@ -127,3 +127,10 @@ code,
   border-radius: 10px;
   border: 2px solid var(--bg);
 }
+
+/* A task's stage colour (chips, the filter): --c. */
+.stage-recording { --c: var(--stage-recording); }
+.stage-editing { --c: var(--stage-editing); }
+.stage-mixing { --c: var(--stage-mixing); }
+.stage-mastering { --c: var(--stage-mastering); }
+.stage-admin { --c: var(--stage-admin); }

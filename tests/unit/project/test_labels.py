@@ -1,4 +1,4 @@
-"""Milestone tags, notes and to-dos (project/labels.py)."""
+"""Milestone tags, notes and marks (project/labels.py)."""
 
 from __future__ import annotations
 
@@ -55,19 +55,10 @@ def test_tag_names_are_checked(repo, two):
             repo.tag(two[1], bad)
 
 
-def test_notes_and_todos(repo, two):
+def test_notes(repo, two):
     _, b = two
-    repo.set_note(b, "kick too loud\n")
-    repo.todo(b, "add", "new bridge")
-    repo.todo(b, "add", "check the low end")
-    repo.todo(b, "done", "1")
-    _, lab = repo.todo(b, "remove", "2")
-    assert lab == {"note": "kick too loud", "todos": [{"text": "new bridge", "done": True}]}
-    _, lab = repo.todo(b, "undone", "1")
-    assert lab["todos"][0]["done"] is False
-    for op, arg in (("done", "3"), ("done", "x"), ("add", "  ")):
-        with pytest.raises(R3VError):
-            repo.todo(b, op, arg)
+    _, lab = repo.set_note(b, "kick too loud\n")
+    assert lab == {"note": "kick too loud"}
     _, lab = repo.set_note(b, "")
     assert "note" not in lab
 

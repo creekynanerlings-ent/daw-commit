@@ -29,7 +29,7 @@ import sys
 import time
 import webbrowser
 from importlib import resources
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -40,7 +40,7 @@ from .. import __version__
 from ..cli import main as climain
 from ..platform import livecheck, opening
 from ..project import R3VError, Repo
-from . import backupjobs, enginefile, livehandoff, registry, summaryfill
+from . import backupjobs, enginefile, livehandoff, registry, settings, summaryfill
 from . import models as m
 
 if TYPE_CHECKING:
@@ -49,7 +49,8 @@ if TYPE_CHECKING:
 log = logging.getLogger("dawcommit.server")
 
 HTTP_STATUS = {"usage": 400, "not_a_project": 404, "merge_conflict": 409, "set_open_in_live": 423,
-               "project_busy": 503}
+               "project_busy": 503, "notion_refused": 400, "notion_not_found": 404, "notion_signed_out": 409,
+               "notion_offline": 502, "notion_answer": 502, "notion_rate_limited": 503}
 
 MAX_BODY = 1 << 20
 
@@ -99,6 +100,7 @@ class API:
         self.last_request = time.monotonic()
         self.active = 0  # requests being answered now (the summaries filler waits for none)
         self.filler = summaryfill.Filler(lambda: self.active) if fill_summaries else None
+        self.notion_pending: dict | None = None  # (a Connect with Notion under way: its PKCE verifier, only here)
 
     def busy(self) -> bool:
         """Work still running (a backup copying, Live handing a set over):
@@ -371,6 +373,38 @@ def create_app(api: API) -> FastAPI:
         """This program's version and platform."""
         return _ok({"version": __version__, "platform": sys.platform})
 
+    @app.get("/api/settings")
+    def get_settings() -> Response:
+        """The window's settings for this computer (appearance, the milestone and stage lists)."""
+        return _ok(settings.load())
+
+    @app.put("/api/settings")
+    def put_settings(body: m.Settings) -> Response:
+        """Changes the window's settings for this computer."""
+        return _ok(settings.save(**body.model_dump(exclude_none=True)))
+
+    @app.post("/api/lists/{kind}")
+    def change_list(kind: Literal["milestones", "stages"], body: m.ListChange) -> Response:
+        """dcm milestones / dcm stages: a change to a list every song shares
+        (a rename renames it in every listed song too)."""
+        a = body
+        if a.op == "add":
+            args = ["add", *(["--color", a.color] if a.color else []), *(["--at", str(a.pos)] if a.pos else []),
+                    "--", a.name]
+        elif a.op == "rename":
+            args = ["rename", "--", a.name, a.to]
+        elif a.op == "move":
+            args = ["move", "--", a.name, str(a.pos)]
+        elif a.op == "color":
+            args = ["color", "--", a.name, a.color]
+        elif a.op == "status":
+            args = ["status", "--", a.name, "auto" if a.status is None else (a.status or "none")]
+        elif a.op == "remove":
+            args = ["remove", "--", a.name]
+        else:
+            args = ["reset"]
+        return _ran(run_cli([kind, *args])[1])
+
     @app.get("/api/projects")
     def projects() -> Response:
         """The projects listed in the app, with their state."""
@@ -467,7 +501,7 @@ def create_app(api: API) -> FastAPI:
     def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "", tag: str = "",
              search: str = "", since: str = "", until: str = "", starred: bool = False) -> Response:
         """dcm log: the versions (n: how many; all: of every branch; or of one branch; tag: only those with it;
-        search: whose words, notes, tags, to-dos or summary have this text; since/until: YYYY-MM-DD; starred)."""
+        search: whose words, notes, tags, ticked tasks or summary have this text; since/until: YYYY-MM-DD; starred)."""
         # (text from the page as --opt=value: one starting with "-" is never taken for an option)
         args = ["log", *(["-n", str(n)] if n else []), *(["--all"] if all else []), *([f"--tag={tag}"] if tag else []),
                 *([f"--search={search}"] if search else []), *([f"--since={since}"] if since else []),
@@ -509,6 +543,24 @@ def create_app(api: API) -> FastAPI:
         """dcm log --file: the versions that changed one file."""
         return _cli(_project(project), "log", "--file", file)
 
+    @app.get("/api/tasks")
+    def tasks(project: str = "") -> Response:
+        """dcm task list: the song's tasks, the same on every branch."""
+        return _cli(_project(project), "task", "list")
+
+    @app.get("/api/data")
+    def data(project: str = "", format: str = "json", table: str = "versions") -> Response:
+        """dcm data: the song's information in the published format (docs/data-format.md);
+        for csv and markdown, as {"format", "text"}."""
+        if format not in ("json", "csv", "markdown") or table not in ("versions", "tasks"):
+            return _answer(400, _error("usage", "format: json, csv or markdown; table: versions or tasks"))
+        return _cli(_project(project), "data", f"--format={format}", f"--table={table}")
+
+    @app.get("/api/actions")
+    def actions_(project: str = "") -> Response:
+        """dcm action: what runs when something happens in this project, the events, and the recent log."""
+        return _cli(_project(project), "action")
+
     @app.get("/api/tags")
     def tags(project: str = "") -> Response:
         """dcm tag: the milestone tags, and the ones the app suggests."""
@@ -540,6 +592,8 @@ def create_app(api: API) -> FastAPI:
         """dcm tag: a milestone tag on a version, or taken off."""
         project = _project(body.project)
         # (text from the page goes after "--": one starting with "-" is never taken for an option)
+        if body.rename is not None:
+            return _cli(project, "tag", "--rename", body.rename, "--", body.ref, body.name)
         return _cli(project, "tag", *(["--remove"] if body.remove else []), "--", body.ref, body.name)
 
     @app.post("/api/star")
@@ -565,11 +619,45 @@ def create_app(api: API) -> FastAPI:
             return _cli(project, "note", "--clear", "--", body.ref)
         return _cli(project, "note", "--", body.ref, body.text)
 
-    @app.post("/api/todo")
-    def todo(body: m.Todo) -> Response:
-        """dcm todo: a version's to-dos."""
+    @app.post("/api/task")
+    def task(body: m.Task) -> Response:
+        """dcm task: changes the song's tasks."""
         project = _project(body.project)
-        return _cli(project, "todo", "--", body.ref, body.op, body.arg)
+        if body.op == "add":
+            return _cli(project, "task", *(["--stage", body.stage] if body.stage else []), "--", "add", body.arg)
+        if body.op == "stage":
+            return _cli(project, "task", "--", "stage", body.arg, body.text or "none")
+        arg = [body.arg, body.text] if body.op in ("edit", "move") else [body.arg]
+        return _cli(project, "task", "--", body.op, *arg)
+
+    @app.post("/api/data/save")
+    def data_save(body: m.SaveData) -> Response:
+        """dcm data -o: the song's information written to your Downloads folder (a new file each time)."""
+        from ..cli.sharing import file_name
+        from ..project import Repo
+
+        project = _project(body.project)
+        folder = os.path.join(os.path.expanduser("~"), "Downloads")
+        if not os.path.isdir(folder):
+            folder = os.path.expanduser("~")
+        name = file_name(Repo.open(project).config.name, body.format, body.table)
+        stem, ext = os.path.splitext(name)
+        path, n = os.path.join(folder, name), 2
+        while os.path.exists(path):
+            path, n = os.path.join(folder, f"{stem} ({n}){ext}"), n + 1
+        return _cli(project, "data", f"--format={body.format}", f"--table={body.table}", f"--output={path}")
+
+    @app.post("/api/action")
+    def action(body: m.Action) -> Response:
+        """dcm action add|remove|test: what runs when something happens."""
+        project = _project(body.project)
+        args = ["action", body.op, *(["--all-projects"] if body.all_projects else [])]
+        if body.op == "add":
+            args += [f"--on={','.join(body.on)}", *([f"--run={body.run}"] if body.run else []),
+                     *([f"--webhook={body.webhook}"] if body.webhook else []), *([f"--name={body.name}"] if body.name else [])]
+        else:
+            args += ["--", body.id]
+        return _cli(project, *args)
 
     @app.post("/api/branch")
     def branch(body: m.BranchOp) -> Response:
@@ -693,6 +781,135 @@ def create_app(api: API) -> FastAPI:
         """Stops the project's backup copy and removes what it had made."""
         return _ok({"stopped": api.backups.stop(_project(body.project))})
 
+    # --- Notion (optional: nothing here reaches Notion until it's connected) ---
+
+    @app.get("/api/notion")
+    def notion_status(project: str = "") -> Response:
+        """What's connected, and the song's link: never a key."""
+        return _cli(_project(project), "notion", "status") if project else _ran(run_cli(["notion", "status"])[1])
+
+    @app.post("/api/notion/connect")
+    def notion_connect(api: Engine) -> Response:
+        """Connect with Notion: opens Notion's sign-in in the browser; it comes back to /notion/callback."""
+        from ..notion import oauth
+
+        try:
+            url, api.notion_pending = oauth.start(f"http://127.0.0.1:{api.port}/notion/callback")
+        except R3VError as e:
+            code = getattr(e, "code", "error")
+            return _answer(HTTP_STATUS.get(code, 502), _error(code, str(e)))
+        if not os.environ.get("DCM_NOTION_NO_BROWSER"):
+            try:
+                webbrowser.open(url)
+            except Exception:  # noqa: BLE001  (the page shows the address too)
+                pass
+        return _ok({"url": url})
+
+    @app.get("/notion/callback", include_in_schema=False)
+    def notion_callback(api: Engine, request: Request) -> Response:
+        """Where Notion sends the browser back: the one-time code, checked, swapped for a key."""
+        from ..cli.notioncmd import connected_workspace
+        from ..notion import oauth
+
+        pending, api.notion_pending = api.notion_pending, None  # (used once)
+        try:
+            oauth.finish(pending, dict(request.query_params))
+            ws = connected_workspace()
+            title, say = "Notion is connected", f"DAW Commit is connected to {ws or 'your Notion workspace'}."
+        except R3VError as e:  # (a fixed sentence for each kind; what Notion said goes to the log only)
+            log.warning("Connect with Notion: %s", e)
+            title = "Notion wasn't connected"
+            say = {"refused": "You clicked Cancel, or this sign-in ran out or wasn't DAW Commit's.",
+                   "answer": "Notion answered something unexpected.",
+                   "offline": "Notion couldn't be reached: are you online?"}.get(getattr(e, "kind", ""), "")
+            say = (say + " " if say else "") + "Click Connect with Notion again in DAW Commit."
+        import html
+
+        body = (f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title>"
+                "<body style='font:16px system-ui;background:#0d0a14;color:#eee;display:grid;place-items:center;"
+                f"height:90vh'><div><h2>{html.escape(title)}</h2><p>{html.escape(say)}</p>"
+                "<p>You can close this tab and go back to DAW Commit.</p></div>")
+        return Response(body, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/notion/token")
+    def notion_token(body: m.NotionToken) -> Response:
+        """Advanced: connect with a personal access token."""
+        from ..cli.notioncmd import set_token
+
+        try:
+            return _ok(set_token(body.token.strip()))
+        except R3VError as e:
+            code = getattr(e, "code", "error")
+            return _answer(HTTP_STATUS.get(code, 502), _error(code, str(e)))
+
+    @app.post("/api/notion/disconnect")
+    def notion_disconnect(api: Engine) -> Response:
+        """Revokes the keys with Notion and forgets them."""
+        from ..cli.notioncmd import disconnect
+
+        api.notion_pending = None
+        disconnect()
+        return _ok({"connection": {"connected": False}})
+
+    @app.post("/api/notion/template")
+    def notion_template(body: m.NotionTemplate) -> Response:
+        """Finds the template in the workspace; with create, makes Music Projects when it isn't there."""
+        args = ["notion", "template", *(["--create"] if body.create else []),
+                *([f"--profile={body.profile}"] if body.profile else [])]
+        return _cli(_project(body.project), *args) if body.project else _ran(run_cli(args)[1])
+
+    @app.get("/api/notion/songs")
+    def notion_songs(project: str = "") -> Response:
+        """The song pages, this project's first (the one with its name marked match)."""
+        return _cli(_project(project), "notion", "songs")
+
+    @app.post("/api/notion/link")
+    def notion_link(body: m.NotionLink) -> Response:
+        """Links the song to its page, or makes the page (the window asks first)."""
+        extra = [*([f"--profile={body.profile}"] if body.profile else [])]
+        if body.create:
+            return _cli(_project(body.project), "notion", "link", "--create", *extra)
+        return _cli(_project(body.project), "notion", "link", *extra, "--", body.page)
+
+    @app.post("/api/notion/unlink")
+    def notion_unlink(body: m.ProjectBody) -> Response:
+        """Forgets the song's page (nothing in Notion changes)."""
+        return _cli(_project(body.project), "notion", "unlink")
+
+    @app.post("/api/notion/sync")
+    def notion_sync(body: m.ProjectBody) -> Response:
+        """Sends what's waiting and reads the song's tasks back."""
+        return _cli(_project(body.project), "notion", "sync")
+
+    @app.post("/api/notion/set")
+    def notion_set(body: m.NotionSet) -> Response:
+        """The song's choices: a comment per saved version; milestones move the card."""
+        args = [*([f"--comments={'on' if body.comments else 'off'}"] if body.comments is not None else []),
+                *([f"--milestones={'on' if body.milestones else 'off'}"] if body.milestones is not None else [])]
+        return _cli(_project(body.project), "notion", "set", *args)
+
+    @app.get("/api/notion/profiles")
+    def notion_profiles() -> Response:
+        """Advanced: the templates (Music Projects, then your own)."""
+        from ..notion import template
+
+        return _ok({"profiles": template.profiles()})
+
+    @app.post("/api/notion/profile")
+    def notion_profile(body: m.NotionProfile) -> Response:
+        """Advanced: keeps a template of your own."""
+        from ..notion import template
+
+        try:
+            return _ok({"profile": template.save_profile(body.profile)})
+        except R3VError as e:
+            return _answer(400, _error("usage", str(e)))
+
+    @app.get("/api/notion/describe")
+    def notion_describe(db: str = "") -> Response:
+        """Advanced: a database's properties, for making a template of your own."""
+        return _ran(run_cli(["notion", "describe", "--", db])[1])
+
     # --- the page ---
 
     @app.get("/{path:path}", include_in_schema=False)
@@ -727,6 +944,12 @@ def _static(path: str) -> Response:
     else:
         with open(target, "rb") as f:
             data = f.read()
+        if target.endswith("index.html"):
+            # The window's appearance, set before anything shows: no flash of
+            # the wrong theme (the page's own storage is lost when the
+            # engine's port changes, so it can't remember it there).
+            theme = settings.load()["appearance"]
+            data = data.replace(b"<html", f'<html data-theme="{theme}"'.encode(), 1)
         ctype = mimetypes.guess_type(target)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype in ("application/javascript", "image/svg+xml"):
             ctype += "; charset=utf-8"

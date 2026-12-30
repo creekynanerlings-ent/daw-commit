@@ -32,6 +32,9 @@ def hash_of(s: str | bytes) -> str:
 def _own_settings(tmp_path_factory, monkeypatch):
     """Tests keep the app's settings (its list of projects) to themselves."""
     monkeypatch.setenv("DCM_CONFIG_DIR", str(tmp_path_factory.mktemp("dcm-config")))
+    monkeypatch.setenv("DCM_NOTION_SPAWN", "0")  # (never a background sync)
+    monkeypatch.setenv("DCM_NOTION_MCP", "http://127.0.0.1:9")  # (never the real Notion)
+    monkeypatch.setenv("DCM_NOTION_API", "http://127.0.0.1:9")
 
 
 @pytest.fixture(autouse=True)

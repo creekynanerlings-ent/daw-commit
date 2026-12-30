@@ -86,7 +86,7 @@
             {p.name}{#if p.missing}<span class="faint"> (gone)</span>{/if}
             {#if p.changes}<span class="dot" title="Changes not saved as a version yet"><span class="sr-only">, changes not saved as a version</span></span>{/if}
           </span>
-          {#if where(p)}<span class="where faint">{where(p)}{#if p.todos}{' · '}☐ {p.todos}<span class="sr-only"> open to-dos</span>{/if}</span>{/if}
+          {#if where(p)}<span class="where faint">{where(p)}{#if p.todos}{' · '}☐ {p.todos}<span class="sr-only"> open tasks</span>{/if}</span>{/if}
         </button>
         <button class="ghost x" aria-label="Take {p.name} off the list" onclick={() => remove(p.path)}>×</button>
       </li>
@@ -208,6 +208,10 @@
     background: var(--accent-soft);
     color: var(--accent-text);
     border-color: var(--accent-line);
+  }
+
+  .project.active .where {
+    color: var(--muted); /* (faint isn't readable on the picked project's tint) */
   }
 
   .x {

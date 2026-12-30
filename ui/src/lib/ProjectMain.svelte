@@ -1,69 +1,99 @@
 <script lang="ts">
-  // One project: its header, what Live has open, and the Changes, History
-  // and Branches tabs. The app shows it beside the project list; the plugin
-  // shows it alone.
+  // One project: its header, and the Tasks, Changes, History and Branches
+  // tabs. The app shows it beside the project list; the plugin shows it
+  // alone. Everything that isn't the work itself (Project check, Export,
+  // Notion, Refresh, Appearance) is in the header's ⋯ menu.
   import BackupProgress from './BackupProgress.svelte'
   import BranchesView from './BranchesView.svelte'
   import ChangesView from './ChangesView.svelte'
   import HistoryView from './HistoryView.svelte'
   import LiveHandOff from './LiveHandOff.svelte'
+  import Menu, { type MenuItem } from './Menu.svelte'
   import OlderVersionNotice from './OlderVersionNotice.svelte'
+  import ExportDialog from './ExportDialog.svelte'
+  import ListsDialog from './ListsDialog.svelte'
+  import NotionDialog from './NotionDialog.svelte'
   import ProjectCheck from './ProjectCheck.svelte'
-  import { short } from './format'
+  import TaskList from './TaskList.svelte'
   import { app } from './state.svelte'
   import { bridge } from './bridge'
   import { onArrows } from './arrows'
 
   let { onchange }: { onchange?: () => void } = $props()
 
-  type Tab = 'changes' | 'history' | 'branches'
-  const TABS: Tab[] = ['changes', 'history', 'branches']
+  type Tab = typeof app.tab
+  const TABS: Tab[] = ['tasks', 'changes', 'history', 'branches']
+  const NAMES: Record<Tab, string> = { tasks: 'Tasks', changes: 'Changes', history: 'History', branches: 'Branches' }
   let tablist: HTMLElement
-  const askedTab = new URLSearchParams(location.search).get('tab')
-  let tab = $state<Tab>(askedTab === 'history' || askedTab === 'branches' ? askedTab : 'changes')
+  const askedTab = new URLSearchParams(location.search).get('tab') as Tab | null
   let changes = $derived(app.status?.changes.length ?? 0)
+  let openTasks = $derived(app.tasks.filter(t => !t.done).length)
   let checking = $state(false)
+  let exporting = $state(false)
+  let notioning = $state(false)
+  let listing = $state<'' | 'milestones' | 'stages'>('')
+
+  // The tab it opens on: Changes, where you save; but Tasks when there's
+  // something to do and nothing changed yet (coming back to the song).
+  let decided = ''
+  $effect(() => {
+    const p = app.project
+    if (!p || !app.status || decided === p) return
+    decided = p
+    app.tab = askedTab && TABS.includes(askedTab) ? askedTab : openTasks && !changes ? 'tasks' : 'changes'
+  })
+
+  let linked = $derived(!!app.notion?.link)
+  let notionTrouble = $derived(!!app.notion?.link?.last_error || (linked && !app.notion?.connection.connected))
+  let menu = $derived<MenuItem[]>([
+    ...(onchange ? [{ label: 'Change project…', run: onchange }] : []),
+    { label: 'Project check', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
+    { label: 'Export…', run: () => (exporting = true), hint: 'Save the song’s versions, notes and tasks as a file, for a spreadsheet or another app' },
+    { label: linked ? 'Notion ✓' : 'Notion…', run: () => (notioning = true), hint: 'Link this song to its page in Notion (optional)' },
+    { label: 'Milestones…', run: () => (listing = 'milestones'), hint: 'The tags offered for versions: add, rename, colour' },
+    { label: 'Stages…', run: () => (listing = 'stages'), hint: 'The stages offered for tasks: add, rename, colour' },
+    { label: 'Refresh', run: () => void app.refresh(), hint: 'Read the project again' },
+    { label: 'Dark', group: 'Appearance', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
+    { label: 'Light', group: 'Appearance', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
+    { label: 'Match my computer', group: 'Appearance', checked: app.appearance === 'system', run: () => void app.setAppearance('system') },
+  ])
 </script>
 
 <header class="top">
-  <div>
+  <div class="who">
     <h1>{app.current?.name ?? app.status?.project ?? ''}</h1>
-    <div class="faint small">
-      on <span class="branch">{app.branch}</span>
-      {#if app.status?.version} · version {short(app.status.version)}{/if}
+    <div class="faint small sub">
+      <span>on <span class="branch">{app.branch}</span></span>
       {#if app.status?.on_older_version}<span class="past-tag">older version</span>{/if}
-      {#if app.loading} · reading…{/if}
-      {#if app.working && !app.asking} · {app.working}…{/if}
+      {#if app.liveBlocks}
+        <span class="pill live" title={bridge.present
+          ? 'Switching, going back or merging closes the set in Live for a moment and opens it again: you’ll be asked first.'
+          : 'Save and close the set in Live before switching, going back or merging: Live would save over the files.'}>
+          <span class="dot" aria-hidden="true"></span>{app.liveBlocks === '?' ? 'Live is open' : 'Open in Live'}</span>
+      {/if}
+      {#if linked}
+        <button class="pill notion" class:trouble={notionTrouble} onclick={() => (notioning = true)}
+          title={notionTrouble ? 'Notion needs a look' : 'Linked to Notion'}>
+          <span class="dot" aria-hidden="true"></span>Notion{notionTrouble ? ': needs a look' : ''}</button>
+      {/if}
+      {#if app.loading}<span>reading…</span>{/if}
+      {#if app.working && !app.asking}<span class="working"><span class="spin" aria-hidden="true"></span>{app.working}…</span>{/if}
     </div>
   </div>
-  <div class="actions">
-    {#if onchange}<button class="ghost" onclick={onchange}>Change project…</button>{/if}
-    <button class="ghost" onclick={() => (checking = true)}
-      title="The sets, the Live that saved them, their plugins, and where the samples are">Project check</button>
-    <button class="ghost" onclick={() => app.refresh()} title="Read the project again">↻ Refresh</button>
-  </div>
+  <Menu label="More" items={menu} />
 </header>
 
 {#if app.error?.code === 'unreachable'}
-  <div class="banner error">
+  <div class="banner error" role="alert">
     {app.reviving ? 'Starting DAW Commit again…' : app.error.message}
   </div>
 {:else if app.error}
-  <div class="banner error">{app.error.message}</div>
+  <div class="banner error" role="alert">{app.error.message}</div>
 {/if}
 <LiveHandOff />
 <BackupProgress />
-{#if app.liveBlocks}
-  <div class="banner live">
-    {app.liveBlocks === '?'
-      ? 'Ableton Live is running. Save and close the set before switching, going back or merging: Live would save over the files.'
-      : bridge.present
-        ? `${app.liveBlocks.replace(/\.als$/i, '')} is open in Live: switching, going back or merging closes it for a moment and opens it again.`
-        : `${app.liveBlocks} is open in Live. Save and close it before switching, going back or merging.`}
-  </div>
-{/if}
 {#if app.status?.recovered}
-  <div class="banner info">A switch that stopped half-way was put back: your files are as version {short(app.status.recovered.version)}.</div>
+  <div class="banner info">A switch that stopped half-way was put back: your files are as they were before it.</div>
 {/if}
 
 {#if app.status?.on_older_version}
@@ -74,26 +104,36 @@
      Home and End move between them. -->
 <div class="tabs" role="tablist" aria-label="Project" bind:this={tablist}>
   {#each TABS as t (t)}
-    <button role="tab" id="tab-{t}" aria-controls="panel-{t}" aria-selected={tab === t} tabindex={tab === t ? 0 : -1}
-      class:on={tab === t} onclick={() => (tab = t)}
-      onkeydown={e => onArrows(e, [...tablist.querySelectorAll<HTMLElement>('[role=tab]')], i => (tab = TABS[i]))}>
-      {#if t === 'changes'}Changes {#if changes}<span class="count">{changes}</span>{/if}
-      {:else if t === 'history'}History
-      {:else}Branches <span class="count soft">{app.branches.length}</span>{/if}
+    {@const n = t === 'tasks' ? openTasks : t === 'changes' ? changes : t === 'branches' ? app.branches.length : 0}
+    <button role="tab" id="tab-{t}" aria-controls="panel-{t}" aria-selected={app.tab === t} tabindex={app.tab === t ? 0 : -1}
+      class:on={app.tab === t} onclick={() => (app.tab = t)}
+      onkeydown={e => onArrows(e, [...tablist.querySelectorAll<HTMLElement>('[role=tab]')], i => (app.tab = TABS[i]))}>
+      {NAMES[t]}{#if n}<span class="count" class:soft={t === 'branches'}>{n}<span class="sr-only">{t === 'tasks' ? ' to do' : t === 'changes' ? ' changed' : ''}</span></span>{/if}
     </button>
   {/each}
 </div>
 
-<div class="content" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
-  {#if tab === 'changes'}
+<div class="content" role="tabpanel" id="panel-{app.tab}" aria-labelledby="tab-{app.tab}">
+  {#if app.tab === 'tasks'}
+    <TaskList tasks={app.tasks} />
+  {:else if app.tab === 'changes'}
     <ChangesView />
-  {:else if tab === 'history'}
+  {:else if app.tab === 'history'}
     <HistoryView />
   {:else}
     <BranchesView />
   {/if}
 </div>
 
+{#if notioning}
+  <NotionDialog onclose={() => (notioning = false)} />
+{/if}
+{#if exporting}
+  <ExportDialog onclose={() => (exporting = false)} />
+{/if}
+{#if listing}
+  <ListsDialog kind={listing} onclose={() => (listing = '')} />
+{/if}
 {#if checking}
   <ProjectCheck onclose={() => (checking = false)} />
 {/if}
@@ -106,9 +146,76 @@
     margin-bottom: 12px;
   }
 
-  .actions {
+  .who {
+    min-width: 0;
+  }
+
+  .sub {
     display: flex;
-    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: var(--fs-xs);
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+
+  .pill.live .dot {
+    background: var(--warn);
+  }
+
+  .pill.notion.trouble {
+    color: var(--warn);
+    border-color: var(--warn-line);
+  }
+
+  .pill.notion.trouble .dot {
+    background: var(--warn);
+  }
+
+  .working {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent-text);
+  }
+
+  .spin {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--accent-line);
+    border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spin {
+      animation: none;
+    }
   }
 
   h1 {
@@ -142,6 +249,8 @@
   .tabs {
     display: flex;
     gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
     border-bottom: 1px solid var(--line);
     margin-bottom: 14px;
   }
@@ -178,11 +287,6 @@
     padding: 9px 12px;
     border-radius: var(--r);
     margin-bottom: 12px;
-  }
-
-  .banner.live {
-    background: var(--warn-bg);
-    border: 1px solid var(--warn-line);
   }
 
   .banner.error {

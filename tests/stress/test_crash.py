@@ -27,6 +27,12 @@ ACTIONS = {
     "hide": ["hide", "HEAD~1"],
     "restore": ["restore", "HEAD", "notes.txt"],
     "summaries": ["summaries"],
+    "task": ["task", "add", "new bridge"],
+    "task-move": ["task", "move", "3", "1"],
+    "task-stage": ["task", "stage", "2", "Mixing"],
+    "notion-task": ["task", "add", "new bridge"],  # (the song linked to Notion: the task is queued to go too)
+    "rename-milestone": ["milestones", "rename", "Master", "Final"],  # (in every song on the list)
+    "rename-stage": ["stages", "rename", "Mixing", "Mix down"],
 }
 
 MOST = 30  # points tried per action (all with DCM_STRESS=full)
@@ -43,6 +49,13 @@ def _prepare(template, root, action):
     p = project.copy(template, root)
     if action == "merge":
         must(p, "commit", "-m", "Notes")  # (merging with nothing unsaved)
+    if action == "notion-task":
+        project.link_notion(p)
+    if action in ("task-move", "task-stage"):
+        for t in ("one", "two", "three"):
+            must(p, "task", "add", t)
+    if action.startswith("rename-"):
+        project.listed_with_labels(p)
     return p
 
 
@@ -69,6 +82,32 @@ def _after(p, action):
         assert project.read(p, "notes.txt") != project.UNSAVED
         must(p, "discard", "--undo")
         assert project.read(p, "notes.txt") == project.UNSAVED
+    elif action == "task":  # (added once, or not at all; and the list is whole)
+        texts = [t["text"] for t in must(p, "task")["result"]["tasks"]]
+        assert texts in ([], ["new bridge"]), texts
+        must(p, "task", "add", "new bridge")
+        must(p, "task", "done", "1")
+        assert must(p, "task")["result"]["tasks"][0]["done"] is True
+    elif action in ("task-move", "task-stage"):  # (moved or not, staged or not: never lost or doubled)
+        tasks = must(p, "task")["result"]["tasks"]
+        assert sorted(t["text"] for t in tasks) == ["one", "three", "two"], tasks
+        assert [t["text"] for t in tasks] in (["one", "two", "three"], ["three", "one", "two"]), tasks
+        assert {t.get("stage") for t in tasks} <= {None, "Mixing"}
+        must(p, *ACTIONS[action])
+    elif action == "notion-task":  # (the task once or not at all; the queue whole; queued by the next sync if lost)
+        from dawcommit.notion import sync
+        from dawcommit.project import Repo
+
+        texts = [t["text"] for t in must(p, "task")["result"]["tasks"]]
+        assert texts in ([], ["new bridge"]), texts
+        q = project.notion_queue(p)
+        assert len([x for x in q if x["op"] == "task.create"]) <= len(texts), q
+        r = Repo.open(p)
+        sync.queue(r, "comment", version="", title="after")  # (the queue can be added to)
+        must(p, "task", "add", "vocals")
+        assert len(project.notion_queue(p)) >= 2
+    elif action.startswith("rename-"):  # (the songs first, then the list: renaming again finishes it)
+        project.renamed_or_not(p, action)
     elif action == "summaries":  # (only a cache: a broken one is made again)
         must(p, "summaries")
         assert must(p, "summaries")["result"]["summarized"] == 0

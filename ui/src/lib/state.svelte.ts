@@ -3,7 +3,8 @@
 
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
-import type { BackupJob, BackupResult, Branch, HandOff, Live, Move, Project, Status, Version } from './types'
+import { ink } from './colors'
+import type { Appearance, BackupJob, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -50,6 +51,11 @@ export interface Confirm {
   answer: (yes: boolean) => void
 }
 
+const DEFAULT_MILESTONES: ListItem[] = ['Demo', 'Arrangement locked', 'Mix', 'Sent to label', 'Master', 'Released']
+  .map(name => ({ name, color: '#a678ff' }))
+const DEFAULT_STAGES: ListItem[] = [['Recording', '#ff9a76'], ['Editing', '#b7adc9'], ['Mixing', '#93b2ff'],
+  ['Mastering', '#ff7ad9'], ['Admin', '#f2c46d']].map(([name, color]) => ({ name, color }))
+
 export interface Toast {
   id: number
   kind: 'ok' | 'error' | 'info'
@@ -83,6 +89,9 @@ export class AppState {
   status = $state<Status | null>(null)
   versions = $state<Version[]>([]) // this branch's history, newest first
   allVersions = $state<Version[]>([]) // every branch's, for the tree in History
+  tasks = $state<Task[]>([]) // the song's tasks, the same on every branch
+  notion = $state<NotionInfo | null>(null) // Notion (optional): connected? the song linked?
+  notionSyncing = $state(false)
   branches = $state<Branch[]>([])
   live = $state<Live>({ running: false })
   loading = $state(false)
@@ -96,7 +105,23 @@ export class AppState {
   backup = $state<BackupJob | null>(null) // a collect-all copy running in the engine
   toasts = $state<Toast[]>([])
   toastsHeld = $state(false) // the pointer or focus is on them: don't take any away
+  /** The window's look, for this computer: the engine serves the page with
+   * it already set on <html>, so it never flashes the wrong one. */
+  appearance = $state<Appearance>(AppState.themeNow())
+  /** Whether the computer itself is set to dark (for "Match my computer"). */
+  systemDark = $state(AppState.systemDarkNow())
+  /** The window is drawn dark now. */
+  dark = $derived(this.appearance === 'dark' || (this.appearance === 'system' && this.systemDark))
+  /** The milestone tags and task stages offered, in every song on this computer. */
+  milestones = $state<ListItem[]>(DEFAULT_MILESTONES)
+  stages = $state<ListItem[]>(DEFAULT_STAGES)
+  saidLeftOut = new Set<string>() // (project + stage: Notion left it out, already said)
+  /** The tab shown, and a version History should open at (from a task's
+   * "added in" link). */
+  tab = $state<'tasks' | 'changes' | 'history' | 'branches'>('changes')
+  showVersion = $state('')
   private nextToast = 1
+  private taskQueue: Promise<unknown> = Promise.resolve()
   private openWhenBackedUp = new Set<string>() // projects whose copy opens in Live when done
   private followingBackup = false
 
@@ -104,6 +129,10 @@ export class AppState {
   branch = $derived(this.status?.branch ?? '')
 
   async start(): Promise<void> {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', e => (this.systemDark = e.matches))
+    }
+    void this.loadLists()
     await this.loadProjects()
     // The project whose set is open in Live comes first; else the last one.
     const open = await api.current().catch(() => '')
@@ -127,9 +156,12 @@ export class AppState {
     this.status = null
     this.versions = []
     this.allVersions = []
+    this.tasks = []
     this.branches = []
     this.backup = null
+    this.notion = null
     await this.refresh()
+    void this.syncNotion(true) // (a linked song: its tasks from Notion; nothing at all otherwise)
     if (bridge.present) await this.followHandOff() // (how an action that reopened the set went)
   }
 
@@ -139,9 +171,9 @@ export class AppState {
     const p = this.project
     this.loading = true
     try {
-      const [status, versions, all, branches, live] = await Promise.all([
+      const [status, versions, all, branches, live, tasks] = await Promise.all([
         api.status(p), api.log(p, { n: 200 }), api.log(p, { n: 300, all: true }).catch(() => [] as Version[]),
-        api.branches(p), api.live(p).catch(() => ({ running: false })),
+        api.branches(p), api.live(p).catch(() => ({ running: false })), api.tasks(p).catch(() => [] as Task[]),
       ])
       if (p !== this.project) return // (another was opened meanwhile)
       this.status = status
@@ -149,6 +181,7 @@ export class AppState {
       this.allVersions = all
       this.branches = branches
       this.live = live
+      this.tasks = tasks
       this.error = null
     } catch (e) {
       this.failed(e)
@@ -156,6 +189,37 @@ export class AppState {
       this.loading = false
     }
     void this.followBackup() // (one started before the window closed: its progress, or how it went)
+  }
+
+  /** Reads whether Notion is connected and the song linked; when it is (and
+   * not quiet: always), sends what's waiting and reads its tasks back. */
+  async syncNotion(quiet = false): Promise<void> {
+    const p = this.project
+    if (!p) return
+    try {
+      const n = await api.notion(p)
+      if (p !== this.project) return
+      this.notion = n
+      if (!n.link || !n.connection.connected) return
+      this.notionSyncing = true
+      const r = await api.notionSync(p)
+      if (p !== this.project) return
+      this.tasks = await api.tasks(p).catch(() => this.tasks)
+      this.notion = await api.notion(p)
+      // A stage Notion left out (by this sync or the engine's own, after a change) is said once
+      // while the window is open, even after a quiet sync; its tasks say "Not in Notion" as well.
+      const lo = this.notion?.link?.stages_left_out ?? {}
+      const out = Object.keys(lo).filter(s => !this.saidLeftOut.has(`${p}\n${s}`))
+      out.forEach(s => this.saidLeftOut.add(`${p}\n${s}`))
+      if (!quiet && r.error) this.toast('error', `Notion: ${r.error.message}`)
+      else if (out.length)
+        this.toast('error', `Notion left the stage ${out.map(s => `“${s}”`).join(', ')} out of Task Type: ${lo[out[0]]}. Those tasks have no Task Type there.`)
+      else if (!quiet) this.toast('ok', r.added ? `Synced with Notion: ${r.added} new task${r.added === 1 ? '' : 's'}` : 'Synced with Notion')
+    } catch (e) {
+      if (!quiet) this.toast('error', `Notion: ${(e as Error).message}`)
+    } finally {
+      this.notionSyncing = false
+    }
   }
 
   /** Starts copying a version with all its samples, in the engine: it goes
@@ -334,6 +398,109 @@ export class AppState {
     if (h.action === 'discard') return h.result?.result?.undone ? 'Put back' : 'Discarded'
     if (h.action === 'parked') return 'Done with the parked changes'
     return 'Done'
+  }
+
+  static systemDarkNow(): boolean {
+    return typeof window !== 'undefined' && !!window.matchMedia && !window.matchMedia('(prefers-color-scheme: light)').matches
+  }
+
+  /** The milestone and stage lists (kept for the computer). */
+  async loadLists(): Promise<void> {
+    try {
+      const s = await api.settings()
+      if (s.milestones) this.milestones = s.milestones
+      if (s.stages) this.stages = s.stages
+    } catch {
+      /* (the usual ones meanwhile) */
+    }
+  }
+
+  /** A stage's or milestone's colour as drawn in this window ("" when it isn't in the list: grey). */
+  colorOf(kind: ListKind, name?: string): string {
+    if (!name) return ''
+    const item = this[kind].find(x => x.name.toLowerCase() === name.toLowerCase())
+    return item ? ink(item.color, this.dark) : ''
+  }
+
+  /** Changes the milestone or stage list. A rename or remove says what it did, with Undo. */
+  async changeList(kind: ListKind, change: Parameters<typeof api.changeList>[1], quiet = false): Promise<ListResult | null> {
+    const one = kind === 'milestones' ? 'milestone' : 'stage'
+    try {
+      const r = await api.changeList(kind, change)
+      if (r[kind]) this[kind] = r[kind]!
+      if (change.op === 'rename' && !quiet) {
+        const n = (r.songs ?? []).reduce((a, s) => a + s.count, 0)
+        const where = n ? ` (${n} ${kind === 'milestones' ? 'version' : 'task'}${n === 1 ? '' : 's'} in ${r.songs!.length} song${r.songs!.length === 1 ? '' : 's'})` : ''
+        this.toast('ok', `Renamed “${change.name}” to “${change.to}”${where}`, '', {
+          label: 'Undo', run: () => void this.changeList(kind, { op: 'rename', name: change.to, to: change.name }, true),
+        })
+        if (r.skipped?.length) {
+          this.toast('error', `Not renamed in ${r.skipped.map(s => s.name).join(', ')}: ${r.skipped[0].why}`)
+        }
+        if (n) void this.refresh()
+      } else if (change.op === 'remove' && r.removed && !quiet) {
+        const gone = r.removed
+        const at = change.pos ?? 0 // (where it was: Undo puts it back there)
+        this.toast('ok', `Removed the ${one} “${gone.name}”`, kind === 'milestones'
+          ? 'Versions with it keep their tag' : 'Tasks with it keep their stage', {
+          label: 'Undo', run: () => void this.changeList(kind, { op: 'add', name: gone.name, color: gone.color, pos: at }, true)
+            .then(() => gone.status !== undefined
+              ? this.changeList(kind, { op: 'status', name: gone.name, status: gone.status }, true) : null),
+        })
+      }
+      return r
+    } catch (e) {
+      this.toast('error', (e as Error).message)
+      return null
+    }
+  }
+
+  static themeNow(): Appearance {
+    const t = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme
+    return t === 'light' || t === 'system' ? t : 'dark'
+  }
+
+  /** Changes the window's look now, and keeps it for this computer. */
+  async setAppearance(a: Appearance): Promise<void> {
+    const was = this.appearance
+    this.appearance = a
+    document.documentElement.dataset.theme = a
+    try {
+      await api.saveSettings({ appearance: a })
+    } catch (e) {
+      this.appearance = was
+      document.documentElement.dataset.theme = was
+      this.toast('error', `Couldn’t keep that setting: ${(e as Error).message}`)
+    }
+  }
+
+  /** Changes one of the song's tasks. The list is changed here first (it
+   * answers at once), the engine's answer replaces it, and changes go to
+   * the engine one at a time, in the order they were made. */
+  task(op: TaskOp, arg: string, text = '', stage = '', local?: (tasks: Task[]) => Task[]): Promise<Task | null | undefined> {
+    const p = this.project
+    if (local) this.tasks = local(this.tasks.map(t => ({ ...t })))
+    const run = this.taskQueue.then(async () => {
+      try {
+        const r = await api.task(p, op, arg, text, stage)
+        if (p === this.project) this.tasks = r.tasks
+        void this.loadProjects() // (the list says how many are left)
+        return r.task
+      } catch (e) {
+        const err = e as ApiError
+        this.toast('error', err.message, err.hint)
+        if (p === this.project) this.tasks = await api.tasks(p).catch(() => this.tasks)
+        return undefined
+      }
+    })
+    this.taskQueue = run
+    return run
+  }
+
+  /** Opens History at a version. */
+  openVersion(id: string): void {
+    this.showVersion = id
+    this.tab = 'history'
   }
 
   /** Asks before going ahead: true for the yes button, false for Cancel or Esc. */

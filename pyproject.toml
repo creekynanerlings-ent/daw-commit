@@ -8,6 +8,7 @@ authors = [{ name = "Creeky Nanerlings Productions" }]
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.168.4",
+    "keyring>=25",
     "numpy>=2",
     "psutil>=5.9",
     "pyyaml>=6",
@@ -41,12 +42,13 @@ path = "src/dawcommit/__init__.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra -m 'not release'"
 markers = [
     "oracle: compares with the Go r3v binary (skipped when it isn't built)",
     "windows: calls real Windows APIs",
     "macos: calls real macOS APIs",
     "slow: large inputs",
+    "release: slow stress tests, run only before a release (pytest -m release)",
 ]
 
 [tool.coverage.run]
@@ -85,5 +87,6 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = ["dawcommit.project.branches", "dawcommit.project.checkout", "dawcommit.project.commit",
           "dawcommit.project.log", "dawcommit.project.merging", "dawcommit.project.parking",
-          "dawcommit.project.status", "dawcommit.project.undo", "dawcommit.project.labels", "dawcommit.project.summaries"]
+          "dawcommit.project.status", "dawcommit.project.undo", "dawcommit.project.labels", "dawcommit.project.summaries",
+          "dawcommit.project.tasks"]
 disable_error_code = ["misc"]

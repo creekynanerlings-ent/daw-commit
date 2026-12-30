@@ -4,7 +4,7 @@
   import Modal from './Modal.svelte'
   import ConflictPicker from './ConflictPicker.svelte'
   import { ApiError, api } from './api'
-  import { short, title } from './format'
+  import { ago, short, title } from './format'
   import { app } from './state.svelte'
   import type { Choice, MergePreview } from './types'
 
@@ -63,7 +63,7 @@
     </p>
     <ul class="incoming">
       {#each preview.versions.slice(0, 6) as v}
-        <li><span class="faint mono">{short(v.id)}</span> {title(v.message)}{#if v.wip}<span class="wip">unfinished</span>{/if}</li>
+        <li>{title(v.message) || 'A version with no name'}<span class="faint"> · {ago(v.time, app.now)}</span>{#if v.wip}<span class="wip">unfinished</span>{/if}</li>
       {/each}
     </ul>
     {#if preview.conflicts.length}

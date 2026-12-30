@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, UndoPreview, UndoResult, Version } from './types'
+import type { ListKind, ListResult, Settings, TaskOp, Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -77,7 +77,7 @@ export function setFetch(f: Fetch): void {
   fetcher = f
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, params: Record<string, unknown> = {},
+async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, params: Record<string, unknown> = {},
   signal?: AbortSignal): Promise<T> {
   let url = '/api/' + path
   const init: RequestInit = { method, headers: { 'X-DCM-Token': token }, ...(signal ? { signal } : {}) }
@@ -143,15 +143,56 @@ export const api = {
   tags: (project: string) => call<Tags>('GET', 'tags', { project }),
   tag: (project: string, ref: string, name: string, remove = false) =>
     call<Labels>('POST', 'tag', { project, ref, name, remove }),
+  /** Renames one tag on one version. */
+  renameTag: (project: string, ref: string, name: string, to: string) =>
+    call<Labels>('POST', 'tag', { project, ref, name, rename: to }),
+  /** A change to the milestone or stage list every song shares (a rename renames it in every song). */
+  changeList: (kind: ListKind, change: { op: 'add' | 'rename' | 'remove' | 'move' | 'color' | 'status' | 'reset';
+    name?: string; to?: string; color?: string; pos?: number; status?: string | null }) =>
+    call<ListResult>('POST', `lists/${kind}`, change),
   star: (project: string, ref: string, remove = false) => call<Labels>('POST', 'star', { project, ref, remove }),
   hide: (project: string, ref: string, remove = false) => call<Labels>('POST', 'hide', { project, ref, remove }),
   /** Files put back as they were in a version; Undo (undoDiscard) brings back what they were. */
   restore: (project: string, ref: string, paths: string[], force = false) =>
     call<{ version: string; restored: string[]; can_undo: boolean }>('POST', 'restore', { project, ref, paths, force }),
   setNote: (project: string, ref: string, text: string) => call<Labels>('POST', 'note', { project, ref, text }),
-  /** add: arg is the text; done, undone, remove: arg is its number, from 1. */
-  todo: (project: string, ref: string, op: 'add' | 'done' | 'undone' | 'remove', arg: string) =>
-    call<Labels>('POST', 'todo', { project, ref, op, arg }),
+  /** The song's tasks, the same on every branch and version. */
+  tasks: (project: string) => call<{ tasks?: Task[] }>('GET', 'tasks', { project }).then(r => r?.tasks ?? []),
+  /** add: arg is the text (stage: its stage, if any); done, undo, remove: arg
+   * is the task's id; edit: its id, and the new text; move: its id, and its
+   * new place (1 is the top); stage: its id, and the stage ("" for none). */
+  task: (project: string, op: TaskOp, arg: string, text = '', stage = '') =>
+    call<{ tasks: Task[]; task: Task | null }>('POST', 'task', { project, op, arg, text, ...(stage ? { stage } : {}) }),
+  /** The window's settings for this computer (not the song). */
+  settings: () => call<Settings>('GET', 'settings'),
+  saveSettings: (s: Partial<Settings>) => call<Settings>('PUT', 'settings', s),
+  /** The song's information as a file in Downloads (docs/data-format.md). */
+  saveData: (project: string, format: 'json' | 'csv' | 'markdown', table: 'versions' | 'tasks' = 'versions') =>
+    call<{ written: string; format: string }>('POST', 'data/save', { project, format, table }),
+  actions: (project: string) => call<ActionsInfo>('GET', 'actions', { project }),
+  addAction: (project: string, a: { on: string[]; run?: string; webhook?: string; name?: string; all_projects?: boolean }) =>
+    call<{ action: Action }>('POST', 'action', { project, op: 'add', ...a }),
+  removeAction: (project: string, id: string) => call('POST', 'action', { project, op: 'remove', id }),
+  testAction: (project: string, id: string) =>
+    call<{ tested: string; ok: boolean; said: string }>('POST', 'action', { project, op: 'test', id }),
+  notion: (project = '') => call<NotionInfo>('GET', 'notion', { project }),
+  notionConnect: () => call<{ url: string }>('POST', 'notion/connect', {}),
+  notionToken: (token: string) => call<{ connection: NotionInfo['connection'] }>('POST', 'notion/token', { token }),
+  notionDisconnect: () => call('POST', 'notion/disconnect', {}),
+  notionTemplate: (project: string, create = false, profile = '') =>
+    call<{ found: boolean; made?: boolean; profile: string }>('POST', 'notion/template', { project, create, profile }),
+  notionSongs: (project: string) => call<{ songs: NotionSong[]; suggested: string }>('GET', 'notion/songs', { project }),
+  notionLink: (project: string, page: string, create = false, profile = '') =>
+    call<{ link: NotionInfo['link']; sync: NotionSync }>('POST', 'notion/link', { project, page, create, profile }),
+  notionUnlink: (project: string) => call('POST', 'notion/unlink', { project }),
+  notionSync: (project: string) => call<NotionSync>('POST', 'notion/sync', { project }),
+  notionSet: (project: string, s: { comments?: boolean; milestones?: boolean }) =>
+    call('POST', 'notion/set', { project, ...s }),
+  notionProfiles: () => call<{ profiles: NotionProfile[] }>('GET', 'notion/profiles'),
+  notionSaveProfile: (profile: unknown) => call<{ profile: NotionProfile }>('POST', 'notion/profile', { profile }),
+  notionDescribe: (db: string) =>
+    call<{ databases: { title: string; props: Record<string, { type: string; options?: string[] }> }[] }>(
+      'GET', 'notion/describe', { db }),
   newBranch: (project: string, name: string, from = '') =>
     call<{ op: string; head: string; move?: Move }>('POST', 'branch', { project, op: 'new', name, from }),
   archiveBranch: (project: string, name: string) => call('POST', 'branch', { project, op: 'archive', name }),

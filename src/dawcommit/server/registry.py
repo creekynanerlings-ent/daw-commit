@@ -78,14 +78,13 @@ def state(path: str) -> dict:
             out["last"] = {"time": m.time, "message": m.message.split("\n")[0]}
             try:
                 tags = r.tags()
-                lab = r.labels().get(head, {})
             except LabelsError:
-                tags, lab = {}, {}
+                tags = {}
             if tags:
                 out["tag"] = next(iter(tags))
-            open_todos = sum(1 for t in lab.get("todos", []) if not t.get("done"))
-            if open_todos:
-                out["todos"] = open_todos
+            open_tasks = r.open_tasks()
+            if open_tasks:
+                out["todos"] = open_tasks
         out["changes"] = len(r.status(read_only=True))
         return out
     except (R3VError, OSError, ValueError):

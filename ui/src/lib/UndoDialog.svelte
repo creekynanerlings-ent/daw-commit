@@ -5,7 +5,7 @@
   import Modal from './Modal.svelte'
   import ConflictPicker from './ConflictPicker.svelte'
   import { ApiError, api } from './api'
-  import { short, title } from './format'
+  import { STATUS_WORD, short, title } from './format'
   import { app } from './state.svelte'
   import type { Choice, UndoPreview, Version } from './types'
 
@@ -32,7 +32,7 @@
     busy = true
     try {
       await app.act('Undoing that version', () => api.undo(app.project, version.id, { message, resolve: { ...choices } }),
-        () => `Took back ${short(version.id)} "${title(version.message)}"`,
+        () => `Took back “${title(version.message) || 'that version'}”`,
         { action: 'undo', body: { ref: version.id, message, resolve: { ...choices } } })
       onclose()
     } catch (e) {
@@ -59,11 +59,11 @@
     <p>Nothing to undo: what that version changed is already gone.</p>
   {:else}
     <p class="muted">
-      A new version takes back what {short(version.id)} changed{#if preview.changes.length}{' '}in
+      A new version takes back what “{title(version.message) || 'this version'}” changed{#if preview.changes.length}{' '}in
       {preview.changes.length} file{preview.changes.length === 1 ? '' : 's'}{/if}. Everything done after it stays.
     </p>
     <ul class="incoming">
-      {#each preview.changes as c (c.path)}<li><span class="faint">{c.status}</span> {c.path}</li>{/each}
+      {#each preview.changes as c (c.path)}<li><span class="faint">{STATUS_WORD[c.status] ?? c.status}</span> {c.path}</li>{/each}
     </ul>
     {#if preview.conflicts.length}
       <h3>Changed again later</h3>

@@ -2,7 +2,7 @@
   // The versions of this branch that added, changed, moved or deleted one
   // file, newest first, following it back through moves (dcm log --file).
   import { api } from './api'
-  import { ago, short, title } from './format'
+  import { ago, title } from './format'
   import { app } from './state.svelte'
   import type { FileVersion } from './types'
 
@@ -18,7 +18,7 @@
     api.fileHistory(app.project, p).then(h => (history = h), e => (failed = (e as Error).message))
   })
 
-  const WORD: Record<string, string> = { added: 'added', modified: 'changed', deleted: 'deleted', renamed: 'moved' }
+  const WORD: Record<string, string> = { added: 'New', modified: 'Changed', deleted: 'Removed', renamed: 'Moved' }
 </script>
 
 <section class="file-history" aria-label="History of {path}">
@@ -51,7 +51,7 @@
     {title(h.version.message) || '(no message)'}
     {#if h.from}<span class="faint"> · moved from {h.from}</span>{:else if h.path !== path}<span class="faint"> · as {h.path}</span>{/if}
   </span>
-  <span class="faint when">{short(h.version.id)} · {ago(h.version.time, app.now)}</span>
+  <span class="faint when">{ago(h.version.time, app.now)}</span>
 {/snippet}
 
 <style>

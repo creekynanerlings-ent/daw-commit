@@ -6,7 +6,7 @@
   import VersionLabels from './VersionLabels.svelte'
   import { api } from './api'
   import { branchColors, layout } from './graph'
-  import { ago, details, isMerge, short, title } from './format'
+  import { STATUS_WORD, ago, dateTime, details, formats, isMerge, short, title } from './format'
   import { AppState, app } from './state.svelte'
   import type { Change, DiffFile, Version } from './types'
 
@@ -15,6 +15,10 @@
   const SUMMARIES_AGAIN_MS = 4000
 
   let selected = $state<Version | null>(null)
+  // Narrow (the plug-in's window made small): the list, then a version's
+  // details in its place, with Back.
+  let width = $state(900)
+  let narrow = $derived(width > 0 && width < 640) // (0: not measured yet)
   // What it changed (dcm show: moves paired), each with the set's and
   // lines' details from the diff.
   let files = $state<(Change & Partial<DiffFile>)[] | null>(null)
@@ -55,6 +59,18 @@
 
   let here = $derived(app.status?.version ?? '')
 
+  // Opened from somewhere else at a version (a task's "from" link).
+  $effect(() => {
+    const id = app.showVersion
+    if (!id) return
+    const v = app.allVersions.find(x => x.id === id) ?? app.versions.find(x => x.id === id)
+    if (!v) return
+    app.showVersion = ''
+    every = true
+    showHidden = showHidden || !!v.hidden
+    void pick(v)
+  })
+
   // The tree: every branch (or just this one), lanes beside the versions.
   let every = $state(true)
   let milestones = $state(false) // only the versions with a milestone tag
@@ -71,7 +87,7 @@
   })
 
   // Finding a version: words (the engine looks in names, details, notes,
-  // tags, to-dos and summaries), and when it was saved.
+  // tags, tasks ticked in it and summaries), and when it was saved.
   // The engine searches only what it has worked out: while versions are
   // still being summarized, the search runs again to take them in.
   let query = $state('')
@@ -131,7 +147,7 @@
     (showHidden || !v.hidden || v.id === here) && (!milestones || v.tags?.length) && (!starredOnly || v.star)
     && (matched === null || !query.trim() || matched.has(v.id)) && inTime(v)))
   let summaries = $state<Record<string, string>>({}) // worked out since the history was read
-  const summaryOf = (v: Version) => v.summary ?? summaries[v.id] ?? ''
+  const summaryOf = (v: Version) => formats(v.summary ?? summaries[v.id] ?? '')
 
   // The engine works out summaries in the background: while the list still
   // lacks some, read them again now and then.
@@ -165,21 +181,14 @@
   async function restore(v: Version, path: string) {
     const r = await app.act('Restoring the file', () => api.restore(app.project, v.id, [path]), undefined,
       { action: 'restore', body: { ref: v.id, paths: [path] } }).catch(() => undefined)
-    if (r) app.discarded(`Restored ${path} from ${short(v.id)}`)
+    if (r) app.discarded(`Restored ${path} from “${title(v.message) || dateTime(v.time)}”`)
   }
   let graph = $derived(layout(shown))
   let colorOf = $derived(branchColors(app.allVersions.length ? app.allVersions : shown))
   let byId = $derived(new Map(app.allVersions.concat(app.versions).map(v => [v.id, v])))
-  // The picked version as last read: its tags, note and to-dos change in place.
+  // The picked version as last read: its tags and note change in place.
   let current = $derived(selected ? (byId.get(selected.id) ?? selected) : null)
-  const openTodos = (v: Version) => (v.todos ?? []).filter(t => !t.done).length
 
-  // The tags the app suggests (Demo, Mix, Master, ...), from the engine.
-  let suggested = $state<string[]>([])
-  $effect(() => {
-    const project = app.project
-    if (project) api.tags(project).then(r => { if (app.project === project) suggested = r.suggested }, () => {})
-  })
   $effect(() => {
     if (selected && !shown.some(v => v.id === selected?.id)) selected = null // (hidden by "This branch")
   })
@@ -194,12 +203,12 @@
     const on = v.made_on || 'main'
     const p = v.parents.map(id => byId.get(id))
     if (p.length > 1 && p[1]) return `Merged ${p[1].made_on || 'main'} into ${on}`
-    if (p[0] && (p[0].made_on || 'main') !== on) return `Started ${on} from ${short(p[0].id)} on ${p[0].made_on || 'main'}`
+    if (p[0] && (p[0].made_on || 'main') !== on) return `Started ${on} from “${title(p[0].message) || dateTime(p[0].time)}” on ${p[0].made_on || 'main'}`
     return ''
   }
 </script>
 
-<section class="history">
+<section class="history" class:narrow class:picked={!!selected} bind:clientWidth={width}>
   <div class="list">
   {#if scoped.length > 1 || query}
     <div class="find">
@@ -264,13 +273,13 @@
             <span class="title">{title(v.message) || '(no message)'}</span>
             {#if summaryOf(v)}<span class="summary faint">{summaryOf(v)}</span>{/if}
             <span class="meta faint">
-              {short(v.id)} · {v.author} · {ago(v.time, app.now)}
+              {v.author} · {ago(v.time, app.now)}
               {#if v.branches?.length}
                 {#each v.branches as b}<span class="tag" style:--c="var(--lane-{colorOf(b)})">{b}</span>{/each}
               {/if}
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
-              {#each v.tags ?? [] as t}<span class="milestone">{t}</span>{/each}
-              {#if openTodos(v)}<span class="todo-count" title="Open to-dos">☐ {openTodos(v)}<span class="sr">open to-dos</span></span>{/if}
+              {#each v.tags ?? [] as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}>{t}</span>{/each}
+              {#if v.tasks_done?.length}<span class="todo-count" title="Tasks ticked off in this version">✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
               {#if v.hidden}<span class="faint"> · hidden</span>{/if}
             </span>
           </span>
@@ -287,10 +296,11 @@
 
   <aside class="detail">
     {#if selected && current}
+      {#if narrow}<button class="ghost back" onclick={() => (selected = null)}>← All versions</button>{/if}
       <h2>{title(selected.message)}</h2>
       {#if details(selected.message)}<p class="body">{details(selected.message)}</p>{/if}
       <p class="faint meta">
-        {short(selected.id)} · {selected.author} · {new Date(selected.time).toLocaleString()}
+        {selected.author} · {dateTime(selected.time)}
         <span class="marks">
           <button class="ghost tiny" aria-pressed={!!current.star} disabled={!!app.working}
             onclick={() => current && mark(current, 'star', !current.star)}>{current.star ? '★ Starred' : '☆ Star'}</button>
@@ -312,7 +322,7 @@
             title="A new version that takes back what this one changed; everything after it stays">Undo this version</button>
         {/if}
       </div>
-      <VersionLabels version={current} {suggested} part="tags" />
+      <VersionLabels version={current} part="tags" />
       <h3>What it changed</h3>
       {#if loadingDiff}
         <p class="muted">Reading…</p>
@@ -320,7 +330,7 @@
         {#each files as f (f.path)}
           <div class="file">
             <div class="fname">
-              <span class="st {f.status}">{f.status === 'renamed' ? 'moved' : f.status}</span>
+              <span class="st {f.status}">{STATUS_WORD[f.status] ?? f.status}</span>
               <span class="fpath">{#if f.from}<span class="faint">{f.from} → </span>{/if}{f.path}{#if f.status === 'renamed' && f.edited}<span class="faint"> (and changed)</span>{/if}</span>
               {#if f.status !== 'deleted'}
                 <button class="ghost tiny" disabled={!!app.working} onclick={() => selected && restore(selected, f.path)}
@@ -340,6 +350,10 @@
         <p class="muted">{selected.parents.length ? 'No file changes.' : 'The first version: the project as it was then.'}</p>
       {/if}
       <VersionLabels version={current} part="notes" />
+      <details class="more">
+        <summary>Details</summary>
+        <p class="faint small">Version id: <span class="mono">{selected.id}</span>{#if selected.made_on} · saved on {selected.made_on}{/if}</p>
+      </details>
     {:else}
       <p class="muted pick">Pick a version to see what it changed, go back to it, or back it up as a Live Set.</p>
     {/if}
@@ -361,10 +375,18 @@
     min-height: 0;
   }
 
-  @media (max-width: 720px) {
-    .history {
-      grid-template-columns: 1fr;
-    }
+  .history.narrow {
+    grid-template-columns: 1fr;
+  }
+
+  .history.narrow.picked .list,
+  .history.narrow:not(.picked) .detail {
+    display: none;
+  }
+
+  .back {
+    margin: -4px 0 6px -8px;
+    color: var(--accent-text);
   }
 
   .versions {
@@ -565,8 +587,8 @@
     margin-left: 6px;
     padding: 0 6px;
     border-radius: 8px;
-    background: var(--accent-soft);
-    border: 1px solid var(--accent-line);
+    background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent);
+    border: 1px solid var(--c, var(--accent-line));
     color: var(--text);
   }
 
@@ -645,9 +667,22 @@
 
   .st {
     font-size: var(--fs-xs);
-    text-transform: uppercase;
-    letter-spacing: .04em;
+    font-weight: 600;
     color: var(--mod);
+  }
+
+  .more {
+    margin-top: 14px;
+  }
+
+  .more summary {
+    cursor: pointer;
+    color: var(--faint);
+    font-size: var(--fs-sm);
+  }
+
+  .mono {
+    user-select: all;
   }
 
   .st.added { color: var(--add); }

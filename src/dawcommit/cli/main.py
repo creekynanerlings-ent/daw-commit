@@ -42,15 +42,20 @@ from ..project import NothingToSnapshot, R3VError, Repo
 from ..project.repo import is_set
 from ..store import manifest as mf
 from ..store.manifest import short
+from . import notioncmd
 from . import output as o
+from . import sharing as ev
 from .branching import cmd_branch, cmd_discard, cmd_goto, cmd_merge, cmd_parked, cmd_switch, cmd_undo
-from .labeling import cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_todo
+from .labeling import cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_task, cmd_todo, task_json
+from .listscmd import cmd_lists
 from .reading import cmd_check, cmd_diff, cmd_log, cmd_show, cmd_status, cmd_summaries, cmd_verify, not_connected
 from .session import Session
+from .sharing import cmd_action, cmd_data, cmd_deliver
 
 JSON_COMMANDS = {"status", "log", "commit", "init", "switch", "goto", "parked", "discard", "verify", "branch",
                  "merge", "undo", "diff", "version", "export", "backup", "keep", "show",
-                 "check", "tag", "note", "todo", "star", "hide", "restore", "summaries"}
+                 "check", "tag", "note", "task", "todo", "star", "hide", "restore", "summaries", "data", "action",
+                 "deliver", "notion", "milestones", "stages"}
 
 # Commands that read: they never wait for the project's lock.
 READING = {"status", "log", "diff", "verify", "version", "branch-list", "show", "check", "summaries"}
@@ -122,6 +127,16 @@ def build_parser() -> Parser:
     s.add_argument("ref", nargs="?", default="", help="the version (a branch's name: its latest)")
     s.add_argument("name", nargs="*")
     s.add_argument("--remove", action="store_true", help="take the tag off")
+    s.add_argument("--rename", default=None, metavar="NEW", help="rename the tag NAME on this version to NEW")
+    for name, what in (("milestones", "the milestone tags offered in every song"),
+                       ("stages", "the task stages offered in every song")):
+        s = sub.add_parser(name, help=what)
+        s.add_argument("op", nargs="?", default="list",
+                       choices=["list", "add", "rename", "remove", "move", "color", "reset"]
+                       + (["status"] if name == "milestones" else []))
+        s.add_argument("arg", nargs="*")
+        s.add_argument("--color", default="", metavar="#RRGGBB", help="for add: its colour")
+        s.add_argument("--at", type=int, default=0, metavar="N", help="for add: its place, from 1")
     for name, what in (("star", "star a version"), ("hide", "hide a version from the app's history")):
         s = sub.add_parser(name, help=what)
         s.add_argument("ref")
@@ -130,11 +145,32 @@ def build_parser() -> Parser:
     s.add_argument("ref")
     s.add_argument("paths", nargs="+", metavar="PATH")
     s.add_argument("--force", action="store_true", help="even if Live has the set open")
-    s = sub.add_parser("note", help="a version's note and to-dos: show, or set the note")
+    s = sub.add_parser("note", help="a version's note: show, or set it")
     s.add_argument("ref", nargs="?", default="HEAD")
     s.add_argument("text", nargs="*")
     s.add_argument("--clear", action="store_true", help="remove the note")
-    s = sub.add_parser("todo", help="a version's to-dos")
+    s = sub.add_parser("task", help="the song's tasks: list, add, done, undo, remove, edit, move, stage")
+    s.add_argument("op", nargs="?", default="list",
+                   choices=["list", "add", "done", "undo", "remove", "edit", "move", "stage"])
+    s.add_argument("arg", nargs="*", metavar="TEXT|N")
+    s.add_argument("--stage", default=None, help="for add: the task's stage (Recording, Editing, Mixing, Mastering, Admin)")
+    s = sub.add_parser("data", help="the song's versions, tags, notes, summaries and tasks, for other tools")
+    s.add_argument("--format", choices=["json", "csv", "markdown"], default="json")
+    s.add_argument("--table", choices=["versions", "tasks"], default="versions", help="which table, for csv")
+    s.add_argument("-o", "--output", default="", metavar="FILE", help="write it to FILE")
+    s.add_argument("--summaries", action="store_true", help="work out the summaries not worked out yet first")
+    s = sub.add_parser("action", help="what runs when something happens: list, add, remove, test")
+    s.add_argument("op", nargs="?", default="list", choices=["list", "add", "remove", "test"])
+    s.add_argument("id", nargs="?", default="")
+    s.add_argument("--on", action="append", default=[], metavar="EVENT",
+                   help="version.saved, milestone.tagged, task.added, task.done (several: repeat or comma)")
+    s.add_argument("--run", default="", metavar="SCRIPT", help="a script to run (its full path)")
+    s.add_argument("--webhook", default="", metavar="URL", help="a web address to send the event to")
+    s.add_argument("--name", default="", help="what to call it")
+    s.add_argument("--all-projects", action="store_true", help="for every project, not only this one")
+    sub.add_parser("deliver", help="(started on its own) send queued events to their actions")
+    notioncmd.add_parser(sub)
+    s = sub.add_parser("todo", help="(old) the song's tasks, as dcm todo VERSION add|done|undone|remove")
     s.add_argument("ref")
     s.add_argument("op", choices=["add", "done", "undone", "remove"])
     s.add_argument("arg", nargs="*", metavar="TEXT|N")
@@ -314,10 +350,14 @@ def cmd_commit(args, out: o.Out) -> int:
         res = {"action": "local", "saved": o.version_json(m), "from": frm, "to": m.id, "merged": [], "relinked": [],
                "shared": False, "warnings": [not_connected()]}
         if args.next.strip():
-            _, lab = r.todo(m.id, "add", args.next)
-            res["saved"]["todos"] = lab["todos"]
+            _, t = r.task("add", args.next)
+            res["task"] = task_json(t) if t else None
         out.result("commit", res, lambda: out.text(f"committed {short(m.id)}  {mf.title(m.message)}"
                                                    f"  ({m.file_count} files)"))
+        ev.saved(r, "commit", m.id)
+        if args.next.strip():
+            ev.task_event(r, "task.added", t)
+            ev.notion_task(r, "add", t, None)
     return 0
 
 
@@ -351,6 +391,7 @@ def cmd_keep(args, out: o.Out) -> int:
         res = {"action": "local", "saved": o.version_json(m), "from": frm, "to": m.id}
         out.result("keep", res, lambda: out.text(f"committed {short(m.id)}  {mf.title(m.message)}: "
                                                  f"version {short(frm)} is the latest again"))
+        ev.saved(r, "keep", m.id)
     return 0
 
 
@@ -432,8 +473,11 @@ COMMANDS = {
     "log": cmd_log, "show": cmd_show, "summaries": cmd_summaries, "check": cmd_check, "keep": cmd_keep, "branch": cmd_branch,
     "switch": cmd_switch, "goto": cmd_goto, "merge": cmd_merge, "undo": cmd_undo, "parked": cmd_parked,
     "discard": cmd_discard, "export": cmd_export, "backup": cmd_backup, "verify": cmd_verify,
-    "version": cmd_version, "serve": cmd_serve, "tag": cmd_tag, "note": cmd_note, "todo": cmd_todo,
+    "version": cmd_version, "serve": cmd_serve, "tag": cmd_tag, "note": cmd_note, "task": cmd_task, "todo": cmd_todo,
+    "data": cmd_data, "action": cmd_action, "deliver": cmd_deliver,
+    "notion": notioncmd.cmd_notion,
     "star": cmd_star, "hide": cmd_hide, "restore": cmd_restore,
+    "milestones": cmd_lists, "stages": cmd_lists,
 }
 
 

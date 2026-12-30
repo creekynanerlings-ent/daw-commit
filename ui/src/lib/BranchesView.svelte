@@ -1,9 +1,10 @@
 <script lang="ts">
   import BackupDialog from './BackupDialog.svelte'
   import MergeDialog from './MergeDialog.svelte'
+  import Menu from './Menu.svelte'
   import { api } from './api'
   import { branchColors } from './graph'
-  import { ago, short, title } from './format'
+  import { ago, title } from './format'
   import { AppState, app } from './state.svelte'
   import type { Branch } from './types'
 
@@ -33,6 +34,22 @@
     await app.act('Archiving', () => api.archiveBranch(app.project, b), () => `Archived ${b}`)
   }
 
+  // What the branch you're on already has: a branch whose latest version
+  // is in it has nothing new to merge.
+  let have = $derived.by(() => {
+    const all = new Map((app.allVersions.length ? app.allVersions : app.versions).map(v => [v.id, v]))
+    const seen = new Set<string>()
+    const todo = [app.branches.find(b => b.current)?.head ?? '']
+    while (todo.length) {
+      const id = todo.pop()!
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      todo.push(...(all.get(id)?.parents ?? []))
+    }
+    return { seen, known: all.size > 0 }
+  })
+  const somethingToMerge = (b: Branch) => !!b.head && !b.current && (!have.known || !have.seen.has(b.head))
+
   // The same color as the branch's lane in History.
   let laneOf = $derived(branchColors(app.allVersions.length ? app.allVersions : app.versions))
   const colour = (name: string) => `var(--lane-${laneOf(name)})`
@@ -57,19 +74,26 @@
         <div class="info">
           <div class="name">{b.name} {#if b.current}<span class="tag">current</span>{/if}</div>
           <div class="faint small">
-            {#if b.latest}{short(b.head)} · {title(b.latest.message)} · {ago(b.latest.time, app.now)}{:else}no versions yet{/if}
+            {#if b.latest}{title(b.latest.message)} · {ago(b.latest.time, app.now)}{:else}no versions yet{/if}
           </div>
         </div>
         <div class="actions">
-          <button onclick={() => (backingUp = b)} disabled={!!app.working || !b.head}
-            title="Save this branch's latest version as a Live Set you can open any time">Back up…</button>
-        {#if !b.current}
-            <button onclick={() => switchTo(b.name)} disabled={!!app.working || !b.head || older}
+          {#if !b.current}
+            {#if somethingToMerge(b)}
+              <button onclick={() => (merging = b.name)} disabled={!!app.working || older}
+                title={older ? needLatest : `Bring what's new on ${b.name} into ${app.branch}`}>Merge into {app.branch}</button>
+            {/if}
+            <button class="primary-outline" onclick={() => switchTo(b.name)} disabled={!!app.working || !b.head || older}
               title={older ? needLatest : undefined}>Switch</button>
-            <button onclick={() => (merging = b.name)} disabled={!!app.working || !b.head || older}
-              title={older ? needLatest : undefined}>Merge into {app.branch}</button>
-            {#if b.name !== 'main'}<button class="ghost" title="Put {b.name} away" aria-label="Put {b.name} away" onclick={() => archive(b.name)}>⋯</button>{/if}
-        {/if}
+          {/if}
+          <Menu label="More for {b.name}" items={[
+            { label: 'Back up…', run: () => (backingUp = b), disabled: !!app.working || !b.head,
+              hint: 'Save this branch’s latest version as a Live Set you can open any time' },
+            ...(!b.current && !somethingToMerge(b) && b.head ? [{ label: `Merge into ${app.branch}`, run: () => (merging = b.name),
+              disabled: !!app.working || older, hint: 'Nothing new to merge right now' }] : []),
+            ...(!b.current && b.name !== 'main' ? [{ label: `Put ${b.name} away`, run: () => void archive(b.name), danger: true,
+              hint: 'Take it off the list. Its versions are kept.' }] : []),
+          ]} />
         </div>
       </li>
     {/each}
@@ -160,5 +184,13 @@
   .actions {
     display: flex;
     gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .primary-outline {
+    border-color: var(--accent-line);
+    color: var(--accent-text);
   }
 </style>

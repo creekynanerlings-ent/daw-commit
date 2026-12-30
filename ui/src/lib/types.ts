@@ -13,23 +13,119 @@ export interface Version {
   // Kept beside the history (.r3v/labels.json): only those it has.
   tags?: string[] // milestones: "Demo", "Mix", "Master", ...
   note?: string
-  todos?: Todo[]
   star?: boolean
   hidden?: boolean // hidden from history (nothing is deleted)
+  tasks_done?: string[] // the song's tasks ticked while on this version
   summary?: string // what it changed, in one line (once worked out)
 }
 
-export interface Todo {
+/** One of the song's tasks: the same on every branch and version (.r3v/tasks.json). */
+export interface Task {
+  id: string
   text: string
   done: boolean
+  added?: string
+  added_in?: string // the version it was added on
+  done_at?: string
+  done_in?: string // the version it was ticked on
+  stage?: string // Recording, Editing, Mixing, Mastering, Admin (or the song's own)
 }
 
-/** A version's labels, as the tag, note and todo routes answer. */
+export type TaskOp = 'add' | 'done' | 'undo' | 'remove' | 'edit' | 'move' | 'stage'
+
+/** The stages a task can have, in the order of the work; colours as in the Music Projects template. */
+
+export type Appearance = 'dark' | 'light' | 'system'
+
+/** The window's settings for this computer (GET/PUT /api/settings). */
+/** A milestone or a stage in the lists every song shares: its colour, a
+ * code like "#ff8a3d"; a milestone's status, the Notion Status the song's
+ * card moves to ("" none; not there: the Notion template's own). */
+export interface ListItem {
+  name: string
+  color: string
+  status?: string
+}
+
+export type ListKind = 'milestones' | 'stages'
+
+export interface ListResult {
+  milestones?: ListItem[]
+  stages?: ListItem[]
+  songs?: { name: string; path: string; count: number }[] // a rename: the songs it changed
+  skipped?: { name: string; path: string; why: string }[] // ...and those it couldn't
+  removed?: ListItem
+}
+
+export interface Settings {
+  appearance: Appearance
+  milestones: ListItem[]
+  stages: ListItem[]
+}
+
+/** Notion (optional): the connection (never a key) and the song's link. */
+export interface NotionInfo {
+  connection: { connected: boolean; kind?: 'mcp' | 'token'; workspace?: string; renew_by?: number }
+  link?: {
+    song: string
+    title: string
+    workspace: string
+    profile: string
+    comments: boolean
+    milestones: boolean
+    synced_at?: string
+    last_error?: { code: string; message: string; at: string }
+    /** Stages a task here has that Notion's Task Type didn't take (left empty there), and why. */
+    stages_left_out?: Record<string, string>
+  }
+  waiting?: number // changes not sent yet
+}
+
+export interface NotionSong {
+  id: string
+  title: string
+  status: string
+  match: boolean // the same name as this project
+}
+
+export interface NotionProfile {
+  name: string
+  songs: { database: string; title: string; status?: string; new?: Record<string, string>; capitals?: boolean }
+  tasks: { database: string; title: string; status: string; song: string; new_status?: string; done?: string }
+  milestones: Record<string, string>
+}
+
+export interface NotionSync {
+  sent: number
+  pulled: number
+  added: number
+  left: number
+  error?: { code: string; message: string }
+  /** Stages Notion's Task Type didn't take (left empty there), and why. */
+  stages_left_out?: Record<string, string>
+}
+
+/** "When this happens, run this": kept in your own settings (actions.json), never in the project. */
+export interface Action {
+  id: string
+  project: string // a project folder, or "*" for every project
+  on: string[] // version.saved, milestone.tagged, task.added, task.done
+  name?: string
+  run?: string // a script's full path
+  webhook?: string // a web address
+}
+
+export interface ActionsInfo {
+  actions: Action[]
+  events: string[]
+  log: string[] // what happened lately
+}
+
+/** A version's labels, as the tag and note routes answer. */
 export interface Labels {
   version: string
   tags?: string[]
   note?: string
-  todos?: Todo[]
   star?: boolean
   hidden?: boolean
 }
@@ -165,7 +261,7 @@ export interface Project {
   branch?: string
   last?: { time: string; message: string } // its latest version
   tag?: string // its newest milestone tag
-  todos?: number // open to-dos on the version it's on
+  todos?: number // the song's open tasks
   changes?: number // files changed since that version
 }
 

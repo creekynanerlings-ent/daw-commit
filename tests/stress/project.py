@@ -85,3 +85,66 @@ def unsaved_kept(p: str) -> None:
     code, r = dcm(p, "discard", "--undo")
     assert code == 0, f"the unsaved change is lost: {r}"
     assert read(p, "notes.txt") == UNSAVED
+
+
+def link_notion(p: str) -> str:
+    """Links the project to a (made-up) Notion page: changes are queued to
+    go, and nothing is sent (no sync runs in tests)."""
+    import json
+
+    d = {"song": "00000000-0000-4000-8000-000000000001", "title": "SONG", "workspace": "w", "profile": "Music Projects",
+         "songs": "00000000-0000-4000-8000-000000000002", "tasks": "00000000-0000-4000-8000-000000000003",
+         "comments": True, "milestones": False}
+    with open(os.path.join(p, ".r3v", "notion.json"), "w") as f:
+        json.dump(d, f)
+    return p
+
+
+def notion_queue(p: str) -> list:
+    """What's queued for Notion: always readable JSON (a list), or nothing."""
+    import json
+
+    path = os.path.join(p, ".r3v", "notion-queue.json")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        q = json.load(f)
+    assert isinstance(q, list), q
+    return q
+
+
+def listed_with_labels(p: str) -> None:
+    """For renaming a milestone or a stage: the song on the app's list (a
+    settings folder of its own), its latest version tagged Master and a
+    Mixing task."""
+    cfg = os.path.join(os.path.dirname(p), "settings")
+    os.makedirs(cfg, exist_ok=True)
+    os.environ["DCM_CONFIG_DIR"] = cfg  # (put back by the test's monkeypatch fixture)
+    from dawcommit.server import registry
+
+    registry.add(p)
+    must(p, "tag", "HEAD", "Master")
+    must(p, "task", "--stage", "Mixing", "add", "kick")
+
+
+def renamed_or_not(p: str, action: str, list_kept: bool = False, done: bool = False) -> None:
+    """After a rename stopped part-way: the song has the old name or the new
+    one (never half, never lost), and if the list has the new name, so does
+    the song. Unless done, renaming again (when the list still has the old
+    name) finishes it."""
+    kind, old, new = ("milestones", "Master", "Final") if action == "rename-milestone" else ("stages", "Mixing", "Mix down")
+    names = [x["name"] for x in must(p, kind)["result"][kind]]
+    if kind == "milestones":
+        got = must(p, "note", "HEAD")["result"].get("tags", [])
+        assert got in ([old], [new]) if not done else got == [new], got
+    else:
+        got = [t.get("stage") for t in must(p, "task")["result"]["tasks"]]
+        assert got in ([old], [new]) if not done else got == [new], got
+    assert (old in names) != (new in names), names
+    if list_kept:
+        assert old in names, names
+    if new in names:
+        assert got == [new], got
+    elif not done:
+        must(p, kind, "rename", old, new)
+        renamed_or_not(p, action, done=True)

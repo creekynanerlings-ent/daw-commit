@@ -3,14 +3,13 @@
   // what changed in them.
   import FileHistory from './FileHistory.svelte'
   import SetChanges from './SetChanges.svelte'
-  import { WEIGHT_LABEL } from './format'
+  import { STATUS_WORD, WEIGHT_LABEL } from './format'
   import type { Change } from './types'
 
   let { changes, ondiscard }: { changes: Change[]; ondiscard?: (c: Change) => void } = $props()
   let open = $state<Record<string, boolean>>({})
   let historyOf = $state('') // the file whose earlier versions show
 
-  const LETTER: Record<string, string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', untracked: 'U' }
 </script>
 
 <ul class="changes">
@@ -25,7 +24,7 @@
           onclick={() => (open[c.path] = !open[c.path])}
           title={isSet ? 'What changed in the set' : ''}>
           <span class="chev" class:on={open[c.path]}>{isSet ? '›' : ''}</span>
-          <span class="letter {c.status}">{LETTER[c.status] ?? '?'}</span>
+          <span class="letter {c.status}">{STATUS_WORD[c.status] ?? c.status}</span>
           <span class="path">
             {#if c.from}<span class="faint">{c.from} → </span>{/if}{c.path}
             {#if c.live}<span class="faint live" title="The Live that last saved it">· saved with {c.live.replace(/^Ableton /, '')}</span>{/if}
@@ -105,12 +104,12 @@
   }
 
   .letter {
-    font: 700 var(--fs-xs) var(--mono);
-    width: 18px;
-    height: 18px;
-    display: grid;
-    place-items: center;
-    border-radius: 4px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    min-width: 62px;
+    padding: 1px 6px;
+    text-align: center;
+    border-radius: 999px;
   }
 
   .added { color: var(--add); background: var(--add-soft); }

@@ -1,17 +1,21 @@
 <script lang="ts">
-  // A version's milestone tags, note and to-dos, in History's details.
+  // A version's milestone tags and note, in History's details (and the song's
+  // tasks ticked while on it).
   // They're kept beside the history, so adding them changes no version.
-  import TodoList from './TodoList.svelte'
   import { api } from './api'
   import { app } from './state.svelte'
   import type { Version } from './types'
 
   // part: the tags (above what the version changed, kept short), or the
-  // note and to-dos (below it).
-  let { version, suggested = [], part = 'tags' }: { version: Version; suggested?: string[]; part?: 'tags' | 'notes' } = $props()
+  // note and the tasks ticked on it (below it).
+  let { version, part = 'tags' }: { version: Version; part?: 'tags' | 'notes' } = $props()
 
   let tags = $derived(version.tags ?? [])
-  let offered = $derived(suggested.filter(s => !tags.some(t => t.toLowerCase() === s.toLowerCase())))
+  // Your milestones (⋯ → Milestones…), less those this version has.
+  let offered = $derived(app.milestones.map(m => m.name).filter(s => !tags.some(t => t.toLowerCase() === s.toLowerCase())))
+  let keep = $state(true) // an own tag joins your milestones
+  let renaming = $state('') // the tag being renamed on this version
+  let renamed = $state('')
   let newTag = $state('')
   let note = $state('')
   let editing = $state(false)
@@ -23,7 +27,28 @@
     note = version.note ?? ''
     editing = false
     adding = false
+    renaming = ''
   })
+
+  const mine = (t: string) => app.milestones.some(m => m.name.toLowerCase() === t.toLowerCase())
+
+  async function rename(e: Event, old: string) {
+    e.preventDefault()
+    const t = renamed.trim()
+    if (!t || t === old || busy) {
+      renaming = ''
+      return
+    }
+    busy = true
+    try {
+      await app.act('Renaming the tag', () => api.renameTag(app.project, version.id, old, t))
+      renaming = ''
+    } catch {
+      /* (said in a toast) */
+    } finally {
+      busy = false
+    }
+  }
 
   async function tag(name: string, remove = false) {
     const t = name.trim()
@@ -32,6 +57,7 @@
     try {
       await app.act(remove ? 'Removing the tag' : 'Adding the tag', () => api.tag(app.project, version.id, t, remove))
       if (!remove) {
+        if (t === newTag.trim() && keep && !mine(t)) void app.changeList('milestones', { op: 'add', name: t }, true)
         newTag = ''
         adding = false
       }
@@ -60,8 +86,19 @@
 <div class="labels">
   <div class="chips" role="group" aria-label="Milestones">
     {#each tags as t (t)}
-      <span class="milestone">{t}<button class="x" aria-label="Remove the tag {t}" disabled={busy || !!app.working}
-        onclick={() => tag(t, true)}>×</button></span>
+      {#if renaming === t}
+        <form class="rename" onsubmit={e => rename(e, t)}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input aria-label="New name for the tag {t} on this version" maxlength="40" bind:value={renamed} autofocus
+            disabled={busy} onkeydown={e => { if (e.key === 'Escape') { e.stopPropagation(); renaming = '' } }} />
+          <button type="submit" class="primary tiny" disabled={busy || !renamed.trim()}>Rename</button>
+        </form>
+      {:else}
+        <span class="milestone" style:--c={app.colorOf('milestones', t) || null}><button class="name"
+          title="Rename it on this version" aria-label="{t}: rename it on this version" disabled={busy || !!app.working}
+          onclick={() => { renaming = t; renamed = t }}>{t}</button><button class="x" aria-label="Remove the tag {t}"
+          disabled={busy || !!app.working} onclick={() => tag(t, true)}>×</button></span>
+      {/if}
     {/each}
     <button class="ghost tiny" aria-expanded={adding} disabled={!!app.working} onclick={() => (adding = !adding)}
       title="Mark this version as a milestone: Demo, Mix, Master…">{adding ? 'Close' : '+ Tag'}</button>
@@ -79,6 +116,9 @@
           disabled={busy || !!app.working} />
         <button type="submit" disabled={busy || !!app.working || !newTag.trim()}>Tag</button>
       </form>
+      {#if newTag.trim() && !mine(newTag.trim())}
+        <label class="small keep"><input type="checkbox" bind:checked={keep} /> Add to my milestones</label>
+      {/if}
     </div>
   {/if}
 </div>
@@ -102,12 +142,23 @@
     <button class="ghost tiny" disabled={!!app.working} onclick={() => (editing = true)}>Add a note</button>
   {/if}
 
-  <h3>To-dos</h3>
-  <TodoList version={version.id} todos={version.todos ?? []} />
+  {#if version.tasks_done?.length}
+    <h3>Tasks ticked off in this version</h3>
+    <ul class="ticked">
+      {#each version.tasks_done as t}<li>✓ {t}</li>{/each}
+    </ul>
+  {/if}
 </div>
 {/if}
 
 <style>
+  .ticked {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: var(--muted);
+  }
+
   h3 {
     margin: 16px 0 6px;
     font-size: var(--fs);
@@ -137,11 +188,37 @@
     display: inline-flex;
     align-items: center;
     gap: 2px;
-    padding: 0 2px 0 8px;
+    padding: 0 2px 0 2px;
     border-radius: 8px;
-    background: var(--accent-soft);
-    border: 1px solid var(--accent-line);
+    background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent);
+    border: 1px solid var(--c, var(--accent-line));
     color: var(--text);
+  }
+
+  .milestone .name {
+    border: 0;
+    background: transparent;
+    padding: 0 4px 0 6px;
+    min-height: 24px;
+    color: var(--text);
+    cursor: text;
+  }
+
+  .rename {
+    display: inline-flex;
+    gap: 4px;
+  }
+
+  .rename input {
+    width: 14ch;
+  }
+
+  .keep {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 6px;
+    color: var(--muted);
   }
 
   .x {

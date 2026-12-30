@@ -30,6 +30,12 @@ class ProjectBody(Body):
     project: str = required()
 
 
+class Settings(Body):
+    """PUT /api/settings: the window's settings for this computer."""
+
+    appearance: Literal["dark", "light", "system"] | None = None
+
+
 class AddProject(Body):
     """POST /api/projects: a folder to list; init: start tracking it too."""
 
@@ -119,11 +125,23 @@ class Discard(ProjectBody):
 
 
 class Tag(ProjectBody):
-    """POST /api/tag: a milestone tag on a version (remove: take it off)."""
+    """POST /api/tag: a milestone tag on a version (remove: take it off; rename: rename it on this version)."""
 
     ref: str = required()
     name: str = required()
     remove: bool = False
+    rename: str | None = None
+
+
+class ListChange(Body):
+    """POST /api/lists/{kind}: a change to the milestone or stage list (see dcm milestones)."""
+
+    op: Literal["add", "rename", "remove", "move", "color", "status", "reset"]
+    name: str = ""
+    to: str = ""  # rename: the new name
+    color: str = ""
+    pos: int = 0  # add, move: its place, from 1
+    status: str | None = None  # status: a Notion Status, "" for none, None for the template's own
 
 
 class Mark(ProjectBody):
@@ -148,12 +166,69 @@ class Note(ProjectBody):
     text: str = ""
 
 
-class Todo(ProjectBody):
-    """POST /api/todo: add TEXT, or done/undone/remove N (from 1)."""
+class Task(ProjectBody):
+    """POST /api/task: the song's tasks: add TEXT (with stage), done/undo/remove WHICH (a
+    task's id, or its number from 1), edit WHICH TEXT, move WHICH TO (text: the place,
+    from 1), or stage WHICH STAGE (text; "" for none)."""
 
-    ref: str = required()
-    op: Literal["add", "done", "undone", "remove"]
+    op: Literal["add", "done", "undo", "remove", "edit", "move", "stage"]
     arg: str = required()
+    text: str = ""
+    stage: str = ""
+
+
+class SaveData(ProjectBody):
+    """POST /api/data/save: the song's information written to the Downloads folder."""
+
+    format: Literal["json", "csv", "markdown"] = "json"
+    table: Literal["versions", "tasks"] = "versions"
+
+
+class Action(ProjectBody):
+    """POST /api/action: add (on, and run or webhook), remove ID or test ID."""
+
+    op: Literal["add", "remove", "test"]
+    id: str = ""
+    on: list[str] = []
+    run: str = ""
+    webhook: str = ""
+    name: str = ""
+    all_projects: bool = False
+
+
+class NotionToken(BaseModel):
+    """POST /api/notion/token: Advanced, a personal access token (never logged or kept but in the keychain)."""
+
+    token: str
+
+
+class NotionTemplate(BaseModel):
+    """POST /api/notion/template: find the template (and make Music Projects when it's missing, with create)."""
+
+    project: str = ""
+    create: bool = False
+    profile: str = ""
+
+
+class NotionLink(ProjectBody):
+    """POST /api/notion/link: the song's page, or create one (asked for first)."""
+
+    page: str = ""
+    create: bool = False
+    profile: str = ""
+
+
+class NotionSet(ProjectBody):
+    """POST /api/notion/set: the song's choices."""
+
+    comments: bool | None = None
+    milestones: bool | None = None
+
+
+class NotionProfile(BaseModel):
+    """POST /api/notion/profile: a template profile of your own."""
+
+    profile: dict
 
 
 class Keep(ProjectBody):
