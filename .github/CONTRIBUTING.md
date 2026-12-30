@@ -18,6 +18,9 @@ Anyone can open an issue, and these are always welcome:
 Security problems go privately, not in an issue: see the
 [security policy](../SECURITY.md).
 
+Everyone taking part, in issues or on the team, follows the
+[code of conduct](CODE_OF_CONDUCT.md).
+
 ## Changing the code
 
 DAW Commit is a solo project: it isn't taking contributions to the code
