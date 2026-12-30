@@ -42,12 +42,13 @@ path = "src/dawcommit/__init__.py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra -m 'not release'"
 markers = [
     "oracle: compares with the Go r3v binary (skipped when it isn't built)",
     "windows: calls real Windows APIs",
     "macos: calls real macOS APIs",
     "slow: large inputs",
+    "release: slow stress tests, run only before a release (pytest -m release)",
 ]
 
 [tool.coverage.run]

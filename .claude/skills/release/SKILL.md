@@ -39,7 +39,13 @@ git status --porcelain            # must be empty
 git rev-parse HEAD origin/main    # must be the same commit
 gh auth status
 gh run list --commit "$(git rev-parse HEAD)" --workflow ci --json conclusion,status,url
+time uv run pytest -m release -n auto   # the slow stress tests: left out of CI, run before every release
 ```
+
+The slow stress tests (marked `release`: a big song and a big Notion) run
+only before a release: here, and again in the release workflow before it
+builds the installers. Say how long they took. If one fails, stop: show the
+failure, and don't release until it's fixed.
 
 The latest `ci` run for `HEAD` must have `conclusion: success`. If it's still
 running, offer to wait (`gh run watch <id>`). If it failed, see which jobs

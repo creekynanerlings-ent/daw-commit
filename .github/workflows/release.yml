@@ -23,8 +23,21 @@ jobs:
       - name: CHANGELOG.md has notes for it
         run: python3 scripts/release_notes.py "$GITHUB_REF_NAME" > /dev/null
 
-  build:
+  stress:
+    # The slow stress tests (a big song and a big Notion; pytest -m release):
+    # left out of every other run, so they run here, before the installers.
     needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync
+      - run: uv run pytest -m release -n auto
+
+  build:
+    needs: [check, stress]
     uses: ./.github/workflows/installers.yml
 
   draft:

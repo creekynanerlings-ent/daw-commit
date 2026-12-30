@@ -243,5 +243,6 @@ def test_no_backup_without_room(two, monkeypatch, tmp_path):
 def test_free_space_of_a_folder_not_made_yet(tmp_path):
     from dawcommit.project.checkout import _size, free_space
 
-    assert free_space(str(tmp_path / "a" / "b")) == shutil.disk_usage(tmp_path).free
+    # (the folder above it that's there: other tests running at once write, so near enough)
+    assert abs(free_space(str(tmp_path / "a" / "b")) - shutil.disk_usage(tmp_path).free) < 256 << 20
     assert _size(450 << 20) == "450 MB" and _size(int(3.4 * (1 << 30))) == "3.4 GB" and _size(10) == "1 MB"
