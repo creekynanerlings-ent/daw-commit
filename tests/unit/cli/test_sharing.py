@@ -60,7 +60,7 @@ def test_data_csv_and_markdown(proj, tmp_path):
     assert text.startswith("# Song\n") and "- [x] new bridge" in text and "### Bass quieter `Mix`" in text
     out = str(tmp_path / "song.md")
     code, r = js("data", "--format", "markdown", "-o", out, folder=proj)
-    assert code == 0 and r["result"]["written"] == out and open(out).read() == text
+    assert code == 0 and r["result"]["written"] == out and open(out, encoding="utf-8").read() == text
 
 
 def _script(tmp_path, body: str) -> str:
