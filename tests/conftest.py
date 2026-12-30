@@ -50,6 +50,17 @@ def _own_settings(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _live_not_running(monkeypatch):
+    """Tests never see the Live on the computer running them: with Live open
+    (on a developer's Mac, which is also the CI runner), switching refused
+    with set_open_in_live, and where macOS doesn't let the runner read Live's
+    window titles, for any project. The tests of that check set their own."""
+    from dawcommit.platform import livecheck
+
+    monkeypatch.setattr(livecheck, "live_pids", lambda: [])
+
+
+@pytest.fixture(autouse=True)
 def _commit_at_once(monkeypatch):
     """Commits don't wait for sets just written to settle (test_settle checks that)."""
     from dawcommit.project.commit import CommitMixin
