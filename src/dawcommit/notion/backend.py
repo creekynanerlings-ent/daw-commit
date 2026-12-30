@@ -74,6 +74,10 @@ class Backend:
         """Adds a comment to a page."""
         raise NotImplementedError
 
+    def comments(self, page: str) -> list[str]:
+        """A page's comments, as text."""
+        raise NotImplementedError
+
     def create_root(self, title: str, icon: str) -> str:
         """Makes a private page at the top of the workspace; its id."""
         raise NotImplementedError

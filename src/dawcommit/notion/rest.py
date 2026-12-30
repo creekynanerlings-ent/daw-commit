@@ -127,6 +127,11 @@ class Rest(Backend):
         self._call("POST", "/v1/comments", {"parent": {"page_id": page},
                                             "rich_text": [{"type": "text", "text": {"content": text[:2000]}}]})
 
+    def comments(self, page: str) -> list[str]:
+        """See Backend."""
+        j = self._call("GET", f"/v1/comments?block_id={page}&page_size=100")
+        return ["".join(x.get("plain_text", "") for x in c.get("rich_text", [])) for c in j.get("results", [])]
+
     def create_root(self, title: str, icon: str) -> str:
         """See Backend."""
         raise NotionError("with a token, DAW Commit can't make the Music Projects template: use Connect with Notion, "

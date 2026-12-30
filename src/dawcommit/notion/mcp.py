@@ -228,6 +228,18 @@ class Mcp(Backend):
         """See Backend."""
         self.call("notion-create-comment", {"page_id": page, "markdown": text})
 
+    def comments(self, page: str) -> list[str]:
+        """See Backend. (Notion answers <comment ...>text</comment>, in discussions.)"""
+        import html
+
+        text = self.call("notion-get-comments", {"page_id": page})
+        try:
+            text = json.loads(text).get("text", text)
+        except (ValueError, AttributeError):
+            pass
+        return [html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+                for c in re.findall(r"<comment\b[^>]*>(.*?)</comment>", text, re.S)]
+
     def create_root(self, title: str, icon: str) -> str:
         """See Backend."""
         text = self.call("notion-create-pages", {"pages": [{"properties": {"title": title}, "icon": icon}],

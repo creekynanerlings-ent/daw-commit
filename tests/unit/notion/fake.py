@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import http.server
 import json
 import re
 import secrets
 import threading
+import time
 import urllib.parse
 import uuid
 
@@ -101,7 +103,12 @@ def parse_ddl(ddl: str) -> dict:
 
 class Fake:
     """The server. ``url`` is its base; ``fail`` makes the next calls of a
-    tool fail (a status or "rate"), ``calls`` counts tool calls."""
+    tool fail, ``calls`` counts tool calls, ``delay`` slows every tool call
+    (seconds). A failure is one of: a status (500, 502...), "rate" (429),
+    "usage" (the query allowance used up), "lost" (the tool runs, then the
+    answer is lost: a 502), "garbled" (200, but not an answer), or "drop"
+    (the connection closes with no answer at all). ``fail["*"]`` fails the
+    next call of any tool."""
 
     def __init__(self) -> None:
         self.store = Store()
@@ -114,6 +121,8 @@ class Fake:
         self.calls: list[str] = []
         self.requests = 0
         self.fail: dict[str, list] = {}
+        self.delay = 0.0
+        self.lock = threading.Lock()  # (one tool call at a time, as the store is plain dicts)
         self.expire_next = False
         self.ddl: dict[str, str] = {}  # (each database's schema, as sent)
         self.altered: list[str] = []  # (ALTER COLUMN statements, as sent)
@@ -203,10 +212,27 @@ class Fake:
                             "protocolVersion": "2025-06-18", "serverInfo": {"name": "fake-notion"}}},
                             headers={"Mcp-Session-Id": "s-" + secrets.token_hex(4)})
                     name, args = msg["params"]["name"], msg["params"].get("arguments", {})
-                    fake.calls.append(name)
-                    fails = fake.fail.get(name)
-                    if fails:
-                        how = fails.pop(0)
+                    if fake.delay:
+                        time.sleep(fake.delay)
+                    with fake.lock:
+                        fake.calls.append(name)
+                        fails = fake.fail.get(name) or fake.fail.get("*")
+                        how = fails.pop(0) if fails else None
+                    if how == "drop":
+                        self.close_connection = True
+                        self.wfile.flush()
+                        self.connection.shutdown(2)
+                        return None
+                    if how == "garbled":
+                        return self._send(200, b"<html>Bad gateway</html>", "text/html")
+                    if how == "lost":
+                        with fake.lock:
+                            try:
+                                fake._tool(name, args)
+                            except ValueError:
+                                pass
+                        return self._send(502, {"error": "bad gateway"})
+                    if how is not None:
                         if how == "usage":  # (Notion's answer once a workspace's query allowance is used up)
                             body = json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {"isError": True, "content": [
                                 {"type": "text", "text": '{"error":{"code":"usage_limit_reached"},'
@@ -216,7 +242,8 @@ class Fake:
                             return self._send(429, {"error": "rate_limited"}, headers={"Retry-After": "0"})
                         return self._send(int(how), {"error": "boom"})
                     try:
-                        text = fake._tool(name, args)
+                        with fake.lock:
+                            text = fake._tool(name, args)
                         res = {"content": [{"type": "text", "text": text}]}
                     except ValueError as e:
                         res = {"content": [{"type": "text", "text": str(e)}], "isError": True}
@@ -330,6 +357,10 @@ class Fake:
             self._check_selects(p.get("ds"), a["properties"])
             p["props"].update(a["properties"])
             return json.dumps({"page_id": a["page_id"]})
+        if name == "notion-get-comments":  # (as the real one: comments in <discussion> text)
+            cs = "".join(f'<comment id="{_id()}" by-you="true">{html.escape(t)}</comment>\n'
+                         for pg, t in s.comments if pg == a["page_id"])
+            return json.dumps({"text": f'<discussions>\n<discussion id="d">\n{cs}</discussion>\n</discussions>'})
         if name == "notion-create-comment":
             s.comments.append((a["page_id"], a["markdown"]))
             return json.dumps({"result": "ok"})

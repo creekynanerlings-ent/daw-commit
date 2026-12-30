@@ -336,11 +336,41 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
         tschema, error = {"props": {}}, e
         items = []
     sprop, done_v, new_v = _done_value(p, tschema)
+    unsure: set[str] = set()  # (sent, but the answer was lost: Notion may have done it)
+    there: dict = {}  # (what's in Notion already, read once, for a change that may have gone)
+
+    def already(it: dict):
+        """For a change that may have gone before: the task's row or the
+        comment, if Notion has it (so it isn't made twice)."""
+        if it["op"] == "comment":
+            if "comments" not in there:
+                there["comments"] = b.comments(d["song"])
+            mine = comment_text(it.get("title", ""), "").strip()
+            return any(c == mine or c.startswith(mine + ": ") for c in there["comments"]) or None
+        task = tasks.get(it.get("task", ""))
+        if task is None:
+            return None
+        if "rows" not in there:
+            there["rows"] = b.rows(d["tasks"], p["tasks"]["song"], d["song"])
+        ours = {x.get("notion") for x in tasks.values()}
+        name = " ".join(task["text"].split())
+        return next((row for row in there["rows"] if row["id"] not in ours
+                     and " ".join(str(row["props"].get(p["tasks"]["title"], "")).split()) == name), None)
+
     for it in items:
         try:
-            sent[it["id"]] = _send(b, it, d, p, tasks, tschema, sprop, done_v, new_v, summarize)
+            got = already(it) if it.get("maybe") and it["op"] in ("task.create", "comment") else None
+            if got is True:  # (the comment is there)
+                sent[it["id"]] = {}
+            elif got:  # (the task is there: it's that one)
+                tasks[it["task"]]["notion"] = got["id"]
+                sent[it["id"]] = {"task": it["task"], "notion": got["id"], "notion_status": got["props"].get(sprop)}
+            else:
+                sent[it["id"]] = _send(b, it, d, p, tasks, tschema, sprop, done_v, new_v, summarize)
             out["sent"] += 1
         except NotionError as e:
+            if e.kind in ("offline", "answer"):  # (it may have reached Notion: looked for there next time)
+                unsure.add(it["id"])
             if e.kind in ("offline", "signed_out", "rate_limited", "answer"):
                 error = e
                 break
@@ -366,6 +396,8 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
         for x in q:
             if x["id"] in sent:
                 continue
+            if x["id"] in unsure:
+                x["maybe"] = True
             if x["id"] in failed:
                 x["tries"] = failed[x["id"]]
                 if x["tries"] >= TRIES:
