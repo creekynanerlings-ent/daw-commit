@@ -189,12 +189,6 @@
   // The picked version as last read: its tags and note change in place.
   let current = $derived(selected ? (byId.get(selected.id) ?? selected) : null)
 
-  // The tags the app suggests (Demo, Mix, Master, ...), from the engine.
-  let suggested = $state<string[]>([])
-  $effect(() => {
-    const project = app.project
-    if (project) api.tags(project).then(r => { if (app.project === project) suggested = r.suggested }, () => {})
-  })
   $effect(() => {
     if (selected && !shown.some(v => v.id === selected?.id)) selected = null // (hidden by "This branch")
   })
@@ -284,7 +278,7 @@
                 {#each v.branches as b}<span class="tag" style:--c="var(--lane-{colorOf(b)})">{b}</span>{/each}
               {/if}
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
-              {#each v.tags ?? [] as t}<span class="milestone">{t}</span>{/each}
+              {#each v.tags ?? [] as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}>{t}</span>{/each}
               {#if v.tasks_done?.length}<span class="todo-count" title="Tasks ticked off in this version">✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
               {#if v.hidden}<span class="faint"> · hidden</span>{/if}
             </span>
@@ -328,7 +322,7 @@
             title="A new version that takes back what this one changed; everything after it stays">Undo this version</button>
         {/if}
       </div>
-      <VersionLabels version={current} {suggested} part="tags" />
+      <VersionLabels version={current} part="tags" />
       <h3>What it changed</h3>
       {#if loadingDiff}
         <p class="muted">Reading…</p>
@@ -593,8 +587,8 @@
     margin-left: 6px;
     padding: 0 6px;
     border-radius: 8px;
-    background: var(--accent-soft);
-    border: 1px solid var(--accent-line);
+    background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent);
+    border: 1px solid var(--c, var(--accent-line));
     color: var(--text);
   }
 

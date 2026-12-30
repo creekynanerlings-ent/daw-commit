@@ -7,7 +7,7 @@
   import { fade } from 'svelte/transition'
   import { ago, title } from './format'
   import { app } from './state.svelte'
-  import { STAGES, type Task } from './types'
+  import type { Task } from './types'
 
   let { tasks = [] }: { tasks?: Task[] } = $props()
 
@@ -27,8 +27,9 @@
   let open = $derived(tasks.filter(t => !t.done))
   let done = $derived(tasks.filter(t => t.done))
   // The stages of the tasks still to do: the filter row shows once there's one.
-  let used = $derived([...STAGES.filter(s => open.some(t => t.stage === s)),
-    ...[...new Set(open.map(t => t.stage).filter((s): s is string => !!s && !(STAGES as readonly string[]).includes(s)))]])
+  let stages = $derived(app.stages.map(x => x.name))
+  let used = $derived([...stages.filter(s => open.some(t => t.stage === s)),
+    ...[...new Set(open.map(t => t.stage).filter((s): s is string => !!s && !stages.includes(s)))]])
   $effect(() => {
     if (filter && !used.includes(filter)) filter = ''
   })
@@ -41,7 +42,8 @@
     const v = app.allVersions.find(x => x.id === id) ?? app.versions.find(x => x.id === id)
     return v ? title(v.message) || 'a version' : ''
   }
-  const stageClass = (s?: string) => (s ? `stage-${s.toLowerCase()}` : '')
+  // A stage's colour, as drawn in this window ("" for a stage that isn't in the list: grey).
+  const tint = (s?: string) => app.colorOf('stages', s) || (s ? 'var(--muted)' : null)
 
   function add(e: Event) {
     e.preventDefault()
@@ -131,11 +133,11 @@
 </script>
 
 {#snippet stagePick(t: Task)}
-  <select class="chip {stageClass(t.stage)}" class:empty={!t.stage} aria-label="Stage of “{t.text}”"
+  <select class="chip" class:empty={!t.stage} style:--c={tint(t.stage)} aria-label="Stage of “{t.text}”"
     value={t.stage ?? ''} onchange={e => setStage(t, (e.currentTarget as HTMLSelectElement).value)}>
     <option value="">{t.stage ? 'No stage' : '+ Stage'}</option>
-    {#each STAGES as s}<option value={s}>{s}</option>{/each}
-    {#if t.stage && !(STAGES as readonly string[]).includes(t.stage)}<option value={t.stage}>{t.stage}</option>{/if}
+    {#each stages as s}<option value={s}>{s}</option>{/each}
+    {#if t.stage && !stages.includes(t.stage)}<option value={t.stage}>{t.stage}</option>{/if}
   </select>
 {/snippet}
 
@@ -193,9 +195,9 @@
 
   <form class="add" onsubmit={add}>
     <input aria-label="New task" placeholder="Add a task, e.g. “kick too loud in the drop”" bind:value={text} />
-    <select class="chip {stageClass(newStage)}" class:empty={!newStage} aria-label="Stage for the new task" bind:value={newStage}>
+    <select class="chip" class:empty={!newStage} style:--c={tint(newStage)} aria-label="Stage for the new task" bind:value={newStage}>
       <option value="">{filter ? `Stage: ${filter}` : '+ Stage'}</option>
-      {#each STAGES as s}<option value={s}>{s}</option>{/each}
+      {#each stages as s}<option value={s}>{s}</option>{/each}
     </select>
     <button type="submit" class="primary" disabled={!text.trim()}>Add</button>
   </form>
@@ -205,7 +207,7 @@
       <button role="radio" aria-checked={!filter} class:picked={!filter} onclick={() => (filter = '')}>All <span class="n">{open.length}</span></button>
       {#each used as s}
         {@const n = open.filter(t => t.stage === s).length}
-        <button role="radio" aria-checked={filter === s} class="{stageClass(s)}" class:picked={filter === s}
+        <button role="radio" aria-checked={filter === s} style:--c={tint(s)} class:picked={filter === s}
           onclick={() => (filter = s)}><span class="dot" aria-hidden="true"></span>{s} <span class="n">{n}</span></button>
       {/each}
     </div>

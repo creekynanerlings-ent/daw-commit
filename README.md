@@ -31,6 +31,9 @@ dcm log --tag Mix                 # only the versions with that tag
 dcm goto Master                   # a tag names its newest version, anywhere a version goes
 dcm note HEAD "kick too loud"     # a version's note (dcm note HEAD: show it)
 dcm task add "new bridge"         # the song's tasks, the same on every branch: list, add, done N, undo N, remove N, edit N TEXT
+dcm milestones add "Vocals done"  # the milestones and task stages offered in every song: dcm milestones | dcm stages
+dcm stages rename Mixing "Mix down" #   add, rename (in every song too), remove, move, color NAME #ff8a3d, reset
+dcm tag HEAD Mix --rename "Rough mix"  # rename a tag on one version
 dcm data --format csv -o song.csv # the song's versions, tags, notes, summaries and tasks (json, csv, markdown)
 dcm action add --on version.saved --webhook URL   # when this happens, run this (or --run SCRIPT); see docs/data-format.md
 dcm notion connect                # optional: Connect with Notion, then: dcm notion link PAGE (or --create), dcm notion sync

@@ -34,13 +34,33 @@ export interface Task {
 export type TaskOp = 'add' | 'done' | 'undo' | 'remove' | 'edit' | 'move' | 'stage'
 
 /** The stages a task can have, in the order of the work; colours as in the Music Projects template. */
-export const STAGES = ['Recording', 'Editing', 'Mixing', 'Mastering', 'Admin'] as const
 
 export type Appearance = 'dark' | 'light' | 'system'
 
 /** The window's settings for this computer (GET/PUT /api/settings). */
+/** A milestone or a stage in the lists every song shares: its colour, a
+ * code like "#ff8a3d"; a milestone's status, the Notion Status the song's
+ * card moves to ("" none; not there: the Notion template's own). */
+export interface ListItem {
+  name: string
+  color: string
+  status?: string
+}
+
+export type ListKind = 'milestones' | 'stages'
+
+export interface ListResult {
+  milestones?: ListItem[]
+  stages?: ListItem[]
+  songs?: { name: string; path: string; count: number }[] // a rename: the songs it changed
+  skipped?: { name: string; path: string; why: string }[] // ...and those it couldn't
+  removed?: ListItem
+}
+
 export interface Settings {
   appearance: Appearance
+  milestones: ListItem[]
+  stages: ListItem[]
 }
 
 /** Notion (optional): the connection (never a key) and the song's link. */

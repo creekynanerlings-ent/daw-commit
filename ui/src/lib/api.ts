@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { Settings, TaskOp, Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
+import type { ListKind, ListResult, Settings, TaskOp, Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -143,6 +143,13 @@ export const api = {
   tags: (project: string) => call<Tags>('GET', 'tags', { project }),
   tag: (project: string, ref: string, name: string, remove = false) =>
     call<Labels>('POST', 'tag', { project, ref, name, remove }),
+  /** Renames one tag on one version. */
+  renameTag: (project: string, ref: string, name: string, to: string) =>
+    call<Labels>('POST', 'tag', { project, ref, name, rename: to }),
+  /** A change to the milestone or stage list every song shares (a rename renames it in every song). */
+  changeList: (kind: ListKind, change: { op: 'add' | 'rename' | 'remove' | 'move' | 'color' | 'status' | 'reset';
+    name?: string; to?: string; color?: string; pos?: number; status?: string | null }) =>
+    call<ListResult>('POST', `lists/${kind}`, change),
   star: (project: string, ref: string, remove = false) => call<Labels>('POST', 'star', { project, ref, remove }),
   hide: (project: string, ref: string, remove = false) => call<Labels>('POST', 'hide', { project, ref, remove }),
   /** Files put back as they were in a version; Undo (undoDiscard) brings back what they were. */

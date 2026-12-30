@@ -103,7 +103,7 @@ The plugin only sees what Live has saved. So the order is always:
 | **Milestone** | A tag you put on a version to find it again, like **Demo**, **Mix** or **Master**. |
 | **Task** | Something to try or fix in the song, ticked off when it's done. A song has one task list, the same on every branch and version. |
 | **Stage** | What kind of work a task is: Recording, Editing, Mixing, Mastering or Admin. |
-| **⋯ (More)** | The menu at the top right: Project check, Export, Notion, Refresh, and whether the window is dark or light. |
+| **⋯ (More)** | The menu at the top right: Project check, Export, Notion, your Milestones and Stages, Refresh, and whether the window is dark or light. |
 | **Changes** | What you've changed and saved in Live since your last version. |
 | **History** | The list of every version you've saved, newest at the top. |
 | **You are here** | The version your song is on right now. |
@@ -421,18 +421,54 @@ doesn't change any version.
 1. In **History**, click the version.
 2. Click **+ Tag** under its buttons, then pick one: **Demo**,
    **Arrangement locked**, **Mix**, **Sent to label**, **Master** or
-   **Released**. Or type your own, like *"mix v3"*, and click **Tag**.
+   **Released** (or whichever are in [your milestones](#your-own-milestones-and-stages)).
+   Or type your own, like *"mix v3"*, and click **Tag**. Leave **Add to my
+   milestones** ticked to offer it on every version from then on.
 
    ![A version's tags: Mix, with + Tag open showing Demo, Arrangement locked, Sent to label, Master, Released and a box for your own](images/tags-version.png)
 
 The tag shows next to the version in the list. To take it off, click the
-**×** on it. A version can have several tags, and the same tag can go on
+**×** on it. To rename it on this version only, click its name. A version can have several tags, and the same tag can go on
 several versions (a **Mix** tag on each mix pass, for example).
 
 To see only your milestones, click **Milestones only** above the list.
 Click it again to see every version.
 
 ![Milestones only: just the versions tagged Mix, Arrangement locked and Demo](images/history-milestones.png)
+
+### Your own milestones and stages
+
+The milestones offered in **+ Tag**, and the stages offered for tasks, are
+lists you can change: click **⋯** at the top right, then **Milestones…** or
+**Stages…**. Every song on this computer shares them.
+
+- **Add one:** type it at the top, like *"Vocals done"* or *"Sound design"*,
+  and click **Add**.
+- **Rename one:** click its name, type the new one and click **Rename**. It's
+  renamed everywhere it's used, in every song: the versions tagged with it,
+  or the tasks with it. The message has **Undo**.
+- **Give it any colour:** click its colour dot. Turn the colour wheel (the
+  colour around it, how strong towards the edge), move **Lightness**, type a
+  colour code like *#ff8a3d*, or click a quick colour. It shows how it looks
+  in the dark and the light window, and the plugin keeps the text readable in
+  both. Click **Done**.
+- **Put them in order:** drag one by its ⠿, or click its name and press
+  **Alt+↑** or **Alt+↓**.
+- **Remove one:** click **Remove**. Versions and tasks that have it keep it;
+  it's just no longer offered. The message has **Undo**.
+- **Reset to the usual six** (or five) brings back the ones it came with.
+
+![The Milestones list: each milestone with its colour, and Remove; Add at the top, Reset at the bottom](images/milestones-list.png)
+
+![Changing a stage's colour: the colour wheel, Lightness, the colour code and quick colours, and how it looks in each window](images/stage-colour.png)
+
+With [Notion](#connect-notion-optional) and **milestones move the card** on,
+each milestone also says where it moves the song's card: **As the template
+says**, **Doesn't move the card**, or a Status like **Mixing**. A stage that
+isn't yet in Notion's **Task Type** column is added there the first time a task
+with it is sent, in the nearest of Notion's colours. Renaming a stage moves
+the song's tasks to the new name in Notion; the old option stays there until
+you delete it in Notion.
 
 ### Tasks
 
@@ -450,7 +486,8 @@ yet, the plugin opens on **Tasks**, so you see where you left off.
   done has **Undo**. Done tasks fold away under **Show N done**; untick one
   there to bring it back.
 - **Give it a stage:** **Recording**, **Editing**, **Mixing**, **Mastering**
-  or **Admin**, from the box next to the task (or when you add it). Once a
+  or **Admin** (or [your own stages](#your-own-milestones-and-stages)), from
+  the box next to the task (or when you add it). Once a
   task has a stage, a row of stages shows above the list: click one to see
   only those tasks.
 - **Put them in order:** drag a task by its ⠿, or click it and press

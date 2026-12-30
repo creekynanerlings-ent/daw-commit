@@ -11,6 +11,7 @@
   import Menu, { type MenuItem } from './Menu.svelte'
   import OlderVersionNotice from './OlderVersionNotice.svelte'
   import ExportDialog from './ExportDialog.svelte'
+  import ListsDialog from './ListsDialog.svelte'
   import NotionDialog from './NotionDialog.svelte'
   import ProjectCheck from './ProjectCheck.svelte'
   import TaskList from './TaskList.svelte'
@@ -30,6 +31,7 @@
   let checking = $state(false)
   let exporting = $state(false)
   let notioning = $state(false)
+  let listing = $state<'' | 'milestones' | 'stages'>('')
 
   // The tab it opens on: Changes, where you save; but Tasks when there's
   // something to do and nothing changed yet (coming back to the song).
@@ -48,6 +50,8 @@
     { label: 'Project check', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
     { label: 'Export…', run: () => (exporting = true), hint: 'Save the song’s versions, notes and tasks as a file, for a spreadsheet or another app' },
     { label: linked ? 'Notion ✓' : 'Notion…', run: () => (notioning = true), hint: 'Link this song to its page in Notion (optional)' },
+    { label: 'Milestones…', run: () => (listing = 'milestones'), hint: 'The tags offered for versions: add, rename, colour' },
+    { label: 'Stages…', run: () => (listing = 'stages'), hint: 'The stages offered for tasks: add, rename, colour' },
     { label: 'Refresh', run: () => void app.refresh(), hint: 'Read the project again' },
     { label: 'Dark', group: 'Appearance', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
     { label: 'Light', group: 'Appearance', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
@@ -126,6 +130,9 @@
 {/if}
 {#if exporting}
   <ExportDialog onclose={() => (exporting = false)} />
+{/if}
+{#if listing}
+  <ListsDialog kind={listing} onclose={() => (listing = '')} />
 {/if}
 {#if checking}
   <ProjectCheck onclose={() => (checking = false)} />

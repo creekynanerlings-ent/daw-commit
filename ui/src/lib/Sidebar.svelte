@@ -210,6 +210,10 @@
     border-color: var(--accent-line);
   }
 
+  .project.active .where {
+    color: var(--muted); /* (faint isn't readable on the picked project's tint) */
+  }
+
   .x {
     visibility: hidden;
     padding: 2px 6px;
