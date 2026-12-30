@@ -12,6 +12,7 @@
   import LiveHandOff from './LiveHandOff.svelte'
   import Menu, { type MenuItem } from './Menu.svelte'
   import OlderVersionNotice from './OlderVersionNotice.svelte'
+  import AboutDialog from './AboutDialog.svelte'
   import ExportDialog from './ExportDialog.svelte'
   import ListsDialog from './ListsDialog.svelte'
   import NotionDialog from './NotionDialog.svelte'
@@ -19,6 +20,7 @@
   import TaskList from './TaskList.svelte'
   import { app } from './state.svelte'
   import { bridge } from './bridge'
+  import { api } from './api'
   import { onArrows } from './arrows'
   import { tick, untrack } from 'svelte'
 
@@ -33,6 +35,7 @@
   let openTasks = $derived(app.tasks.filter(t => !t.done).length)
   let checking = $state(false)
   let exporting = $state(false)
+  let about = $state(false)
   let notioning = $state(false)
   let listing = $state<'' | 'milestones' | 'stages'>('')
 
@@ -92,6 +95,7 @@
     { label: 'Milestones…', run: () => (listing = 'milestones'), hint: 'The tags offered for versions: add, rename, colour' },
     { label: 'Stages…', run: () => (listing = 'stages'), hint: 'The stages offered for tasks: add, rename, colour' },
     { label: 'Refresh', run: () => void app.refresh(), hint: 'Read the project again' },
+    { label: 'About and help…', run: () => (about = true), hint: 'The version, the user guide, a problem report for a bug report' },
     { label: 'Dark', group: 'Appearance', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
     { label: 'Light', group: 'Appearance', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
     { label: 'Match my computer', group: 'Appearance', checked: app.appearance === 'system', run: () => void app.setAppearance('system') },
@@ -131,6 +135,13 @@
 {/if}
 <LiveHandOff />
 <BackupProgress />
+{#if app.update?.newer && !app.updateDismissed}
+  <div class="banner info update" role="status">
+    <span>DAW Commit {app.update.latest} is out.</span>
+    <button class="ghost tiny" onclick={() => void api.openLink('release').catch(() => {})}>See what’s new</button>
+    <button class="ghost tiny" aria-label="Hide this note" onclick={() => (app.updateDismissed = true)}>✕</button>
+  </div>
+{/if}
 {#if app.status?.recovered}
   <div class="banner info">A switch that stopped half-way was put back: your files are as they were before it.</div>
 {/if}
@@ -173,6 +184,9 @@
 {#if notioning}
   <NotionDialog onclose={() => (notioning = false)} />
 {/if}
+{#if about}
+  <AboutDialog onclose={() => (about = false)} />
+{/if}
 {#if exporting}
   <ExportDialog onclose={() => (exporting = false)} />
 {/if}
@@ -185,6 +199,16 @@
 
 <style>
   /* A tab a link opened gets focus; the outline only shows from the keyboard. */
+  .update {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .update span {
+    flex: 1;
+  }
+
   .content:focus:not(:focus-visible) {
     outline: none;
   }

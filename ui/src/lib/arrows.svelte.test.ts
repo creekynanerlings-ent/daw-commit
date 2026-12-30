@@ -127,7 +127,7 @@ describe('the project tabs', () => {
     await fireEvent.keyDown(more, { key: 'ArrowDown' })
     await new Promise(r => setTimeout(r, 0))
     const items = [...screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^=menuitem]')]
-    expect(items.map(i => i.textContent?.replace('●', '').trim())).toEqual(['Project check', 'Export…', 'Notion…', 'Milestones…', 'Stages…', 'Refresh', 'Dark', 'Light', 'Match my computer'])
+    expect(items.map(i => i.textContent?.replace('●', '').trim())).toEqual(['Project check', 'Export…', 'Notion…', 'Milestones…', 'Stages…', 'Refresh', 'About and help…', 'Dark', 'Light', 'Match my computer'])
     expect(document.activeElement).toBe(items[0])
     expect(screen.getByRole('menuitemradio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true')
     await fireEvent.keyDown(items[0], { key: 'Escape' })
@@ -156,7 +156,7 @@ describe('the project tabs', () => {
   })
 
   it('change the window’s appearance and keep it for the computer', async () => {
-    const save = vi.spyOn(api, 'saveSettings').mockResolvedValue({ appearance: 'light', milestones: [], stages: [] })
+    const save = vi.spyOn(api, 'saveSettings').mockResolvedValue({ appearance: 'light', milestones: [], stages: [], check_updates: false })
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     render(ProjectMain)
     await fireEvent.click(screen.getByRole('button', { name: 'More' }))

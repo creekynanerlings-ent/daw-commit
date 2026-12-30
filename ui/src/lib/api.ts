@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { ListKind, ListResult, Settings, TaskOp, Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, Version } from './types'
+import type { ListKind, ListResult, Settings, TaskOp, Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, UpdateInfo, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -163,6 +163,14 @@ export const api = {
    * new place (1 is the top); stage: its id, and the stage ("" for none). */
   task: (project: string, op: TaskOp, arg: string, text = '', stage = '') =>
     call<{ tasks: Task[]; task: Task | null }>('POST', 'task', { project, op, arg, text, ...(stage ? { stage } : {}) }),
+  /** This engine's version. */
+  version: () => call<{ version: string; platform: string }>('GET', 'version'),
+  /** A problem report to paste into a bug report: scrubbed, shown, never sent. */
+  report: () => call<{ text: string }>('GET', 'report'),
+  /** Whether a newer release is out (only when the check is turned on). */
+  update: () => call<UpdateInfo>('GET', 'update'),
+  /** Opens one of DAW Commit's own pages on GitHub in the browser. */
+  openLink: (name: 'guide' | 'issue' | 'privacy' | 'release') => call('POST', 'open-link', { name }),
   /** The window's settings for this computer (not the song). */
   settings: () => call<Settings>('GET', 'settings'),
   saveSettings: (s: Partial<Settings>) => call<Settings>('PUT', 'settings', s),

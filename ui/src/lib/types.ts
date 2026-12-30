@@ -61,6 +61,16 @@ export interface Settings {
   appearance: Appearance
   milestones: ListItem[]
   stages: ListItem[]
+  check_updates: boolean
+}
+
+/** GET /api/update: the latest release, when the check is on. */
+export interface UpdateInfo {
+  enabled: boolean
+  current: string
+  latest?: string
+  url?: string
+  newer?: boolean
 }
 
 /** Notion (optional): the connection (never a key) and the song's link. */

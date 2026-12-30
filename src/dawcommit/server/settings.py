@@ -8,6 +8,8 @@ settings folder's ``settings.json``.
   ``"status"``: the Notion Status the song's card moves to when a version is
   tagged with it ("" for none; no key: the Notion template's own choice).
 - ``stages``: the task stages offered, in order, each ``{"name", "color"}``.
+- ``check_updates``: whether the window looks for a newer release on GitHub
+  (off unless turned on; see ``updates``).
 
 Every song on the computer shares the lists. Settings files from before the
 lists keep the defaults.
@@ -31,7 +33,7 @@ DEFAULT_MILESTONES = [{"name": n, "color": "#a678ff"}
 DEFAULT_STAGES = [{"name": "Recording", "color": "#ff9a76"}, {"name": "Editing", "color": "#b7adc9"},
                   {"name": "Mixing", "color": "#93b2ff"}, {"name": "Mastering", "color": "#ff7ad9"},
                   {"name": "Admin", "color": "#f2c46d"}]
-DEFAULTS: dict = {"appearance": "dark", "milestones": DEFAULT_MILESTONES, "stages": DEFAULT_STAGES}
+DEFAULTS: dict = {"appearance": "dark", "milestones": DEFAULT_MILESTONES, "stages": DEFAULT_STAGES, "check_updates": False}
 LISTS = ("milestones", "stages")
 MAX_ITEMS = 40
 MAX_STAGE = 40
@@ -108,6 +110,7 @@ def load() -> dict:
     out = {"appearance": data.get("appearance") if data.get("appearance") in APPEARANCES else DEFAULTS["appearance"]}
     for kind in LISTS:
         out[kind] = _items(kind, data.get(kind))
+    out["check_updates"] = data.get("check_updates") is True
     return out
 
 
@@ -124,6 +127,8 @@ def save(**changes) -> dict:
             if v not in APPEARANCES:
                 raise ValueError(f"appearance: one of {', '.join(APPEARANCES)}")
             s[k] = v
+        elif k == "check_updates":
+            s[k] = bool(v)
     _write(s)
     return s
 

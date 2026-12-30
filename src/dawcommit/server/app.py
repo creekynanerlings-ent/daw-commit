@@ -40,7 +40,7 @@ from .. import __version__
 from ..cli import main as climain
 from ..platform import livecheck, opening
 from ..project import R3VError, Repo
-from . import backupjobs, enginefile, livehandoff, registry, settings, summaryfill
+from . import backupjobs, enginefile, livehandoff, registry, report, settings, summaryfill, updates
 from . import models as m
 
 if TYPE_CHECKING:
@@ -200,6 +200,14 @@ def _live_project(path: str) -> bool:
 def _show_folder(path: str) -> None:  # pragma: no cover - opens a window
     """Shows a folder in Finder or Explorer."""
     opening.show_folder(path)
+
+
+REPO = "https://github.com/creekynanerlings-ent/daw-commit"
+LINKS = {
+    "guide": f"{REPO}/blob/main/docs/user-guide.md",
+    "issue": f"{REPO}/issues/new?template=bug_report.yml",
+    "privacy": f"{REPO}/blob/main/docs/privacy.md",
+}
 
 
 def _open_url(url: str) -> None:  # pragma: no cover - opens a window
@@ -373,6 +381,18 @@ def create_app(api: API) -> FastAPI:
         """This program's version and platform."""
         return _ok({"version": __version__, "platform": sys.platform})
 
+    @app.get("/api/report")
+    def problem_report() -> Response:
+        """A problem report for a bug report, scrubbed of paths, keys and tokens: shown, never sent."""
+        from ..notion import keys
+
+        return _ok({"text": report.build(notion_connected=keys.load() is not None)})
+
+    @app.get("/api/update")
+    def update_check() -> Response:
+        """Whether a newer release is out (only when the user turned the check on)."""
+        return _ok(updates.check())
+
     @app.get("/api/settings")
     def get_settings() -> Response:
         """The window's settings for this computer (appearance, the milestone and stage lists)."""
@@ -463,6 +483,20 @@ def create_app(api: API) -> FastAPI:
         url = enginefile.page_url(api.port, api.token, query)
         _open_url(url)
         return _ok({"opened": url.split("#")[0]})
+
+    @app.post("/api/open-link")
+    def open_link(body: m.OpenLink) -> Response:
+        """Opens one of DAW Commit's own pages on GitHub in the browser: the
+        user guide, a new bug report, the privacy note, or the latest
+        release. Only these: the window can't open any other address."""
+        if body.name == "release":
+            url = updates.check().get("url") or updates.RELEASES
+            if not url.startswith(updates.RELEASES.rsplit("/", 1)[0] + "/"):
+                url = updates.RELEASES
+        else:
+            url = LINKS[body.name]
+        _open_url(url)
+        return _ok({"opened": url})
 
     @app.post("/api/open")
     def open_file(body: m.Open) -> Response:
