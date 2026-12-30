@@ -40,7 +40,8 @@ username. There's no promise of a place, but every email is read.
   command and the rules that aren't obvious, such as matching Go's JSON
   byte for byte, the one place the version lives, and committing the built
   page after a change to `ui/`.
-- **Work on a branch** from `main`, and open a pull request. Every pull
+- **Work on a branch** from `main`, and open a pull request. Its template
+  has a checklist of what to check. Every pull
   request that changes code runs the full CI (the Mac and Windows tests,
   R3V's own tests, both plug-in builds and pluginval). A pull request that
   changes only documents runs CodeQL only.
