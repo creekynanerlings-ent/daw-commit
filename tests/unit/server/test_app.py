@@ -330,6 +330,52 @@ def test_idle_exit_waits_while_work_runs():
     srv.server_close()
 
 
+def test_an_engine_stops_once_an_update_replaces_its_program():
+    # Live keeps asking, so an old engine would never go idle: it must stop
+    # when an installer replaces it, or it loads new code into the old program.
+    from types import SimpleNamespace
+
+    from dawcommit.server import runner
+
+    stamp = [(1, 100, 5)]
+    srv = runner.make_server(0, stamp=lambda: stamp[0])
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    watch = threading.Thread(target=runner._stop_when_replaced,
+                             args=(srv, (1, 100, 5), lambda: stamp[0], srv.api.busy, 0.05), daemon=True)
+    watch.start()
+    c = Client(srv.server_address[1], srv.token)
+    assert c.get("/api/version")[0] == 200
+    time.sleep(0.3)
+    assert t.is_alive()  # the same program: stays up
+    copy = srv.api.backups.jobs["p"] = SimpleNamespace(state="copying")
+    stamp[0] = (2, 120, 9)  # the installer put a new program there
+    time.sleep(0.3)
+    assert t.is_alive()  # a backup is copying: it waits for it
+    copy.state = "done"
+    t.join(timeout=5)
+    assert not t.is_alive()  # then it stops, and the plug-in starts the new one
+    srv.server_close()
+
+
+def test_a_program_that_goes_missing_counts_as_replaced_and_source_runs_are_never_watched(monkeypatch):
+    from dawcommit.server import runner
+
+    assert runner.program_stamp() is None  # (run from the source, as here)
+    monkeypatch.setattr(runner.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(runner.sys, "executable", "/nonexistent/dcm")
+    assert runner.program_stamp() == ()
+    monkeypatch.setattr(runner.sys, "executable", __file__)
+    st = os.stat(__file__)
+    assert runner.program_stamp() == (st.st_ino, st.st_size, st.st_mtime_ns)
+    started = []
+    monkeypatch.setattr(runner.threading, "Thread", lambda target, args, daemon: started.append(target) or
+                        type("T", (), {"start": lambda self: None})())
+    srv = runner.make_server(0, stamp=lambda: None)
+    assert runner._stop_when_replaced not in started  # nothing to watch
+    srv.server_close()
+
+
 def test_no_idle_exit_by_default():
     import time
 
