@@ -422,8 +422,9 @@ doesn't change any version.
 2. Click **+ Tag** under its buttons, then pick one: **Demo**,
    **Arrangement locked**, **Mix**, **Sent to label**, **Master** or
    **Released** (or whichever are in [your milestones](#your-own-milestones-and-stages)).
-   Or type your own, like *"mix v3"*, and click **Tag**. Leave **Add to my
-   milestones** ticked to offer it on every version from then on.
+   Or type your own, like *"mix v3"*, and click **Tag**. Tick **Add to my
+   milestones** first to offer it on every version, in every song, from
+   then on.
 
    ![A version's tags: Mix, with + Tag open showing Demo, Arrangement locked, Sent to label, Master, Released and a box for your own](images/tags-version.png)
 

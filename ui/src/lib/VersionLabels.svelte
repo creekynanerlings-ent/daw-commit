@@ -13,7 +13,7 @@
   let tags = $derived(version.tags ?? [])
   // Your milestones (⋯ → Milestones…), less those this version has.
   let offered = $derived(app.milestones.map(m => m.name).filter(s => !tags.some(t => t.toLowerCase() === s.toLowerCase())))
-  let keep = $state(true) // an own tag joins your milestones
+  let keep = $state(false) // an own tag joins your milestones only when asked (they're shared by every song)
   let renaming = $state('') // the tag being renamed on this version
   let renamed = $state('')
   let newTag = $state('')
