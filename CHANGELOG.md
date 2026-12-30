@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 0.3.1 - 2026-12-30
+
+A security fix. If you open projects that other people send you, please update.
+
+### For musicians
+- **Safer with songs from other people:** a project could be made on purpose so that going back to one of its versions, or backing it up, wrote files outside the song's folder. DAW Commit now refuses, writes nothing, and says why. Your own songs were never affected.
+
+### Fixed
+- A version's stored file paths are no longer trusted: names `.` and `..` are refused when reading its records, and every path is checked to stay inside the project (or the backup folder) before anything is written or deleted, with an `unsafe_path` error otherwise.
+
+### Internal
+- CI uses read-only tokens, pull requests from outside the team are closed with a pointer to Contributing, and the repo has an accessibility statement, contributing guide, code of conduct and pull request template.
+
+### Compatibility
+- Reads and writes R3V 0.3.0 projects and versions (unchanged). R3V never writes the paths that are now refused.
+
+### Privacy
+- Nothing new is sent anywhere.
+
+### Installing
+Download **DAW Commit 0.3.1.pkg** (Mac, Apple Silicon or Intel, macOS 11 or later) or **DAW Commit 0.3.1 Setup.exe** (Windows) below, quit Live, and run it. It replaces 0.3.0 if you have it, and your versions stay as they are. The installers aren't signed yet:
+- Mac: if it "can't be opened", click Done, then go to System Settings > Privacy & Security and click **Open Anyway** next to DAW Commit.
+- Windows: if it says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+Then in Live, open Settings > Plug-Ins and click **Rescan**.
+
 ## 0.3.0 - 2026-12-30
 
 This release adds a to-do list for each song, milestones and notes, ways to find any version again, and an optional link to Notion. It also brings a new window and a user guide rewritten for musicians.
