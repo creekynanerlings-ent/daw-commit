@@ -27,7 +27,7 @@ def test_connect_with_no_secret_and_pkce(fake, kr):
     assert "code_challenge=" in url and "client_secret" not in json.dumps(pending)
     conn = oauth.finish(pending, allow(url))
     assert conn["kind"] == "mcp" and conn["access_token"] in fake.access and conn["refresh_token"]
-    assert keys.load() == conn  # (in the keychain)
+    assert keys.load() == conn  # (in its private file)
     assert conn["expires_at"] > time.time() + 8 * 3600 - 60
 
 
@@ -65,11 +65,13 @@ def test_a_key_notion_refuses_is_renewed_and_the_call_made_again(connected):
     assert connect().workspace() == "Sam's Studio"
 
 
-def test_keys_are_never_written_to_a_file(connected, tmp_path):
+def test_keys_are_never_written_but_to_their_own_file(connected, tmp_path):
     conn = keys.load()
     for folder in (os.environ["DCM_CONFIG_DIR"], str(tmp_path)):
         for dp, _, fs in os.walk(folder):
             for f in fs:
+                if os.path.join(dp, f) == keys.path():
+                    continue
                 data = open(os.path.join(dp, f), "rb").read()
                 assert conn["access_token"].encode() not in data and conn["refresh_token"].encode() not in data
 
@@ -369,11 +371,12 @@ def test_an_engine_with_its_own_settings_folder_keeps_its_own_key(monkeypatch, t
     from dawcommit.notion import keys
 
     monkeypatch.delenv("DCM_CONFIG_DIR", raising=False)
-    assert keys._name() == "notion"  # (the plug-in's)
+    real = keys.path()  # (the plug-in's)
+    assert real.endswith(os.path.join("DAW Commit", "notion-key.json")) or real.endswith(os.path.join("daw-commit", "notion-key.json"))
     monkeypatch.setenv("DCM_CONFIG_DIR", str(tmp_path / "a"))
-    a = keys._name()
+    a = keys.path()
     monkeypatch.setenv("DCM_CONFIG_DIR", str(tmp_path / "b"))
-    assert a.startswith("notion-") and a != keys._name()  # (never the real one: no password prompt)
+    assert a != keys.path() and real not in (a, keys.path())  # (never the real one)
 
 
 def _task_type(s, song):
@@ -482,3 +485,25 @@ def test_a_task_removed_here_stays_in_notion_and_isnt_brought_back(song):
         js("notion", "sync", folder=root)
     assert "Record the bridge" not in [t["text"] for t in _tasks(root)]
     assert "Record the bridge" in [p["Name"] for i, p in s.rows(song["tasks"])]  # (left there, for you to delete)
+
+
+def test_the_key_is_in_a_private_file_in_the_settings_folder_never_in_the_song(connected, kr, new_project):
+    import stat
+    import sys
+
+    from dawcommit.server.registry import config_dir
+
+    assert os.path.dirname(kr) == config_dir() and keys.load()["access_token"] in open(kr, encoding="utf-8").read()
+    if sys.platform != "win32":
+        assert stat.S_IMODE(os.stat(kr).st_mode) == 0o600
+        os.chmod(kr, 0o644)  # (something loosened it)
+        assert keys.load() and stat.S_IMODE(os.stat(kr).st_mode) == 0o600
+    root = new_project()
+    js("init", folder=root)
+    token = keys.load()["access_token"]
+    for dirpath, _, files in os.walk(root):
+        for name in files:
+            with open(os.path.join(dirpath, name), "rb") as f:
+                assert token.encode() not in f.read(), name
+    keys.clear()
+    assert keys.load() is None and not os.path.exists(kr)

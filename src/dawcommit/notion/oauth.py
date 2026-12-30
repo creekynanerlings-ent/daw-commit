@@ -91,7 +91,7 @@ def finish(pending: dict | None, query: dict) -> dict:
         query: The callback's query: ``code`` and ``state``, or ``error``.
 
     Returns:
-        The connection (saved in the keychain).
+        The connection (saved in the private key file).
 
     Raises:
         NotionError: refused (cancelled, a wrong or reused one-time value,

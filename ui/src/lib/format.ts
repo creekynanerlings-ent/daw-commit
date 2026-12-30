@@ -93,6 +93,62 @@ const quoted = (s: string) => s.replace(/"([^"]*)"/g, '“$1”')
 /** Plug-in formats as people write them: (VST3), (AU). */
 export const formats = (s: string) => s.replace(/\((Vst3|Vst|Au)\)/g, (_, f: string) => `(${f.toUpperCase()})`)
 
+/** Live's names for its own devices, where the set's class name differs. */
+const DEVICE_NAME: Record<string, string> = {
+  InstrumentGroupDevice: 'Instrument Rack', AudioEffectGroupDevice: 'Audio Effect Rack',
+  MidiEffectGroupDevice: 'MIDI Effect Rack', DrumGroupDevice: 'Drum Rack', Eq8: 'EQ Eight', Eq3: 'EQ Three',
+  Compressor2: 'Compressor', GlueCompressor: 'Glue Compressor', AutoFilter: 'Auto Filter', AutoPan: 'Auto Pan',
+  OriginalSimpler: 'Simpler', MultiSampler: 'Sampler', StereoGain: 'Utility', InstrumentVector: 'Wavetable',
+  FilterDelay: 'Filter Delay', PingPongDelay: 'Ping Pong Delay', MidiArpeggiator: 'Arpeggiator',
+  MidiChord: 'Chord', MidiScale: 'Scale', MidiNoteLength: 'Note Length', MidiPitcher: 'Pitch',
+  MidiRandom: 'Random', MidiVelocity: 'Velocity', Hybrid: 'Hybrid Reverb', DrumBuss: 'Drum Buss',
+}
+
+/** The set-wide parts R3V compares whole, as Live calls them. */
+const SECTION_NAME: Record<string, string> = {
+  main: 'Main track', transport: 'Transport', locators: 'Locators', scenes: 'Scenes',
+  grooves: 'Groove pool', sends_pre: 'Send settings',
+}
+
+/** A clip's parts R3V names by Live's own element names. */
+const CLIP_PART: Record<string, string> = {
+  AutomationEnvelopesListWrapper: 'automation', SampleRef: 'sample details', content: 'its content',
+}
+
+/** "Modulation_SyncedRate" or "MixDirect" as words: "Modulation synced rate", "Mix direct". */
+export function words(name: string): string {
+  const w = name.replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/\s+/g, ' ').trim()
+  return w.charAt(0) + w.slice(1).toLowerCase()
+}
+
+/** A list of names, the first few then how many more: "A, B, C and 3 more". */
+function some(names: string[], more = false, shown = 3): string {
+  const rest = names.length - shown + (more ? 1 : 0)
+  const head = names.slice(0, shown).join(', ')
+  if (names.length <= shown && !more) return head
+  return more && names.length <= shown ? `${head} and more` : `${head} and ${rest} more`
+}
+
+/** R3V's device label as Live shows it: 'InstrumentGroupDevice "Bass"' is
+ * "Bass (Instrument Rack)", 'Delay "Delay"' is "Delay", 'Vital (Vst3)' is
+ * "Vital (VST3)". */
+export function deviceName(label: string): string {
+  const m = /^(\w+) "(.*)"$/.exec(label)
+  if (m) {
+    const kind = DEVICE_NAME[m[1]] ?? words(m[1]).replace(/^(.)/, (c) => c.toUpperCase())
+    return m[2] === kind || m[2] === m[1] ? kind : `${m[2]} (${kind})`
+  }
+  if (/^\w+$/.test(label)) return DEVICE_NAME[label] ?? label
+  return formats(label)
+}
+
+/** Where a clip is: "Arrangement", or "Session slot 3" (R3V counts from 0). */
+function place(loc: string): string {
+  const m = /^session\[(\d+)\]$/.exec(loc)
+  return m ? `Session slot ${Number(m[1]) + 1}` : loc === 'arrangement' ? 'Arrangement' : loc
+}
+
 /** One of R3V's change lines (dcm diff) said the way Live says it: '~
  * MidiTrack "Bass" (id 13)' is "Bass (MIDI track)", "mixer volume: 0.0 dB
  * -> -14.0 dB" is "Volume 0 dB → −14 dB", "+ device Reverb" is "Reverb
@@ -108,21 +164,29 @@ export function plainChange(line: string): string {
   let m: RegExpExecArray | null
   if ((m = /^tempo: (\S+) → (\S+)$/.exec(s))) return `Tempo ${Number(m[1])} → ${Number(m[2])} BPM`
   if ((m = /^mixer (.*)$/.exec(s))) return cap(dB(m[1]))
-  if ((m = /^device (.*): params (.*)$/.exec(s))) return `${formats(m[1])}: ${m[2]} changed`
-  if ((m = /^device (.*): exposed params (.*)$/.exec(s))) return `${formats(m[1])}: ${m[2]} changed`
-  if ((m = /^device (.*): plugin state changed \(opaque\)$/.exec(s))) return `${formats(m[1])}: its sound changed (plug-in settings)`
-  if ((m = /^device (.*): (\d+) internal value\(s\) changed$/.exec(s))) return `${formats(m[1])}: ${m[2]} setting${m[2] === '1' ? '' : 's'} changed`
-  if ((m = /^device (.*): (.*)$/.exec(s))) return `${formats(m[1])}: ${m[2]}`
-  if ((m = /^device (.*)$/.exec(s))) return `${formats(m[1])} ${kind === 'add' ? 'added' : kind === 'del' ? 'removed' : 'changed'}`
+  if ((m = /^device (.*): (?:exposed )?params (.*)$/.exec(s))) {
+    const more = m[2].endsWith(' ...')
+    const names = m[2].replace(/ \.\.\.$/, '').split(', ').map(words)
+    return `${deviceName(m[1])}: ${some(names, more)} changed`
+  }
+  if ((m = /^device (.*): plugin state changed \(opaque\)$/.exec(s))) return `${deviceName(m[1])}: its sound changed (plug-in settings)`
+  if ((m = /^device (.*): (\d+) internal value\(s\) changed$/.exec(s))) return `${deviceName(m[1])}: ${m[2]} setting${m[2] === '1' ? '' : 's'} changed`
+  if ((m = /^device (.*): (.*)$/.exec(s))) return `${deviceName(m[1])}: ${m[2]}`
+  if ((m = /^device (.*)$/.exec(s))) return `${deviceName(m[1])} ${kind === 'add' ? 'added' : kind === 'del' ? 'removed' : 'changed'}`
   if ((m = /^devices: (.*)$/.exec(s))) return m[1] === '(none)' ? 'No devices' : `Devices: ${formats(m[1])}`
-  if ((m = /^clip "(.*)" (\S+) (\S+)-(\S+)$/.exec(s))) return `Clip “${m[1]}” ${kind === 'add' ? 'added' : 'removed'} (${m[2]}, beats ${m[3]}–${m[4]})`
-  if ((m = /^clip "(.*)" (\S+): (.*)$/.exec(s))) return `Clip “${m[1]}”: ${m[3]}`
+  if ((m = /^clip "(.*)" (\S+) (\S+)-(\S+)$/.exec(s))) return `Clip “${m[1]}” ${kind === 'add' ? 'added' : 'removed'} (${place(m[2])}, beats ${m[3]}–${m[4]})`
+  if ((m = /^clip "(.*)" (\S+): (.*) changed$/.exec(s))) {
+    const parts = m[3].split(', ').map((p) => CLIP_PART[p] ?? (/[A-Z]/.test(p) ? words(p).toLowerCase() : p))
+    return `Clip “${m[1]}” (${place(m[2])}): ${parts.join(', ')} changed`
+  }
+  if ((m = /^clip "(.*)" (\S+): (.*)$/.exec(s))) return `Clip “${m[1]}” (${place(m[2])}): ${m[3]}`
   if ((m = /^(main track )?automation (.*)$/.exec(s))) {
     const what = kind === 'add' ? 'added' : kind === 'del' ? 'removed' : 'changed'
     return `${m[1] ? 'Main track: ' : ''}${m[1] ? 'automation' : 'Automation'} for ${m[2]} ${what}`
   }
   if ((m = /^renamed: (.*)$/.exec(s))) return `Renamed ${quoted(m[1])}`
   if (/^group: /.test(s)) return 'Moved to another group'
-  if (s === 'other changes') return 'Other changes'
+  if (s === 'other changes') return 'Other settings changed'
+  if ((m = /^(\w+) changed$/.exec(s)) && SECTION_NAME[m[1]]) return `${SECTION_NAME[m[1]]} changed`
   return cap(formats(quoted(s)))
 }

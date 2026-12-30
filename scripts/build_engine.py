@@ -59,7 +59,6 @@ def build(arch: str) -> str:
         "--collect-data", "dawcommit",  # the app's page
         "--collect-submodules", "dawcommit",
         "--collect-submodules", "uvicorn",  # (it loads its loop and protocol modules by name)
-        "--collect-submodules", "keyring",  # (Notion keys: it picks the Keychain or Credential Manager by name)
         "--exclude-module", "tkinter", "--exclude-module", "PyInstaller",
         # Dev tools Pydantic can plug into (pydantic.mypy, hypothesis): not for the engine.
         "--exclude-module", "mypy", "--exclude-module", "hypothesis", "--exclude-module", "ast_serialize",

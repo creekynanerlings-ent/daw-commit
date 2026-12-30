@@ -8,8 +8,8 @@ secret, no server of ours), or under Advanced a personal access token
 (rest.py). Both answer to the same small set of operations (backend.py), so
 the rest (template.py, sync.py) never knows which one it's talking to.
 
-The keys are kept in the system's keychain (keys.py), never in a project,
-a file of ours or a log.
+The keys are kept in one private file in the settings folder (keys.py),
+never in a project, a song, an export or a log.
 """
 
 from __future__ import annotations

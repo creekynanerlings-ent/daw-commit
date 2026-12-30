@@ -1,6 +1,7 @@
 """Running the app (app.create_app) with Uvicorn, as ``dcm serve`` and the
 plug-in's engine do: on 127.0.0.1, one engine per user, stopping on its own
-once nothing has asked it anything for a while (--idle-exit).
+once nothing has asked it anything for a while (--idle-exit), and once the
+program it runs from has been replaced by an update.
 
 EngineServer keeps the interface the server had before Uvicorn (bound at
 once, so port 0 is known; serve_forever, shutdown, server_close), which the
@@ -10,8 +11,10 @@ tests and serve() use.
 from __future__ import annotations
 
 import asyncio
+import os
 import signal
 import socket
+import sys
 import threading
 import time
 import webbrowser
@@ -95,12 +98,30 @@ class EngineServer:
             pass
 
 
-def make_server(port: int = 8765, idle_exit: float = 0, token: str = "") -> EngineServer:
+Stamp = tuple[int, ...] | None
+
+
+def program_stamp() -> Stamp:
+    """What the program this engine runs from is on disk: its inode, size and
+    time, or () when it's gone. None when it isn't a built engine (run from
+    the source, where editing a file mustn't stop it)."""
+    if not getattr(sys, "frozen", False):
+        return None
+    try:
+        st = os.stat(sys.executable)
+    except OSError:
+        return ()
+    return (st.st_ino, st.st_size, st.st_mtime_ns)
+
+
+def make_server(port: int = 8765, idle_exit: float = 0, token: str = "",
+                stamp: Callable[[], Stamp] = program_stamp) -> EngineServer:
     """The server on 127.0.0.1:port (0: any free port). idle_exit: stop after
     that many seconds without a request (the plugin starts the engine; its
     page asks every few seconds while open, so the engine goes once nothing
     shows it). token: the secret its API asks for ("": a new one, in
-    ``server.token``)."""
+    ``server.token``). stamp: what the engine's program is on disk
+    (program_stamp); when it changes, the engine stops once no work runs."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):  # pragma: no cover - Windows: no one else on our port
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -113,7 +134,35 @@ def make_server(port: int = 8765, idle_exit: float = 0, token: str = "") -> Engi
     server = EngineServer(api, sock)
     if idle_exit > 0:
         threading.Thread(target=_stop_when_idle, args=(server, idle_exit, api.busy), daemon=True).start()
+    first = stamp()
+    if first is not None:
+        threading.Thread(target=_stop_when_replaced, args=(server, first, stamp, api.busy), daemon=True).start()
     return server
+
+
+def _stop_when_replaced(server: EngineServer, first: Stamp, stamp: Callable[[], Stamp],
+                        busy: Callable[[], bool] = lambda: False, step: float = 2.0) -> None:
+    """Shuts the server down once its program has been replaced (an update
+    installed while it ran), as soon as no work runs.
+
+    An engine that keeps running after an update would load the code it
+    hasn't used yet from the new files, which don't fit the old program
+    (Python's "incorrect header check"). Stopping lets the plug-in start the
+    new one: its heartbeat finds no engine and starts one, and the page
+    goes to it. Runs until then, so call it in a thread.
+
+    Args:
+        server: The server to watch and stop.
+        first: program_stamp() when the engine started.
+        stamp: program_stamp, or a stand-in in tests.
+        busy: True while work runs (a backup, a hand-off): it waits for that.
+        step: Seconds between looks.
+    """
+    while True:
+        time.sleep(step)
+        if stamp() != first and not busy():
+            server.shutdown()
+            return
 
 
 def _stop_when_idle(server: EngineServer, idle: float, busy: Callable[[], bool] = lambda: False) -> None:

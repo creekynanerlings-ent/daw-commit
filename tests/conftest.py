@@ -28,6 +28,18 @@ def hash_of(s: str | bytes) -> str:
     return hashlib.sha256(s.encode() if isinstance(s, str) else s).hexdigest()
 
 
+def pytest_configure(config):
+    """Before anything runs (fixtures shared by a whole module or session
+    too): the app's settings in a folder of the run's own, never the real
+    ones, and never the real Notion. Each test then gets its own (below)."""
+    import tempfile
+
+    os.environ["DCM_CONFIG_DIR"] = tempfile.mkdtemp(prefix="dcm-test-config-")
+    os.environ["DCM_NOTION_SPAWN"] = "0"
+    os.environ["DCM_NOTION_MCP"] = "http://127.0.0.1:9"
+    os.environ["DCM_NOTION_API"] = "http://127.0.0.1:9"
+
+
 @pytest.fixture(autouse=True)
 def _own_settings(tmp_path_factory, monkeypatch):
     """Tests keep the app's settings (its list of projects) to themselves."""
@@ -35,6 +47,17 @@ def _own_settings(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("DCM_NOTION_SPAWN", "0")  # (never a background sync)
     monkeypatch.setenv("DCM_NOTION_MCP", "http://127.0.0.1:9")  # (never the real Notion)
     monkeypatch.setenv("DCM_NOTION_API", "http://127.0.0.1:9")
+
+
+@pytest.fixture(autouse=True)
+def _live_not_running(monkeypatch):
+    """Tests never see the Live on the computer running them: with Live open
+    (on a developer's Mac, which is also the CI runner), switching refused
+    with set_open_in_live, and where macOS doesn't let the runner read Live's
+    window titles, for any project. The tests of that check set their own."""
+    from dawcommit.platform import livecheck
+
+    monkeypatch.setattr(livecheck, "live_pids", lambda: [])
 
 
 @pytest.fixture(autouse=True)

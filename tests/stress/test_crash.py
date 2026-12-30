@@ -154,6 +154,8 @@ import os, sys
 sys.path.insert(0, os.getcwd())
 from tests.stress.faults import Crash, Faults
 from tests.stress.project import dcm
+from dawcommit.platform import livecheck
+livecheck.live_pids = lambda: []  # (as tests/conftest.py: never the computer's own Live)
 p, at = sys.argv[1], int(sys.argv[2])
 f = Faults(at)
 with f.active():

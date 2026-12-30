@@ -1,39 +1,17 @@
 import urllib.parse
 import urllib.request
 
-import keyring
-import keyring.backend
 import pytest
 
 from .fake import Fake
 
 
-class MemoryKeyring(keyring.backend.KeyringBackend):
-    """The system keychain, for tests: in memory only."""
-
-    priority = 1  # type: ignore[assignment]
-
-    def __init__(self):
-        super().__init__()
-        self.d = {}
-
-    def get_password(self, service, username):
-        return self.d.get((service, username))
-
-    def set_password(self, service, username, password):
-        self.d[(service, username)] = password
-
-    def delete_password(self, service, username):
-        self.d.pop((service, username), None)
-
-
 @pytest.fixture
 def kr():
-    old = keyring.get_keyring()
-    k = MemoryKeyring()
-    keyring.set_keyring(k)
-    yield k
-    keyring.set_keyring(old)
+    """Where this test's Notion keys are kept (its own settings folder, as every test has)."""
+    from dawcommit.notion import keys
+
+    return keys.path()
 
 
 @pytest.fixture

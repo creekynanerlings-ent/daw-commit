@@ -98,9 +98,14 @@ describe('ListsDialog', () => {
     await fireEvent.click(dot)
     expect(dot.getAttribute('aria-expanded')).toBe('true')
     const picker = screen.getByRole('group', { name: 'Colour of “Mixing”' })
+    // (the picker has the dialog to itself: in a short plug-in window it fell below the edge)
+    expect(screen.queryByRole('button', { name: /^Recording: rename it/ })).toBeNull()
+    expect(screen.queryByLabelText('New stage')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Done' })).toBe(within(picker).getByRole('button', { name: 'Done' }))
     await fireEvent.click(within(picker).getByRole('button', { name: 'green' }))
     await fireEvent.click(within(picker).getByRole('button', { name: 'Done' }))
     expect(change).toHaveBeenLastCalledWith('stages', { op: 'color', name: 'Mixing', color: '#5fd08a' })
+    expect(await screen.findByRole('button', { name: /^Recording: rename it/ })).toBeTruthy() // (the list is back)
 
     await fireEvent.click(screen.getByRole('button', { name: 'Remove the stage “Mixing”' }))
     await waitFor(() => expect(last()?.text).toBe('Removed the stage “Mixing”'))
@@ -146,9 +151,24 @@ describe('A tag on one version', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: '+ Tag' }))
     await fireEvent.input(screen.getByLabelText('Your own tag'), { target: { value: 'Vocals done' } })
-    expect((screen.getByLabelText('Add to my milestones') as HTMLInputElement).checked).toBe(true)
+    const keep = screen.getByLabelText('Add to my milestones') as HTMLInputElement
+    expect(keep.checked).toBe(false) // (every song shares the list: only when asked)
+    await fireEvent.click(keep)
     await fireEvent.click(screen.getByRole('button', { name: 'Tag' }))
     await waitFor(() => expect(change).toHaveBeenCalledWith('milestones', { op: 'add', name: 'Vocals done' }))
+  })
+
+  it('leaves an own tag out of your milestones unless you tick it', async () => {
+    app.project = '/p'
+    vi.spyOn(app, 'act').mockImplementation(async (_w, fn) => fn() as never)
+    const tag = vi.spyOn(api, 'tag').mockResolvedValue({ version: 'a' } as never)
+    const change = vi.spyOn(api, 'changeList').mockResolvedValue({ milestones: app.milestones })
+    render(VersionLabels, { version: ver({ tags: [] }) })
+    await fireEvent.click(screen.getByRole('button', { name: '+ Tag' }))
+    await fireEvent.input(screen.getByLabelText('Your own tag'), { target: { value: 'mix v3' } })
+    await fireEvent.click(screen.getByRole('button', { name: 'Tag' }))
+    await waitFor(() => expect(tag).toHaveBeenCalled())
+    expect(change).not.toHaveBeenCalled()
   })
 })
 

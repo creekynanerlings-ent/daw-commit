@@ -47,3 +47,28 @@ def test_samples_and_other_files_are_counted():
 def test_a_named_device_by_its_name():
     t = TrackChange("2", "Drum", "MidiTrack", "modified", ['+ device DrumGroupDevice "909 Core Kit"'])
     assert summarize([_set((), t)]) == "909 Core Kit on Drum"
+
+
+def test_what_a_newer_live_changes_by_itself_comes_after_what_the_musician_did():
+    # (from a live test: the set saved in Live 12.4 after 12.3, with one real
+    # change, the Audios group 6 dB down, which the line used to leave out)
+    d = _set(["main changed", "grooves changed"],
+             TrackChange("15", "MIDI Tracks", "GroupTrack", "modified", ["~ other changes"]),
+             TrackChange("12", "2-Basic Saturated Bass", "MidiTrack", "modified", [
+                 '~ device InstrumentGroupDevice "Basic Saturated Bass": 30 internal value(s) changed',
+                 '~ clip "Arp Bells" arrangement: AutomationEnvelopesListWrapper changed',
+                 '~ clip "Arp Bells" session[2]: AutomationEnvelopesListWrapper changed']),
+             TrackChange("16", "Audios", "GroupTrack", "modified", ["mixer volume: +0.0 dB -> -6.0 dB"]),
+             TrackChange("8", "5-80s Beat", "AudioTrack", "modified", [
+                 '~ clip "80s Beat" arrangement: AutomationEnvelopesListWrapper, SampleRef changed']),
+             TrackChange("2", "A-Reverb", "ReturnTrack", "modified", ["~ device Reverb: 3 internal value(s) changed"]),
+             TrackChange("3", "B-Delay", "ReturnTrack", "modified", [
+                 '~ device Delay "Delay": params Modulation_Morph, Modulation_Time']))
+    assert summarize([d]) == "Delay on B-Delay tweaked, Audios down 6 dB, main track changed, and 5 more changes"
+
+
+def test_a_clip_with_real_changes_and_scenes_still_count_as_arrangement():
+    t = TrackChange("3", "Lead", "MidiTrack", "modified", [
+        "mixer volume: +0.0 dB -> -3.0 dB", '~ clip "Hook" arrangement: notes, SampleRef changed'])
+    assert summarize([_set(["scenes changed", "locators changed"], t)]) == \
+        "Scenes changed, Lead: 1 clip changed, Lead down 3 dB, and 1 more change"

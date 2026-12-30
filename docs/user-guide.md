@@ -422,8 +422,9 @@ doesn't change any version.
 2. Click **+ Tag** under its buttons, then pick one: **Demo**,
    **Arrangement locked**, **Mix**, **Sent to label**, **Master** or
    **Released** (or whichever are in [your milestones](#your-own-milestones-and-stages)).
-   Or type your own, like *"mix v3"*, and click **Tag**. Leave **Add to my
-   milestones** ticked to offer it on every version from then on.
+   Or type your own, like *"mix v3"*, and click **Tag**. Tick **Add to my
+   milestones** first to offer it on every version, in every song, from
+   then on.
 
    ![A version's tags: Mix, with + Tag open showing Demo, Arrangement locked, Sent to label, Master, Released and a box for your own](images/tags-version.png)
 
@@ -580,8 +581,9 @@ to Notion until you connect.
 **What goes to Notion:** only the song's tasks, the version titles and
 summaries you save (as comments), and, if you turn it on, the song's
 status. Never your sets, samples or audio. The key Notion gives DAW Commit
-is kept in your computer's keychain, not in the song, so sharing a song
-never shares your Notion. **Disconnect Notion** (under Advanced) takes the
+is kept in a private file in DAW Commit's settings on your computer (only
+your user can read it), not in the song, so sharing a song never shares
+your Notion. **Disconnect Notion** (under Advanced) takes the
 key back from Notion.
 
 ### Make your own Notion template

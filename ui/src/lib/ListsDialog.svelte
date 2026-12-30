@@ -87,6 +87,9 @@
 
 <Modal label={title} {onclose} width={560}>
   <h2>{title}</h2>
+  <!-- While a colour picker is open, it has the dialog to itself (with its
+       item's row): in a short plug-in window it would sit below the edge. -->
+  {#if !coloring}
   <p class="muted small">
     {#if kind === 'milestones'}
       The tags offered when you mark a version in History. Every song on this computer shares them.
@@ -103,9 +106,11 @@
   {#if kind === 'stages' && adding.includes(',') && app.notion?.link}
     <p class="faint small warn">Notion’s Task Type can’t have a comma: tasks with this stage will have no Task Type there.</p>
   {/if}
+  {/if}
 
   <ul class="list" aria-label={title} bind:this={list}>
     {#each items as x, i (x.name)}
+      {#if !coloring || coloring === x.name}
       <li data-name={x.name} ondragover={e => e.preventDefault()} ondrop={() => drop(i)}>
         <div class="row">
           <span class="grip" draggable="true" aria-hidden="true" title="Drag to move it"
@@ -144,8 +149,10 @@
             onpick={c => { coloring = ''; void run({ op: 'color', name: x.name, color: c }) }} />
         {/if}
       </li>
+      {/if}
     {/each}
   </ul>
+  {#if !coloring}
   <p class="faint small">
     {kind === 'milestones'
       ? 'Renaming one renames it on every version tagged with it, in every song. Removing one leaves the versions’ tags as they are.'
@@ -163,6 +170,7 @@
       <button class="primary" onclick={onclose}>Done</button>
     {/if}
   </div>
+  {/if}
 </Modal>
 
 <style>
