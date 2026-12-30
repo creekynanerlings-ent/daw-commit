@@ -32,7 +32,8 @@ you can save a song in Live, you can use DAW Commit.
 16. [Dark or light window](#dark-or-light-window)
 17. [Good habits](#good-habits)
 18. [Problems and fixes](#problems-and-fixes)
-19. [Remove DAW Commit](#remove-daw-commit)
+19. [Privacy: what it sends where](#privacy-what-it-sends-where)
+20. [Remove DAW Commit](#remove-daw-commit)
 
 ---
 
@@ -588,7 +589,7 @@ status. Never your sets, samples or audio. The key Notion gives DAW Commit
 is kept in a private file in DAW Commit's settings on your computer (only
 your user can read it), not in the song, so sharing a song never shares
 your Notion. **Disconnect Notion** (under Advanced) takes the
-key back from Notion.
+key back from Notion. See also [Privacy](#privacy-what-it-sends-where).
 
 ### Make your own Notion template
 
@@ -817,6 +818,12 @@ computer, for every song.
 
 ## Problems and fixes
 
+**First:** click **⋯** → **About and help…** → **Make a problem report**.
+It's a short text saying which DAW Commit, computer and Live you have, and
+the end of the engine's log (your user name, keys and email addresses are
+taken out). If nothing below helps, click **Copy**, then **Report a problem
+on GitHub**, and paste it there. Nothing is sent until you do.
+
 ### The plugin isn't in Live's list
 
 1. In Live, open **Settings** (Mac: **Live** menu → **Settings…**;
@@ -828,6 +835,15 @@ computer, for every song.
 ![Live's Settings, Plug-Ins page: Rescan Plug-Ins and Use VST3 Plug-In System Folders set to On](images/live-settings-plugins.png)
 
 Still missing? Run the installer again, then quit and reopen Live.
+
+Still missing on a Mac? macOS may have marked the plug-in as downloaded
+from the internet, and Live then leaves it out. Open **Terminal** and run:
+
+```
+xattr -dr com.apple.quarantine "/Library/Audio/Plug-Ins/VST3/DAW Commit.vst3"
+```
+
+Then **Rescan** in Live again.
 
 ### Windows: the plugin window says it needs WebView2
 
@@ -886,6 +902,24 @@ In a hidden folder called **.r3v** inside your project folder. Back up or move
 the whole project folder as usual and your versions go with it (your tags,
 notes and tasks too). Don't delete
 the `.r3v` folder: that deletes all your versions.
+
+---
+
+## Privacy: what it sends where
+
+Your versions stay on your computer. DAW Commit has no account and no
+analytics, and sends nothing to the people who make it. It only goes
+online for things you turn on:
+
+- **Notion**, if you connect it: the song's tasks, version titles and
+  summaries, and the song's status if you ask. Never your sets or audio.
+- **Actions** you add under Export… → Advanced: only to the addresses you
+  give.
+- **Tell me when a new version is out** (⋯ → About and help…): asks GitHub
+  once a day, and says nothing about you or your songs. Off unless you
+  tick it.
+
+The details are in [What DAW Commit sends where](privacy.md).
 
 ---
 

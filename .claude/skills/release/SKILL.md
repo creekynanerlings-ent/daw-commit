@@ -130,6 +130,11 @@ git switch -c release/v<version>
    ### Compatibility
    - Reads and writes R3V 0.3.0 projects (unchanged).
 
+   ### Privacy
+   - Nothing new is sent anywhere. (Or, when a release adds a connection:
+     what goes where, and that it's off until turned on. Keep
+     `docs/privacy.md` in step.)
+
    ### Installing
    Download **DAW Commit 0.2.0.pkg** (Mac, Apple Silicon or Intel, macOS 11
    or later) or **DAW Commit 0.2.0 Setup.exe** (Windows) below, quit Live,
@@ -141,8 +146,8 @@ git switch -c release/v<version>
    - **For musicians** comes first: plain words, no code names or command
      flags, what it means in Live. Use the words the user guide uses
      (version, branch, park, project check).
-   - Leave out a heading that would be empty. Keep **Compatibility** and
-     **Installing** always.
+   - Leave out a heading that would be empty. Keep **Compatibility**,
+     **Privacy** and **Installing** always.
 3. If `docs/user-guide.md` names an installer file with a version (e.g.
    `DAW Commit 0.1.0.pkg`), update it to the new version.
 4. Check the notes come out as the workflow will see them, and run the
