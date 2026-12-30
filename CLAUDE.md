@@ -128,6 +128,6 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
   any new connection. The problem report (`server/report.py`) scrubs the
   home folder, user name, tokens and emails.
 - **Skills:** `/release` (`.claude/skills/release`) cuts a release. It
-  covers the changelog, the guide and README, the tag, the draft release,
+  covers the changelog, the guide, the README and this file, the tag, the draft release,
   publishing and the wiki, and asks before each outward step. `/tech-debt`
   audits and fixes debt.
