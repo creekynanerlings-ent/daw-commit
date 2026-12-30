@@ -243,15 +243,17 @@ def _stage_prop(p: dict, schema: dict) -> str:
 def _stage_value(b: Backend, ds: str, tschema: dict, stp: str, stage: str) -> str | None:
     """The Task Type value to send for a stage: the option as Notion has it
     (case ignored), added there first (with the nearest Notion colour) when
-    it's new. None when Notion refused to add it: the stage isn't sent."""
+    it's new. None when Notion refused to add it: the stage isn't sent, and
+    it's named in ``tschema["left_out"]`` (stage -> why)."""
     q = tschema["props"][stp]
+    left = tschema.setdefault("left_out", {})
     for o in q.get("options") or []:
         if o == stage:
             return o
     for o in q.get("options") or []:
         if o.casefold() == stage.casefold():
             return o
-    if q.get("refused"):
+    if q.get("refused") or stage in left:
         return None
     from ..server import settings
     from .backend import notion_color
@@ -259,8 +261,14 @@ def _stage_value(b: Backend, ds: str, tschema: dict, stp: str, stage: str) -> st
     mine = next((x for x in settings.load()["stages"] if x["name"].casefold() == stage.casefold()), None)
     try:
         b.add_option(ds, stp, stage, notion_color(mine["color"]) if mine else "default", tschema)
-    except (NotionError, NotImplementedError):
-        q["refused"] = True  # (once a sync: the rest still goes)
+    except NotImplementedError:
+        q["refused"] = True
+        left[stage] = "this Notion connection can't add options"
+        return None
+    except NotionError as e:
+        if "," not in stage:  # (a comma is this name's problem only: other new stages still go)
+            q["refused"] = True  # (once a sync: the rest still goes)
+        left[stage] = str(e) if "," in stage else f"Notion refused it: {e}"
         return None
     return stage
 
@@ -285,7 +293,8 @@ def sync(r: Repo, b: Backend, summarize=None) -> dict:
         summarize: Gives a version's plain-English summary, for its comment.
 
     Returns:
-        ``{"sent": n, "pulled": n, "added": n, "left": n, "error": {...}?}``:
+        ``{"sent": n, "pulled": n, "added": n, "left": n, "error": {...}?,
+        "stages_left_out": {stage: why}?}``:
         what went, how many tasks came back (and how many were new), and how
         many changes are still waiting (offline, or Notion refused).
     """
@@ -425,6 +434,8 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
         unlock()
     if error:
         out["error"] = {"code": error.code, "message": str(error)}
+    if tschema.get("left_out"):  # (stages Notion's Task Type didn't take: left empty there)
+        out["stages_left_out"] = tschema["left_out"]
     return out
 
 

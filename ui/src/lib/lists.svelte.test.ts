@@ -10,6 +10,7 @@ import { colorName, contrast, ink } from './colors'
 import { app } from './state.svelte'
 import type { ListItem, Version } from './types'
 
+const last = () => app.toasts[app.toasts.length - 1]
 const items = (...names: string[]): ListItem[] => names.map(name => ({ name, color: '#93b2ff' }))
 const ver = (extra: Partial<Version> = {}): Version =>
   ({ id: 'a'.padEnd(64, '0'), time: '2026-12-20T10:00:00Z', author: 'Sam', message: 'Take a', parents: [], ...extra })
@@ -86,8 +87,8 @@ describe('ListsDialog', () => {
     await fireEvent.input(box, { target: { value: 'Mix down' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
     expect(change).toHaveBeenLastCalledWith('stages', { op: 'rename', name: 'Mixing', to: 'Mix down' })
-    await waitFor(() => expect(app.toasts.at(-1)?.text).toBe('Renamed “Mixing” to “Mix down” (2 tasks in 1 song)'))
-    app.toasts.at(-1)!.action!.run()
+    await waitFor(() => expect(last()?.text).toBe('Renamed “Mixing” to “Mix down” (2 tasks in 1 song)'))
+    last()!.action!.run()
     expect(change).toHaveBeenLastCalledWith('stages', { op: 'rename', name: 'Mix down', to: 'Mixing' })
     await new Promise(r => setTimeout(r, 0)) // (the Undo's answer)
 
@@ -102,8 +103,8 @@ describe('ListsDialog', () => {
     expect(change).toHaveBeenLastCalledWith('stages', { op: 'color', name: 'Mixing', color: '#5fd08a' })
 
     await fireEvent.click(screen.getByRole('button', { name: 'Remove the stage “Mixing”' }))
-    await waitFor(() => expect(app.toasts.at(-1)?.text).toBe('Removed the stage “Mixing”'))
-    app.toasts.at(-1)!.action!.run()
+    await waitFor(() => expect(last()?.text).toBe('Removed the stage “Mixing”'))
+    last()!.action!.run()
     expect(change).toHaveBeenLastCalledWith('stages', { op: 'add', name: 'Mixing', color: '#93b2ff', pos: 2 })
   })
 

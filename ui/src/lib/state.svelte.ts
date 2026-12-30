@@ -205,7 +205,10 @@ export class AppState {
       if (p !== this.project) return
       this.tasks = await api.tasks(p).catch(() => this.tasks)
       this.notion = await api.notion(p)
+      const out = Object.keys(r.stages_left_out ?? {})
       if (!quiet && r.error) this.toast('error', `Notion: ${r.error.message}`)
+      else if (!quiet && out.length)
+        this.toast('error', `Synced with Notion, but Task Type is left empty for ${out.map(s => `“${s}”`).join(', ')}: ${Object.values(r.stages_left_out!)[0]}`)
       else if (!quiet) this.toast('ok', r.added ? `Synced with Notion: ${r.added} new task${r.added === 1 ? '' : 's'}` : 'Synced with Notion')
     } catch (e) {
       if (!quiet) this.toast('error', `Notion: ${(e as Error).message}`)

@@ -100,6 +100,9 @@
       maxlength="40" bind:value={adding} disabled={busy} data-autofocus />
     <button type="submit" class="primary" disabled={busy || !adding.trim()}>Add</button>
   </form>
+  {#if kind === 'stages' && adding.includes(',') && app.notion?.link}
+    <p class="faint small warn">Notion’s Task Type can’t have a comma: tasks with this stage will have no Task Type there.</p>
+  {/if}
 
   <ul class="list" aria-label={title} bind:this={list}>
     {#each items as x, i (x.name)}
@@ -183,6 +186,10 @@
   .rename input {
     flex: 1;
     min-width: 0;
+  }
+
+  .warn {
+    margin: -6px 0 10px;
   }
 
   .list {

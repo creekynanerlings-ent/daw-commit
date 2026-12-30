@@ -268,6 +268,8 @@ def cmd_notion(args, out: o.Out) -> int:
     text = f"sent {res['sent']}, {res['pulled']} task(s) in Notion ({res['added']} new)"
     if res.get("error"):
         text += f"; {res['error']['message']}"
+    for st, why in (res.get("stages_left_out") or {}).items():
+        text += f"; the stage “{st}” is left empty in Notion ({why})"
     return done(res, text)
 
 

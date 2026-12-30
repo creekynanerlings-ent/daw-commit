@@ -426,6 +426,17 @@ def test_a_stage_notion_wont_take_is_left_out_and_the_rest_syncs(song):
     row = [p for i, p in s.rows(song["tasks"]) if p["Name"] == "Record the bridge"][0]
     assert row.get("Task Type") is None and row["Status"] == "Not started"
     assert {t["text"]: t.get("stage") for t in _tasks(root)}["Record the bridge"] == "Bass, drums"
+    # (another new stage in the same sync still goes, and the one left out is named)
+    js("stages", "add", "Sound design")
+    js("task", "--stage", "Bass, drums", "add", "Layer the drums", folder=root)
+    js("task", "--stage", "Sound design", "add", "Design the riser", folder=root)
+    code, r = js("notion", "sync", folder=root)
+    assert code == 0, r
+    rows = {p["Name"]: p for i, p in s.rows(song["tasks"])}
+    assert rows["Design the riser"]["Task Type"] == "Sound design"
+    assert rows["Layer the drums"].get("Task Type") is None
+    assert list(r["result"]["stages_left_out"]) == ["Bass, drums"]
+    assert "comma" in r["result"]["stages_left_out"]["Bass, drums"]
 
 
 def test_a_milestone_moves_the_card_where_the_list_says(song):

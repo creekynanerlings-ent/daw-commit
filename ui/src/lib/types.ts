@@ -99,6 +99,8 @@ export interface NotionSync {
   added: number
   left: number
   error?: { code: string; message: string }
+  /** Stages Notion's Task Type didn't take (left empty there), and why. */
+  stages_left_out?: Record<string, string>
 }
 
 /** "When this happens, run this": kept in your own settings (actions.json), never in the project. */

@@ -252,7 +252,7 @@ class Mcp(Backend):
     def add_option(self, ds: str, prop: str, name: str, color: str, schema: dict) -> None:
         """See Backend. Notion keeps only the options listed, so every one there is listed again, with its colour."""
         if "," in name:
-            raise NotionError("Notion's option names can't have a comma", "refused")
+            raise NotionError("Notion's options can't have a comma", "refused")
         q = schema["props"][prop]
         opts = list(q.get("options") or [])
         colors = q.get("colors") or {}
