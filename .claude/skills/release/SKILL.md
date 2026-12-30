@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cuts a DAW Commit release end to end - checks main is green, suggests the next version from the commits, bumps it, writes CHANGELOG.md with release notes musicians can read, brings the user guide, README and CLAUDE.md up to date, opens and lands a release PR, tags it, waits for the release workflow to build the macOS and Windows installers into a draft GitHub Release, publishes it, and updates the wiki from the guide. Use when the user asks to release, cut or ship a version, publish installers, or bump the version for a release.
+description: Cuts a DAW Commit release end to end - checks main is green, suggests the next version from the commits, bumps it, writes CHANGELOG.md with release notes musicians can read, brings the user guide, its screenshots, README and CLAUDE.md up to date, opens and lands a release PR, tags it, waits for the release workflow to build the macOS and Windows installers into a draft GitHub Release, publishes it, and updates the wiki from the guide. Use when the user asks to release, cut or ship a version, publish installers, or bump the version for a release.
 disable-model-invocation: true
 ---
 
@@ -174,15 +174,50 @@ git switch -c release/v<version>
    - Check button, menu and message names against the UI's code
      (`ui/src/lib/*.svelte`), word for word. If something can't be
      checked, mark it `[CHECK: question]` and tell the user.
-   - A changed screen: retake its screenshot if you can, or put
-     `[Screenshot: what it should show]` under the old one and tell the
-     user. Every picture has alt text.
+   - A changed screen gets a new screenshot in the next step. Every
+     picture has alt text that says what it shows.
    - Fixes that change what the guide says (a step that's no longer
      needed, a message that's gone) are updated too. Remove anything the
      release takes away.
    - Keep the guide's words: version, branch, park, milestone, stage,
      project check. Don't use "simply", "just", "easy" or "obviously".
-4. **Bring the README up to date** (`README.md`).
+4. **Retake the screenshots the release changed** (`docs/images/`).
+   - **Find them:** list the files the release changed under `ui/src/`
+     (`git diff --stat <last>..HEAD -- ui/src`), and for each picture the
+     guide or README uses (`grep -o "images/[^)]*" docs/user-guide.md
+     README.md`), decide whether its screen changed: a button, a word, a
+     tab, a layout. Also check each picture's alt text still says what's on
+     screen. When unsure, retake it.
+   - **The window's screenshots** (every picture but `live-*.png`) are taken
+     from the built page in a headless browser, by a script you write in
+     the scratchpad (screenshot scripts aren't kept in the repo):
+     - Rebuild the page first (`cd ui && npm run build`).
+     - Make demo songs in the scratchpad: Live projects named like the
+       guide's (*Midnight Drive*, *Night Bus*), from the sets in
+       `upstream/r3v/testdata/live`, with a few versions, tags, tasks and a
+       branch saved with `dcm`, as each picture needs. Never use the
+       user's own songs.
+     - Run `dcm serve` with `DCM_CONFIG_DIR` and `R3V_AUTHOR=Sam` pointing
+       at the scratchpad, so it never touches the user's settings, Notion
+       key or project list. Stop it when done.
+     - Open the page with Playwright (`uv run --with playwright python …`)
+       as the plug-in shows it: `?view=plugin`, a 900 × 620 window at 2×
+       (so the files are 1800 × 1240, like the others), dark unless the
+       picture is of the light window. Stub what needs Live or the
+       internet (`/api/live`, the problem report, Notion) with made-up
+       data, never this computer's own.
+     - Mark what the reader should find with the same red box as the
+       other pictures (2 px, `#ff2e63`, rounded), and nothing else.
+     - Save over the old file under the same name, so links keep working,
+       then look at each new picture before using it.
+   - **Pictures of Live itself** (`live-*.png`) need Live on screen, so
+     they need computer use and the user's OK. Ask: "Open Live with a demo
+     song and retake <names>? You'd keep your hands off the mouse for a few
+     minutes." Without a yes, leave the old picture and put
+     `[Screenshot: what it should show]` under it.
+   - Each picture that couldn't be retaken gets a `[Screenshot: …]` note,
+     listed for the user at the end of this step.
+5. **Bring the README up to date** (`README.md`).
    - **For musicians** at the top: what it does, the platforms (Mac
      Apple Silicon or Intel, Windows), and the links to the guide's four
      parts. Change it if the release changes any of these, or if the
@@ -193,7 +228,7 @@ git switch -c release/v<version>
      changed.
    - Check every link in it to the guide still finds its heading
      (`docs/user-guide.md#...`).
-5. **Bring `CLAUDE.md` up to date.** It's read at the start of every
+6. **Bring `CLAUDE.md` up to date.** It's read at the start of every
    Claude Code session in this repo, so a wrong command or rule there
    misleads every later session. Read it against what the release changed:
    - **Commands:** a new or renamed script, test marker, build step or
@@ -208,7 +243,7 @@ git switch -c release/v<version>
      test helper, CI runner constraint or skill.
    - Remove anything the release took away. Keep it short: only what a
      reader can't quickly find in the code. If nothing changed, leave it.
-6. Check the notes, the guide and the README come out right, and run the
+7. Check the notes, the guide and the README come out right, and run the
    checks:
 
    ```sh
@@ -220,7 +255,7 @@ git switch -c release/v<version>
    ```
 
 Show the user the diff (`git diff --stat`, then the guide's, the README's
-and CLAUDE.md's changes in full) and the notes, and list any `[CHECK]` and
+and CLAUDE.md's changes in full), the retaken pictures, and the notes, and list any `[CHECK]` and
 `[Screenshot]` items left in the guide.
 
 ## 5. Release PR (ask first)
