@@ -82,6 +82,26 @@ describe('the project tabs', () => {
     expect(document.activeElement).toBe(more)
   })
 
+  it('say Notion is fine only while it is connected (a linked song alone isn’t)', async () => {
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    const link = { song: 's', title: 'SONG', workspace: 'W', profile: 'Music Projects', comments: true, milestones: false,
+      linked_at: '', synced_at: '' }
+    const label = async () => {
+      const { unmount } = render(ProjectMain)
+      await fireEvent.click(screen.getByRole('button', { name: 'More' }))
+      await new Promise(r => setTimeout(r, 0))
+      const text = [...screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^=menuitem]')]
+        .map(i => i.textContent?.trim()).find(t => t?.startsWith('Notion'))
+      unmount()
+      return text
+    }
+    app.notion = { connection: { connected: false }, link } as never // (found in a live test: it said ✓)
+    expect(await label()).toBe('Notion: needs a look')
+    app.notion = { connection: { connected: true, workspace: 'W' }, link } as never
+    expect(await label()).toBe('Notion ✓')
+    app.notion = null
+  })
+
   it('change the window’s appearance and keep it for the computer', async () => {
     const save = vi.spyOn(api, 'saveSettings').mockResolvedValue({ appearance: 'light', milestones: [], stages: [] })
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
