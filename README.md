@@ -1,16 +1,38 @@
 # DAW Commit
 
-Version control for Ableton Live projects on Windows and macOS: commit,
-history, branches, and merges of Live Sets setting by setting. A Python port of
-[R3V](https://github.com/nonlabhq/r3v) that keeps R3V's on-disk format: R3V
-and DAW Commit read and write the same `.r3v` folder.
+**Version control for Ableton Live.** Save versions of your song with a
+note, go back to any of them, try ideas on branches without touching your
+main song, and merge the ones you keep, from a VST3 plug-in on your Main
+track. Mac (Apple Silicon or Intel) and Windows.
 
-Work in progress: the command line, the app and the VST3 plug-in are
-built; teams (sharing projects) are next.
+![The DAW Commit plug-in window open in Ableton Live](docs/images/live-plugin-window.png)
 
-**New here, or not a programmer?** Read the [User Guide](docs/user-guide.md):
-installing, adding the plug-in to a song, saving versions, going back,
-branches and merging, in plain words.
+## For musicians
+
+- **Download** the installer from the
+  [Releases page](https://github.com/creekynanerlings-ent/daw-commit/releases).
+- **Read the [User Guide](docs/user-guide.md)**, in four parts:
+  - [Start here](docs/user-guide.md#part-1-start-here): install it, then a
+    ten-minute tutorial: save a version, go back to it, and come back.
+  - [How to](docs/user-guide.md#part-2-how-to): one section for each thing
+    you'll want to do, from saving a version to merging a branch.
+  - [Reference](docs/user-guide.md#part-3-reference): words, the window,
+    settings, problems and messages, limits.
+  - [How it works](docs/user-guide.md#part-4-how-it-works): the ideas
+    behind it, and good habits.
+- **Privacy:** your versions stay on your computer. See
+  [What DAW Commit sends where](docs/privacy.md).
+- **Something wrong?** See
+  [Problems and messages](docs/user-guide.md#problems-and-messages), then
+  [report a problem](docs/user-guide.md#get-help-and-report-a-problem).
+
+## For developers
+
+DAW Commit is a Python port of [R3V](https://github.com/nonlabhq/r3v) that
+keeps R3V's on-disk format: R3V and DAW Commit read and write the same
+`.r3v` folder. It has a command line (`dcm`), a Svelte app page, and a C++
+VST3 plug-in around them. Work in progress: teams (sharing projects) are
+next.
 
 ## Use
 
@@ -83,8 +105,9 @@ later): a Universal plug-in with an engine for each chip.
 In Live: Browser > Plug-Ins > DAW Commit, and drop it on any track (the
 Main track is a good place). Audio passes through untouched. Open its window:
 the first time it asks which project the set belongs to (it suggests the one
-open in Live) and remembers it in the set; then it shows what changed since
-your last version, a commit box, the history and branches. It starts the
+open in Live) and remembers it in the set; then it shows four tabs: Tasks,
+Changes (what changed since your last version, and the box to save one),
+Branches and History. It starts the
 engine itself and the engine stops on its own a while after Live closes.
 
 Only the plug-in and the app's own page can use the engine. One engine runs
