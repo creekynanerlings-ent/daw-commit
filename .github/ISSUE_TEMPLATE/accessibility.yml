@@ -1,0 +1,43 @@
+name: Something is hard to use with a screen reader, keyboard or display setting
+description: An accessibility problem in the plug-in's window, the installer or the user guide
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. We treat accessibility problems as bugs. Issues here are public: leave out anything you don't want to share.
+  - type: checkboxes
+    id: uses
+    attributes:
+      label: What do you use?
+      description: Tick any that apply.
+      options:
+        - label: A screen reader (VoiceOver, NVDA, JAWS or another)
+        - label: Only the keyboard
+        - label: Zoom or a large text size
+        - label: High contrast, inverted colours or another display setting
+        - label: Voice control or a switch
+  - type: input
+    id: details
+    attributes:
+      label: Which one, and which version?
+      placeholder: "VoiceOver on macOS 15, or NVDA 2026.1 on Windows 11"
+  - type: textarea
+    id: what
+    attributes:
+      label: What were you trying to do, and what happened?
+      placeholder: "I pressed Tab to reach Save version, but the screen reader read nothing, and I couldn't tell where I was."
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where was it?
+      description: Which tab, dialog or page.
+      placeholder: "The Changes tab, or the merge dialog, or the user guide's Install on Windows section"
+  - type: input
+    id: version
+    attributes:
+      label: DAW Commit version
+      description: In ⋯ → About and help…, if you can reach it.
+      placeholder: "0.3.0"
