@@ -170,7 +170,7 @@ def _start_delivery() -> None:
 
     kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if sys.platform == "win32":
-        kw["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW  # type: ignore[attr-defined]
+        kw["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW
     else:
         kw["start_new_session"] = True
     subprocess.Popen([*dcm_command(), "deliver"], **kw)  # noqa: S603
