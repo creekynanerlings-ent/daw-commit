@@ -18,21 +18,19 @@ Anyone can open an issue, and these are always welcome:
 Security problems go privately, not in an issue: see the
 [security policy](../SECURITY.md).
 
-## Changing the code: join the team first
+## Changing the code
 
-Changes to the code come from members of the DAW Commit team. If you'd
-like to work on it, **email
-[creekynanerlings@gmail.com](mailto:creekynanerlings@gmail.com)** and ask
-to join. Say a little about yourself, what you'd like to work on, and your
-GitHub username.
+DAW Commit is a solo project: it isn't taking contributions to the code
+right now, and pull requests from outside will be closed with a link to
+this page. That isn't a judgement on the work. It keeps one clear idea of
+how DAW Commit is built, and keeps it compatible with R3V.
 
-A pull request from someone outside the team will be closed with a link to
-this page, however good it is. That isn't a judgement on the work: it's so
-everyone who changes the code agrees on how DAW Commit is built and stays
-compatible with R3V. If you've already written something, mention it in
-your email.
+There may be room for team members later. If you'd like to be considered,
+**email [creekynanerlings@gmail.com](mailto:creekynanerlings@gmail.com)**
+with a little about yourself, what you'd like to work on, and your GitHub
+username. There's no promise of a place, but every email is read.
 
-## For team members
+## If you join the team
 
 - **Set up and test** as in the README's
   [Development](../README.md#development) section. `CLAUDE.md` lists every
