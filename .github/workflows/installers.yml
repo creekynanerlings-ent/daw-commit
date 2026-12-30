@@ -43,6 +43,26 @@ jobs:
         run: |
           arch -x86_64 build/plugin/bin/Release/dcm_tests
           arch -x86_64 build/plugin/bin/Release/validator "build/plugin/VST3/Release/DAW Commit.vst3"
+      # Tracktion's pluginval, at strictness 10 (5 is the floor for host
+      # compatibility; 10 is what's expected of a release). Its editor tests
+      # are skipped here: they'd open windows on the Mac runner's screen.
+      # DCM_CONFIG_DIR keeps any engine it starts away from the runner's
+      # own DAW Commit settings.
+      - name: pluginval
+        shell: bash
+        env:
+          DCM_CONFIG_DIR: ${{ runner.temp }}/dcm-pluginval
+          PLUGINVAL: v1.0.4
+        run: |
+          mkdir -p "$RUNNER_TEMP/pluginval" "$DCM_CONFIG_DIR"
+          if [ "$RUNNER_OS" = macOS ]; then zip=pluginval_macOS.zip; exe=pluginval.app/Contents/MacOS/pluginval
+          else zip=pluginval_Windows.zip; exe=pluginval.exe; fi
+          curl -fsSL -o "$RUNNER_TEMP/pluginval/$zip" "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL/$zip"
+          # Windows' Git Bash has no unzip; on a Mac, unzip keeps the app's links and modes.
+          if [ "$RUNNER_OS" = macOS ]; then unzip -q -o "$RUNNER_TEMP/pluginval/$zip" -d "$RUNNER_TEMP/pluginval"
+          else 7z x -y -o"$RUNNER_TEMP/pluginval" "$RUNNER_TEMP/pluginval/$zip" > /dev/null; fi
+          "$RUNNER_TEMP/pluginval/$exe" --strictness-level 10 --skip-gui-tests --timeout-ms 300000 \
+            --validate "$PWD/build/plugin/VST3/Release/DAW Commit.vst3"
       - name: installer (macOS)
         if: runner.os == 'macOS'
         run: installer/macos/build_pkg.sh

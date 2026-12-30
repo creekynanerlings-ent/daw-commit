@@ -1,6 +1,8 @@
 <script lang="ts">
-  // One project: its header, and the Tasks, Changes, History and Branches
-  // tabs. The app shows it beside the project list; the plugin shows it
+  // One project: its header, and the Tasks, Changes, Branches and History
+  // tabs, in the order you work: what to do, saving, which idea, looking
+  // back. A tab, once opened, stays open behind the others (per song), so
+  // it keeps its filters, search, open version and scroll position. The app shows it beside the project list; the plugin shows it
   // alone. Everything that isn't the work itself (Project check, Export,
   // Notion, Refresh, Appearance) is in the header's ⋯ menu.
   import BackupProgress from './BackupProgress.svelte'
@@ -10,6 +12,7 @@
   import LiveHandOff from './LiveHandOff.svelte'
   import Menu, { type MenuItem } from './Menu.svelte'
   import OlderVersionNotice from './OlderVersionNotice.svelte'
+  import AboutDialog from './AboutDialog.svelte'
   import ExportDialog from './ExportDialog.svelte'
   import ListsDialog from './ListsDialog.svelte'
   import NotionDialog from './NotionDialog.svelte'
@@ -17,12 +20,14 @@
   import TaskList from './TaskList.svelte'
   import { app } from './state.svelte'
   import { bridge } from './bridge'
+  import { api } from './api'
   import { onArrows } from './arrows'
+  import { tick, untrack } from 'svelte'
 
   let { onchange }: { onchange?: () => void } = $props()
 
   type Tab = typeof app.tab
-  const TABS: Tab[] = ['tasks', 'changes', 'history', 'branches']
+  const TABS: Tab[] = ['tasks', 'changes', 'branches', 'history']
   const NAMES: Record<Tab, string> = { tasks: 'Tasks', changes: 'Changes', history: 'History', branches: 'Branches' }
   let tablist: HTMLElement
   const askedTab = new URLSearchParams(location.search).get('tab') as Tab | null
@@ -30,6 +35,7 @@
   let openTasks = $derived(app.tasks.filter(t => !t.done).length)
   let checking = $state(false)
   let exporting = $state(false)
+  let about = $state(false)
   let notioning = $state(false)
   let listing = $state<'' | 'milestones' | 'stages'>('')
 
@@ -43,6 +49,41 @@
     app.tab = askedTab && TABS.includes(askedTab) ? askedTab : openTasks && !changes ? 'tasks' : 'changes'
   })
 
+  // Opened tabs stay, and each keeps its own scroll position: the window
+  // (the app's main, or the plugin's) scrolls, so it's read as a tab is
+  // left and put back as it's shown again. A link that opens a version
+  // starts at the top, where the version shows.
+  let opened = $state<Set<Tab>>(new Set())
+  let kept: { project: string; tab: Tab | ''; top: Partial<Record<Tab, number>> } = { project: '', tab: '', top: {} }
+  const scroller = () => tablist?.closest<HTMLElement>('main') ?? null
+  $effect.pre(() => {
+    const t = app.tab
+    const p = app.project
+    untrack(() => {
+      if (kept.project !== p) {
+        kept = { project: p, tab: '', top: {} }
+        opened = new Set()
+      }
+      const el = scroller()
+      if (kept.tab && kept.tab !== t && el) kept.top[kept.tab] = el.scrollTop
+      if (app.showVersion) kept.top[t] = 0
+      if (!opened.has(t)) opened = new Set([...opened, t])
+    })
+  })
+  $effect(() => {
+    const t = app.tab
+    untrack(() => {
+      if (kept.tab === t) return
+      kept.tab = t
+      const el = scroller()
+      if (el) el.scrollTop = kept.top[t] ?? 0
+      if (app.jumped) {
+        app.jumped = false
+        void tick().then(() => document.getElementById(`panel-${t}`)?.focus({ preventScroll: true }))
+      }
+    })
+  })
+
   let linked = $derived(!!app.notion?.link)
   let notionTrouble = $derived(!!app.notion?.link?.last_error || (linked && !app.notion?.connection.connected))
   let menu = $derived<MenuItem[]>([
@@ -54,6 +95,7 @@
     { label: 'Milestones…', run: () => (listing = 'milestones'), hint: 'The tags offered for versions: add, rename, colour' },
     { label: 'Stages…', run: () => (listing = 'stages'), hint: 'The stages offered for tasks: add, rename, colour' },
     { label: 'Refresh', run: () => void app.refresh(), hint: 'Read the project again' },
+    { label: 'About and help…', run: () => (about = true), hint: 'The version, the user guide, a problem report for a bug report' },
     { label: 'Dark', group: 'Appearance', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
     { label: 'Light', group: 'Appearance', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
     { label: 'Match my computer', group: 'Appearance', checked: app.appearance === 'system', run: () => void app.setAppearance('system') },
@@ -93,6 +135,13 @@
 {/if}
 <LiveHandOff />
 <BackupProgress />
+{#if app.update?.newer && !app.updateDismissed}
+  <div class="banner info update" role="status">
+    <span>DAW Commit {app.update.latest} is out.</span>
+    <button class="ghost tiny" onclick={() => void api.openLink('release').catch(() => {})}>See what’s new</button>
+    <button class="ghost tiny" aria-label="Hide this note" onclick={() => (app.updateDismissed = true)}>✕</button>
+  </div>
+{/if}
 {#if app.status?.recovered}
   <div class="banner info">A switch that stopped half-way was put back: your files are as they were before it.</div>
 {/if}
@@ -114,20 +163,29 @@
   {/each}
 </div>
 
-<div class="content" role="tabpanel" id="panel-{app.tab}" aria-labelledby="tab-{app.tab}">
-  {#if app.tab === 'tasks'}
-    <TaskList tasks={app.tasks} />
-  {:else if app.tab === 'changes'}
-    <ChangesView />
-  {:else if app.tab === 'history'}
-    <HistoryView />
-  {:else}
-    <BranchesView />
-  {/if}
-</div>
+{#key app.project}
+  {#each TABS as t (t)}
+    {#if opened.has(t) || app.tab === t}
+      <div class="content" role="tabpanel" id="panel-{t}" aria-labelledby="tab-{t}" tabindex="-1" hidden={app.tab !== t}>
+        {#if t === 'tasks'}
+          <TaskList tasks={app.tasks} />
+        {:else if t === 'changes'}
+          <ChangesView />
+        {:else if t === 'branches'}
+          <BranchesView />
+        {:else}
+          <HistoryView />
+        {/if}
+      </div>
+    {/if}
+  {/each}
+{/key}
 
 {#if notioning}
   <NotionDialog onclose={() => (notioning = false)} />
+{/if}
+{#if about}
+  <AboutDialog onclose={() => (about = false)} />
 {/if}
 {#if exporting}
   <ExportDialog onclose={() => (exporting = false)} />
@@ -140,6 +198,21 @@
 {/if}
 
 <style>
+  /* A tab a link opened gets focus; the outline only shows from the keyboard. */
+  .update {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .update span {
+    flex: 1;
+  }
+
+  .content:focus:not(:focus-visible) {
+    outline: none;
+  }
+
   .top {
     display: flex;
     justify-content: space-between;

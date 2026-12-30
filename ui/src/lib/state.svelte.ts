@@ -4,7 +4,7 @@
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
 import { ink } from './colors'
-import type { Appearance, BackupJob, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, Version } from './types'
+import type { Appearance, BackupJob, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -120,6 +120,10 @@ export class AppState {
    * "added in" link). */
   tab = $state<'tasks' | 'changes' | 'history' | 'branches'>('changes')
   showVersion = $state('')
+  checkUpdates = $state(false) // (look for a newer version: off unless turned on)
+  update = $state<UpdateInfo | null>(null)
+  updateDismissed = $state(false)
+  jumped = false // (the tab was opened by a link: focus moves into it)
   private nextToast = 1
   private taskQueue: Promise<unknown> = Promise.resolve()
   private openWhenBackedUp = new Set<string>() // projects whose copy opens in Live when done
@@ -404,14 +408,40 @@ export class AppState {
     return typeof window !== 'undefined' && !!window.matchMedia && !window.matchMedia('(prefers-color-scheme: light)').matches
   }
 
-  /** The milestone and stage lists (kept for the computer). */
+  /** The milestone and stage lists (kept for the computer), and whether
+   * to look for a newer version (then it looks, once per window). */
   async loadLists(): Promise<void> {
     try {
       const s = await api.settings()
       if (s.milestones) this.milestones = s.milestones
       if (s.stages) this.stages = s.stages
+      this.checkUpdates = s.check_updates === true
+      if (this.checkUpdates) void this.lookForUpdate()
     } catch {
       /* (the usual ones meanwhile) */
+    }
+  }
+
+  /** Turns the once-a-day check for a newer version on or off. */
+  async setCheckUpdates(on: boolean): Promise<void> {
+    this.checkUpdates = on
+    try {
+      await api.saveSettings({ check_updates: on })
+    } catch (e) {
+      this.checkUpdates = !on
+      this.toast('error', (e as Error).message)
+      return
+    }
+    if (on) void this.lookForUpdate()
+    else this.update = null
+  }
+
+  async lookForUpdate(): Promise<void> {
+    try {
+      const u = await api.update()
+      this.update = u.enabled ? u : null
+    } catch {
+      /* (no note: the check is never in the way) */
     }
   }
 
@@ -500,7 +530,14 @@ export class AppState {
   /** Opens History at a version. */
   openVersion(id: string): void {
     this.showVersion = id
-    this.tab = 'history'
+    this.jump('history')
+  }
+
+  /** A link to another tab: it's shown, and focus moves into it (so
+   * keyboard and screen reader users land there too). */
+  jump(tab: AppState['tab']): void {
+    this.jumped = true
+    this.tab = tab
   }
 
   /** Asks before going ahead: true for the yes button, false for Cancel or Esc. */

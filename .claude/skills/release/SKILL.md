@@ -1,13 +1,14 @@
 ---
 name: release
-description: Cuts a DAW Commit release end to end - checks main is green, suggests the next version from the commits, bumps it, writes CHANGELOG.md with release notes musicians can read, opens and lands a release PR, tags it, waits for the release workflow to build the macOS and Windows installers into a draft GitHub Release, and publishes it. Use when the user asks to release, cut or ship a version, publish installers, or bump the version for a release.
+description: Cuts a DAW Commit release end to end - checks main is green, suggests the next version from the commits, bumps it, writes CHANGELOG.md with release notes musicians can read, brings the user guide, its screenshots, README and CLAUDE.md up to date, opens and lands a release PR, tags it, waits for the release workflow to build the macOS and Windows installers into a draft GitHub Release, publishes it, and updates the wiki from the guide. Use when the user asks to release, cut or ship a version, publish installers, or bump the version for a release.
 disable-model-invocation: true
 ---
 
 # Release DAW Commit
 
-A release is: a version number, notes in `CHANGELOG.md`, a tag `v<version>`
-on `main`, and a GitHub Release with the two installers. Pushing the tag
+A release is: a version number, notes in `CHANGELOG.md`, the user guide,
+README and `CLAUDE.md` brought up to date, a tag `v<version>` on `main`, a GitHub Release
+with the two installers, and the wiki made again from the guide. Pushing the tag
 runs `.github/workflows/release.yml`, which builds the installers (through
 `installers.yml`, the same build CI runs) and makes a **draft** release from
 the version's `CHANGELOG.md` section. Nothing is public until step 8.
@@ -15,8 +16,8 @@ the version's `CHANGELOG.md` section. Nothing is public until step 8.
 ## Rules
 
 - **Ask before every outward step**, each on its own: pushing the release
-  branch and opening the PR (5), merging it (5), pushing the tag (6), and
-  publishing (8). A yes covers that step only. Ask in a paragraph of its own
+  branch and opening the PR (5), merging it (5), pushing the tag (6),
+  publishing (8), and pushing the wiki (9). A yes covers that step only. Ask in a paragraph of its own
   that names the action and its target, e.g. "Push the tag v0.2.0 to GitHub?
   That starts the release build."
 - The version is written in **one place**: `__version__` in
@@ -40,7 +41,12 @@ git rev-parse HEAD origin/main    # must be the same commit
 gh auth status
 gh run list --commit "$(git rev-parse HEAD)" --workflow ci --json conclusion,status,url
 time uv run pytest -m release -n auto   # the slow stress tests: left out of CI, run before every release
+uv run python scripts/guide_wiki.py --check   # the user guide's links and pictures, for the wiki (step 9)
 ```
+
+If the guide check fails, the wiki couldn't be made after publishing: fix
+`docs/user-guide.md` first (a link to a heading that isn't there, a missing
+picture, a picture without alt text).
 
 The slow stress tests (marked `release`: a big song and a big Notion) run
 only before a release: here, and again in the release workflow before it
@@ -130,6 +136,11 @@ git switch -c release/v<version>
    ### Compatibility
    - Reads and writes R3V 0.3.0 projects (unchanged).
 
+   ### Privacy
+   - Nothing new is sent anywhere. (Or, when a release adds a connection:
+     what goes where, and that it's off until turned on. Keep
+     `docs/privacy.md` in step.)
+
    ### Installing
    Download **DAW Commit 0.2.0.pkg** (Mac, Apple Silicon or Intel, macOS 11
    or later) or **DAW Commit 0.2.0 Setup.exe** (Windows) below, quit Live,
@@ -141,21 +152,111 @@ git switch -c release/v<version>
    - **For musicians** comes first: plain words, no code names or command
      flags, what it means in Live. Use the words the user guide uses
      (version, branch, park, project check).
-   - Leave out a heading that would be empty. Keep **Compatibility** and
-     **Installing** always.
-3. If `docs/user-guide.md` names an installer file with a version (e.g.
-   `DAW Commit 0.1.0.pkg`), update it to the new version.
-4. Check the notes come out as the workflow will see them, and run the
+   - Leave out a heading that would be empty. Keep **Compatibility**,
+     **Privacy** and **Installing** always.
+3. **Bring the user guide up to date** (`docs/user-guide.md`). It's for
+   musicians, and the wiki is made from it in step 9.
+   - Change every installer name with a version (e.g.
+     `DAW Commit 0.1.0.pkg`) to the new version.
+   - For each **For musicians** line in the notes, find where the guide
+     covers it, and update it. If nothing covers it, add it:
+     - A new thing to do gets a section in **Part 2: How to**, with its
+       entry in the Contents list. Use the pattern the other sections use:
+       one sentence on when you'd do it, what you need before starting,
+       numbered steps with one action each, "You should see…" after the
+       key steps, "If…" next to the step where it can go wrong, and
+       "**You can now**…".
+     - A new button, menu item, label, setting, message or limit also goes
+       in **Part 3: Reference** (The window, Settings, Problems and
+       messages, Limits).
+     - A new idea gets a few lines in **Part 4: How it works**.
+     - Anything that can't be undone is flagged before the step.
+   - Check button, menu and message names against the UI's code
+     (`ui/src/lib/*.svelte`), word for word. If something can't be
+     checked, mark it `[CHECK: question]` and tell the user.
+   - A changed screen gets a new screenshot in the next step. Every
+     picture has alt text that says what it shows.
+   - Fixes that change what the guide says (a step that's no longer
+     needed, a message that's gone) are updated too. Remove anything the
+     release takes away.
+   - Keep the guide's words: version, branch, park, milestone, stage,
+     project check. Don't use "simply", "just", "easy" or "obviously".
+4. **Retake the screenshots the release changed** (`docs/images/`).
+   - **Find them:** list the files the release changed under `ui/src/`
+     (`git diff --stat <last>..HEAD -- ui/src`), and for each picture the
+     guide or README uses (`grep -o "images/[^)]*" docs/user-guide.md
+     README.md`), decide whether its screen changed: a button, a word, a
+     tab, a layout. Also check each picture's alt text still says what's on
+     screen. When unsure, retake it.
+   - **The window's screenshots** (every picture but `live-*.png`) are taken
+     from the built page in a headless browser, by a script you write in
+     the scratchpad (screenshot scripts aren't kept in the repo):
+     - Rebuild the page first (`cd ui && npm run build`).
+     - Make demo songs in the scratchpad: Live projects named like the
+       guide's (*Midnight Drive*, *Night Bus*), from the sets in
+       `upstream/r3v/testdata/live`, with a few versions, tags, tasks and a
+       branch saved with `dcm`, as each picture needs. Never use the
+       user's own songs.
+     - Run `dcm serve` with `DCM_CONFIG_DIR` and `R3V_AUTHOR=Sam` pointing
+       at the scratchpad, so it never touches the user's settings, Notion
+       key or project list. Stop it when done.
+     - Open the page with Playwright (`uv run --with playwright python …`)
+       as the plug-in shows it: `?view=plugin`, a 900 × 620 window at 2×
+       (so the files are 1800 × 1240, like the others), dark unless the
+       picture is of the light window. Stub what needs Live or the
+       internet (`/api/live`, the problem report, Notion) with made-up
+       data, never this computer's own.
+     - Mark what the reader should find with the same red box as the
+       other pictures (2 px, `#ff2e63`, rounded), and nothing else.
+     - Save over the old file under the same name, so links keep working,
+       then look at each new picture before using it.
+   - **Pictures of Live itself** (`live-*.png`) need Live on screen, so
+     they need computer use and the user's OK. Ask: "Open Live with a demo
+     song and retake <names>? You'd keep your hands off the mouse for a few
+     minutes." Without a yes, leave the old picture and put
+     `[Screenshot: what it should show]` under it.
+   - Each picture that couldn't be retaken gets a `[Screenshot: …]` note,
+     listed for the user at the end of this step.
+5. **Bring the README up to date** (`README.md`).
+   - **For musicians** at the top: what it does, the platforms (Mac
+     Apple Silicon or Intel, Windows), and the links to the guide's four
+     parts. Change it if the release changes any of these, or if the
+     guide's part headings change.
+   - **For developers**: add new `dcm` commands and options to **Use**,
+     and update what **The app** and **Inside Live** say the window has
+     (its tabs and ⋯ menu), and **Development** if building or testing
+     changed.
+   - Check every link in it to the guide still finds its heading
+     (`docs/user-guide.md#...`).
+6. **Bring `CLAUDE.md` up to date.** It's read at the start of every
+   Claude Code session in this repo, so a wrong command or rule there
+   misleads every later session. Read it against what the release changed:
+   - **Commands:** a new or renamed script, test marker, build step or
+     option (compare `scripts/`, `pyproject.toml`'s pytest markers,
+     `ui/package.json`'s scripts, and the CI workflows). Run any command
+     you change to check it works.
+   - **Architecture:** a new module or package in `src/dawcommit`, a new
+     part of the server, the page or the plug-in, or a change in how they
+     talk to each other.
+   - **Rules that aren't obvious:** a new compatibility rule, setting,
+     connection (keep the Privacy line in step with `docs/privacy.md`),
+     test helper, CI runner constraint or skill.
+   - Remove anything the release took away. Keep it short: only what a
+     reader can't quickly find in the code. If nothing changed, leave it.
+7. Check the notes, the guide and the README come out right, and run the
    checks:
 
    ```sh
    uv run python scripts/release_notes.py <version>
+   uv run python scripts/guide_wiki.py --check   # the guide's links and pictures
    uv run ruff check src tests scripts
    uv run mypy
    uv run pytest -n auto
    ```
 
-Show the user the diff (`git diff`) and the notes.
+Show the user the diff (`git diff --stat`, then the guide's, the README's
+and CLAUDE.md's changes in full), the retaken pictures, and the notes, and list any `[CHECK]` and
+`[Screenshot]` items left in the guide.
 
 ## 5. Release PR (ask first)
 
@@ -216,5 +317,36 @@ gh release edit v<version> --draft=false --latest
 gh release view v<version> --json url
 ```
 
-Report the release's URL, and what's left (e.g. delete the local
-`release/v<version>` branch if it's still there).
+Report the release's URL.
+
+## 9. Update the wiki (ask first)
+
+The wiki's user guide pages are made from `docs/user-guide.md`, as
+released (their pictures come from `docs/images` on main).
+
+```sh
+w=<scratchpad>/wiki-v<version>
+git clone -q https://github.com/creekynanerlings-ent/daw-commit.wiki.git "$w"
+git switch main && git pull --ff-only
+uv run python scripts/guide_wiki.py "$w"   # says what it added, changed and removed
+git -C "$w" status --short && git -C "$w" diff --stat
+```
+
+- Nothing changed? Say so and skip the push.
+- The script makes only the user guide's pages and the sidebar's
+  "For musicians" list. Look for other pages (Home, FAQ, the developer
+  pages) that link to a page it removed:
+  `grep -l "](<removed page>" "$w"/*.md`, and fix them by hand.
+- Show the user the list of added, changed and removed pages.
+
+Ask: "Push the updated wiki pages to GitHub? The wiki is public."
+
+```sh
+git -C "$w" add -A
+git -C "$w" commit -m "User guide for <version>"   # plus this session's attribution lines
+git -C "$w" push
+```
+
+Report the wiki's URL (https://github.com/creekynanerlings-ent/daw-commit/wiki),
+and what's left (e.g. delete the local `release/v<version>` branch if it's
+still there).

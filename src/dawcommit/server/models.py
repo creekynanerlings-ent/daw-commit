@@ -34,6 +34,7 @@ class Settings(Body):
     """PUT /api/settings: the window's settings for this computer."""
 
     appearance: Literal["dark", "light", "system"] | None = None
+    check_updates: bool | None = None
 
 
 class AddProject(Body):
@@ -47,6 +48,12 @@ class RemoveProject(Body):
     """POST /api/projects/remove: a folder to take off the list."""
 
     path: str = required()
+
+
+class OpenLink(Body):
+    """POST /api/open-link: one of the project's own pages on GitHub, by name."""
+
+    name: Literal["guide", "issue", "privacy", "release"] = required()
 
 
 class OpenApp(Body):

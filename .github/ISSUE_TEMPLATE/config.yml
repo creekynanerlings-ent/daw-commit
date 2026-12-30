@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/creekynanerlings-ent/daw-commit/blob/main/docs/user-guide.md
+    about: Step-by-step help, and Problems and fixes.
+  - name: Report a security problem
+    url: https://github.com/creekynanerlings-ent/daw-commit/security/policy
+    about: Please don't open a public issue for security problems.

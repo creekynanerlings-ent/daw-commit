@@ -38,7 +38,7 @@ describe('accessibility', () => {
     app.branches = [{ key: 'main', name: 'main', head: id('b'), current: true }, { key: 'idea', name: 'idea', head: id('c'), current: false }]
     app.tasks = [{ id: 't-1', text: 'vocals', done: false, stage: 'Recording' }, { id: 't-2', text: 'mix', done: true }]
     render(ProjectMain)
-    for (const tab of ['Tasks', 'Changes', 'History', 'Branches']) {
+    for (const tab of ['Tasks', 'Changes', 'Branches', 'History']) {
       await fireEvent.click(screen.getByRole('tab', { name: new RegExp(tab) }))
       expect(await problems(), tab).toEqual([])
     }

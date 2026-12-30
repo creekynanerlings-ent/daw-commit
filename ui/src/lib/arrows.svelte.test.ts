@@ -27,7 +27,7 @@ describe('the project tabs', () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     render(ProjectMain)
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map(t => t.textContent?.replace(/\d.*/, '').trim())).toEqual(['Tasks', 'Changes', 'History', 'Branches'])
+    expect(tabs.map(t => t.textContent?.replace(/\d.*/, '').trim())).toEqual(['Tasks', 'Changes', 'Branches', 'History'])
     expect(tabs.map(t => t.tabIndex)).toEqual([-1, 0, -1, -1]) // (it opens on Changes: nothing to do yet)
     const panel = screen.getByRole('tabpanel')
     expect(panel.getAttribute('aria-labelledby')).toBe(tabs[1].id)
@@ -41,10 +41,11 @@ describe('the project tabs', () => {
     tabs[1].focus()
     await fireEvent.keyDown(tabs[1], { key: 'ArrowRight' })
     expect(tabs[2].getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tabpanel').id).toBe('panel-branches')
     expect(document.activeElement).toBe(tabs[2])
     await fireEvent.keyDown(tabs[2], { key: 'End' })
     expect(tabs[3].getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tabpanel').id).toBe('panel-branches')
+    expect(screen.getByRole('tabpanel').id).toBe('panel-history')
     await fireEvent.keyDown(tabs[3], { key: 'Home' })
     expect(screen.getByRole('tabpanel').id).toBe('panel-tasks')
   })
@@ -66,6 +67,58 @@ describe('the project tabs', () => {
     app.project = ''
   })
 
+  it('link Changes to Branches and Branches to History, moving focus into the tab they open', async () => {
+    vi.spyOn(api, 'tags').mockResolvedValue({ tags: [], suggested: [] })
+    vi.spyOn(api, 'diff').mockResolvedValue([] as never)
+    const latest = { id: 'b'.repeat(40), parents: ['a'.repeat(40)], message: 'louder chorus take', time: new Date().toISOString(), author: 'sam' }
+    app.project = '/p'
+    app.status = { project: 'Song', branch: 'main', version: 'a'.repeat(40), on_older_version: false, changes: [] } as unknown as Status
+    app.versions = [{ id: 'a'.repeat(40), parents: [], message: 'first', time: new Date().toISOString(), author: 'sam' }] as never
+    app.allVersions = [latest, ...app.versions] as never
+    app.branches = [{ key: 'main', name: 'main', head: 'a'.repeat(40), current: true },
+      { key: 'idea', name: 'idea', head: latest.id, current: false, latest }] as never
+    render(ProjectMain)
+    expect(screen.getByText(/Saving on/).textContent).toMatch(/Saving on main/)
+    await fireEvent.click(screen.getByRole('button', { name: /Switch….*opens Branches/ }))
+    await new Promise(r => setTimeout(r, 0))
+    expect(screen.getByRole('tab', { name: /Branches/ }).getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement?.id).toBe('panel-branches')
+    await fireEvent.click(screen.getByRole('button', { name: /See its versions on idea/ }))
+    await new Promise(r => setTimeout(r, 0))
+    expect(screen.getByRole('tabpanel').id).toBe('panel-history')
+    expect(document.activeElement?.id).toBe('panel-history')
+    expect(await screen.findByRole('heading', { name: 'louder chorus take' })).toBeTruthy()
+    app.versions = []; app.allVersions = []; app.branches = []; app.project = ''
+  })
+
+  it('keep each tab as you left it: a filter, a search, and its scroll position', async () => {
+    vi.spyOn(api, 'tags').mockResolvedValue({ tags: [], suggested: [] })
+    vi.spyOn(api, 'history').mockResolvedValue({ versions: [], unsummarized: 0 } as never)
+    app.project = '/p'
+    app.tasks = [{ id: 't-1', text: 'vocals', done: false, stage: 'Recording' }, { id: 't-2', text: 'kick', done: false, stage: 'Mixing' }]
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    const at = new Date().toISOString()
+    app.versions = [{ id: 'b'.repeat(40), parents: ['a'.repeat(40)], message: 'chorus', time: at, author: 'sam' },
+      { id: 'a'.repeat(40), parents: [], message: 'first', time: at, author: 'sam' }] as never
+    const main = document.createElement('main')
+    document.body.appendChild(main)
+    render(ProjectMain, { target: main })
+    const tab = (n: RegExp) => screen.getByRole('tab', { name: n })
+    await fireEvent.click(tab(/Tasks/))
+    await fireEvent.click(screen.getByRole('radio', { name: /Mixing/ }))
+    main.scrollTop = 40 // (jsdom keeps what's set)
+    await fireEvent.click(tab(/History/))
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'chorus' } })
+    expect(main.scrollTop).toBe(0)
+    await fireEvent.click(tab(/Tasks/))
+    expect(main.scrollTop).toBe(40)
+    expect(screen.getByRole('radio', { name: /Mixing/ }).getAttribute('aria-checked')).toBe('true') // (still filtered to Mixing)
+    await fireEvent.click(tab(/History/))
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('chorus')
+    main.remove()
+    app.tasks = []; app.versions = []; app.project = ''
+  })
+
   it('keep Project check, Export, Notion, Refresh and Appearance in one menu', async () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     render(ProjectMain)
@@ -74,7 +127,7 @@ describe('the project tabs', () => {
     await fireEvent.keyDown(more, { key: 'ArrowDown' })
     await new Promise(r => setTimeout(r, 0))
     const items = [...screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^=menuitem]')]
-    expect(items.map(i => i.textContent?.replace('●', '').trim())).toEqual(['Project check', 'Export…', 'Notion…', 'Milestones…', 'Stages…', 'Refresh', 'Dark', 'Light', 'Match my computer'])
+    expect(items.map(i => i.textContent?.replace('●', '').trim())).toEqual(['Project check', 'Export…', 'Notion…', 'Milestones…', 'Stages…', 'Refresh', 'About and help…', 'Dark', 'Light', 'Match my computer'])
     expect(document.activeElement).toBe(items[0])
     expect(screen.getByRole('menuitemradio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true')
     await fireEvent.keyDown(items[0], { key: 'Escape' })
@@ -103,7 +156,7 @@ describe('the project tabs', () => {
   })
 
   it('change the window’s appearance and keep it for the computer', async () => {
-    const save = vi.spyOn(api, 'saveSettings').mockResolvedValue({ appearance: 'light', milestones: [], stages: [] })
+    const save = vi.spyOn(api, 'saveSettings').mockResolvedValue({ appearance: 'light', milestones: [], stages: [], check_updates: false })
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     render(ProjectMain)
     await fireEvent.click(screen.getByRole('button', { name: 'More' }))
