@@ -2,6 +2,53 @@
 
 Newest first.
 
+## 0.3.0 - 2026-12-30
+
+This release adds a to-do list for each song, milestones and notes, ways to find any version again, and an optional link to Notion. It also brings a new window and a user guide rewritten for musicians.
+
+### For musicians
+- **A Tasks tab for each song:** a to-do list that's the same on every branch and version, so going back or switching never hides a task. Give a task a stage (Recording, Mixing…), tick it off with Undo, and put tasks in order. What you type in **What to try next?** when you save a version is added here.
+- **Milestones and notes:** tag the versions that matter (Demo, Mix, Master…), see only those with **Milestones only**, and write a note on any version. Make the lists of milestones and stages your own, in any colour, under **⋯ → Milestones…** and **Stages…**.
+- **Find any version again:** search History for words in your notes, tags and tasks, and for the names of tracks, devices and samples. Pick dates, star the versions you like, and hide the ones you don't (nothing is deleted).
+- **Bring back one file:** restore a lost take or a sample from an older version, while the rest of the song stays as it is.
+- **Changes in plain words:** what changed reads the way Live says it, like "Bass (MIDI track): Volume 0 dB → −6 dB", and each version gets a one-line summary.
+- **Notion (optional):** connect with one click and keep each song's tasks in step with your Notion workspace. DAW Commit can make the **Music Projects** template for you, add a comment for each version you save, and move the song's card when you tag a milestone. Nothing is sent to Notion until you connect.
+- **Export:** save a song's versions, tags, notes and tasks for a spreadsheet or a notes app. You can also tell another app (Zapier, Discord, a script) when you save a version or tick off a task.
+- **A new window:** tabs in the order Tasks, Changes, Branches, History, with links between them. Each tab keeps its place, and the window can be dark, light or match your computer (**⋯ → Appearance**).
+- **About and help:** **⋯ → About and help…** shows the version, links to the user guide, and makes a problem report to copy into a bug report. Tick **Tell me when a new version is out** to hear about updates.
+- **A new user guide:** a ten-minute tutorial to start, then one section for each thing you'll want to do, a reference, and how it works.
+- **Fixed:** after an update, the plug-in no longer keeps talking to the old engine, so the window opens quickly and Project check works. Discard now has Undo instead of asking first, and a switch that stopped halfway is finished or put back.
+
+### Added
+- `dcm task`, `dcm tag`, `dcm note`, `dcm star`, `dcm hide`, `dcm restore`, `dcm milestones`, `dcm stages`, `dcm summaries`, `dcm data`, `dcm action` and `dcm notion`. `dcm log` gets `--search`, `--since`, `--until`, `--tag`, `--starred` and `--file`.
+- Notion sync through Notion's MCP sign-in (or a personal access token), with the Music Projects template and your own templates.
+- The song's data in one published format (`docs/data-format.md`), for exports and actions.
+- `docs/privacy.md`, a bug report template, `SECURITY.md`, and `scripts/guide_wiki.py` (the wiki's guide pages are made from the user guide).
+
+### Changed
+- Tags, notes, stars and tasks are kept beside the history. Adding or changing one never changes a version.
+- To-dos on versions move into the song's tasks the first time you open the song.
+- The window's text sizes follow the system's text size, its colours meet WCAG AA in both themes, and every dialog works from the keyboard.
+
+### Fixed
+- After an update, the engine stops once its program is replaced, so the plug-in starts the new one.
+- The Notion key is kept in a private file, so there's no keychain password prompt after an update.
+- Crash safety: files are synced before they're renamed, and a switch stopped by a crash is finished or undone.
+- In Notion: a task or comment whose answer was lost isn't made twice, a task removed here no longer comes back, and a stage Notion refuses no longer holds back the others.
+
+### Compatibility
+- Reads and writes R3V 0.3.0 projects and versions (unchanged). Tags, notes, stars and tasks are DAW Commit's own, kept beside R3V's files.
+
+### Privacy
+- New, and off until you turn it on: **Notion** (the song's tasks, version titles and summaries, and the song's status if you ask, sent only to Notion), **actions** (only to the addresses you add), and the **new-version check** (asks GitHub once a day, saying nothing about you or your songs). The problem report is never sent: you copy it yourself. See `docs/privacy.md`.
+
+### Installing
+Download **DAW Commit 0.3.0.pkg** (Mac, Apple Silicon or Intel, macOS 11 or later) or **DAW Commit 0.3.0 Setup.exe** (Windows) below, quit Live, and run it. It replaces 0.2.0 if you have it, and your versions stay as they are. The installers aren't signed yet:
+- Mac: if it "can't be opened", click Done, then go to System Settings > Privacy & Security and click **Open Anyway** next to DAW Commit.
+- Windows: if it says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+Then in Live, open Settings > Plug-Ins and click **Rescan**.
+
 ## 0.2.0 - 2026-12-23
 
 DAW Commit now runs on Intel Macs too, and this release makes it safer to use and more careful with your project.
