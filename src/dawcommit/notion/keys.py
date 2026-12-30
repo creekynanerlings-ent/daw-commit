@@ -1,9 +1,17 @@
-"""The Notion connection's keys, in the system's keychain (Keychain on a
-Mac, Credential Manager on Windows): never in a project, a file of ours or
-a log. One connection per computer user, kept under "DAW Commit" /
-"notion". An engine run with its own settings folder (DCM_CONFIG_DIR: tests,
-a second copy while developing) keeps its own entry instead, so it never
-reads the real one (which would make the system ask for the password).
+"""The Notion connection's keys, in one private file in the app's settings
+folder (``notion-key.json``, beside projects.json): readable by this
+computer user only, never in a project, a song, an export or a log.
+
+Not the system keychain: the plug-in isn't signed, so macOS would ask for
+the password after every update (it ties a keychain entry to the exact
+build that made it). A file needs no such prompt; the trade-off is that a
+program running as you could read it, as it could read your other settings.
+
+The file is written whole (to a temp file, then put in place), so another
+engine reading it at the same time sees the old key or the new one, never
+half of one. An engine with its own settings folder (DCM_CONFIG_DIR: tests,
+a second copy while developing) has its own file, so it never reads the
+real one.
 
 The connection: ``kind`` (mcp or token), ``workspace`` (its name, to show),
 and for mcp the ``client_id``, ``access_token``, ``refresh_token``,
@@ -13,53 +21,59 @@ and ``connected_at``; for a token, ``token``.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
+import stat
+import sys
 
-SERVICE = "DAW Commit"
-
-
-def _name() -> str:
-    """The keychain entry's name: "notion", or one of its own for an engine
-    with its own settings folder."""
-    own = os.environ.get("DCM_CONFIG_DIR", "")
-    if not own:
-        return "notion"
-    return "notion-" + hashlib.sha256(os.path.realpath(own).encode()).hexdigest()[:12]
+FILE = "notion-key.json"
 
 
-def _kr():
-    import keyring  # (loaded only when Notion is used)
+def path() -> str:
+    """Where the keys are kept."""
+    from ..server.registry import config_dir
 
-    return keyring
+    return os.path.join(config_dir(), FILE)
+
+
+def _private(p: str) -> None:
+    """Makes the file readable and writable by its owner only (a Mac or
+    Linux; on Windows the settings folder is the user's own already)."""
+    if sys.platform == "win32":
+        return
+    try:
+        if stat.S_IMODE(os.stat(p).st_mode) & 0o077:
+            os.chmod(p, 0o600)
+    except OSError:
+        pass
 
 
 def load() -> dict | None:
-    """The connection, or None when not connected (or the keychain can't be read)."""
+    """The connection, or None when not connected (or the file can't be read)."""
+    p = path()
     try:
-        raw = _kr().get_password(SERVICE, _name())
-    except Exception:  # noqa: BLE001  (no keychain: not connected)
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
         return None
-    if not raw:
-        return None
-    try:
-        data = json.loads(raw)
-    except ValueError:
-        return None
+    _private(p)  # (if something loosened it)
     return data if isinstance(data, dict) and data.get("kind") in ("mcp", "token") else None
 
 
 def save(conn: dict) -> None:
-    """Keeps the connection in the keychain (replacing what was there)."""
-    _kr().set_password(SERVICE, _name(), json.dumps(conn))
+    """Keeps the connection (replacing what was there), private to this user."""
+    from ..store.store import write_atomic
+
+    p = path()
+    write_atomic(p, (json.dumps(conn, indent=1) + "\n").encode())  # (its temp file is made owner-only)
+    _private(p)
 
 
 def clear() -> None:
     """Forgets the connection."""
     try:
-        _kr().delete_password(SERVICE, _name())
-    except Exception:  # noqa: BLE001  (nothing there)
+        os.remove(path())
+    except FileNotFoundError:
         pass
 
 

@@ -197,7 +197,7 @@ class Action(ProjectBody):
 
 
 class NotionToken(BaseModel):
-    """POST /api/notion/token: Advanced, a personal access token (never logged or kept but in the keychain)."""
+    """POST /api/notion/token: Advanced, a personal access token (never logged; kept only in the private key file)."""
 
     token: str
 

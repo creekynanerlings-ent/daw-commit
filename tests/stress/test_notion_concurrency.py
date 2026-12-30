@@ -11,14 +11,12 @@ import subprocess
 import sys
 import time
 
-import keyring
 import pytest
 
 from dawcommit.platform import livecheck
 
 from ..unit.notion.conftest import allow
 from ..unit.notion.fake import Fake
-from .filekeyring import FileKeyring
 from .notion import agree, linked, sync
 from .project import must
 
@@ -28,12 +26,9 @@ ENGINE = "import sys; from dawcommit.cli.main import main; sys.exit(main(sys.arg
 
 @pytest.fixture
 def shared(tmp_path, monkeypatch):
-    """The fake Notion, connected, with a keychain the engines' processes share."""
-    monkeypatch.setenv("DCM_TEST_KEYRING", str(tmp_path / "keychain.json"))
+    """The fake Notion, connected; the engines' processes share its key file (the same settings folder)."""
     monkeypatch.setenv("R3V_AUTHOR", "sam")
     monkeypatch.setattr(livecheck, "open_set", lambda root: "")
-    old = keyring.get_keyring()
-    keyring.set_keyring(FileKeyring())
     f = Fake()
     monkeypatch.setenv("DCM_NOTION_MCP", f.url)
     from dawcommit.notion import oauth
@@ -42,12 +37,10 @@ def shared(tmp_path, monkeypatch):
     oauth.finish(pending, allow(url))
     yield f
     f.close()
-    keyring.set_keyring(old)
 
 
 def _engines(n: int, *args: str) -> list[subprocess.Popen]:
-    env = {**os.environ, "PYTHON_KEYRING_BACKEND": "tests.stress.filekeyring.FileKeyring",
-           "PYTHONPATH": ROOT + os.pathsep + os.environ.get("PYTHONPATH", "")}
+    env = {**os.environ, "PYTHONPATH": ROOT + os.pathsep + os.environ.get("PYTHONPATH", "")}
     return [subprocess.Popen([sys.executable, "-c", ENGINE, *args, "--json"], cwd=ROOT, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(n)]
 

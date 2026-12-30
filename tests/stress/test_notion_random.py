@@ -12,7 +12,6 @@ import os
 import shutil
 import tempfile
 
-import keyring
 from hypothesis import HealthCheck, settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, precondition, rule
@@ -20,7 +19,7 @@ from hypothesis.stateful import RuleBasedStateMachine, precondition, rule
 from dawcommit.platform import livecheck
 
 from ..conftest import LIVE
-from ..unit.notion.conftest import MemoryKeyring, allow
+from ..unit.notion.conftest import allow
 from ..unit.notion.fake import Fake
 from .notion import agree, linked, rows, sync, tasks
 from .project import must
@@ -35,8 +34,6 @@ class BothSides(RuleBasedStateMachine):
         self.env = {k: os.environ.get(k) for k in ("DCM_NOTION_MCP", "R3V_AUTHOR", "DCM_CONFIG_DIR")}
         os.environ["DCM_CONFIG_DIR"] = os.path.join(self.tmp, "config")
         os.environ["R3V_AUTHOR"] = "sam"
-        self.kr = keyring.get_keyring()
-        keyring.set_keyring(MemoryKeyring())
         self.open_set = livecheck.open_set
         livecheck.open_set = lambda root: ""  # type: ignore[assignment]
         self.fake = Fake()
@@ -57,7 +54,6 @@ class BothSides(RuleBasedStateMachine):
 
     def teardown(self) -> None:
         self.fake.close()
-        keyring.set_keyring(self.kr)
         livecheck.open_set = self.open_set  # type: ignore[assignment]
         for k, v in self.env.items():
             if v is None:

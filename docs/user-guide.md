@@ -580,8 +580,9 @@ to Notion until you connect.
 **What goes to Notion:** only the song's tasks, the version titles and
 summaries you save (as comments), and, if you turn it on, the song's
 status. Never your sets, samples or audio. The key Notion gives DAW Commit
-is kept in your computer's keychain, not in the song, so sharing a song
-never shares your Notion. **Disconnect Notion** (under Advanced) takes the
+is kept in a private file in DAW Commit's settings on your computer (only
+your user can read it), not in the song, so sharing a song never shares
+your Notion. **Disconnect Notion** (under Advanced) takes the
 key back from Notion.
 
 ### Make your own Notion template

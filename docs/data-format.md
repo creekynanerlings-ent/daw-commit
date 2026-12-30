@@ -162,7 +162,8 @@ call, with its fields, at `/api/docs`.
 Linking a song to Notion (optional) keeps two files in the project's
 `.r3v` folder, neither shared with R3V: `notion.json` (which page and
 databases, and the song's choices) and `notion-queue.json` (changes waiting
-to go). Keys are never in either: they're in the system keychain. Templates
+to go). Keys are never in either: they're in `notion-key.json` in DAW
+Commit's settings folder, readable by your computer user only. Templates
 of your own are JSON files in DAW Commit's settings folder
 (`notion-profiles/`): names of databases and properties only. The Music
 Projects template is described in `src/dawcommit/notion/template.py`.

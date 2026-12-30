@@ -28,9 +28,8 @@ def _prepare(fake, root: str, action: str) -> dict:
     for f in ("notion-template.json", "settings.json"):  # (where Music Projects was, and the lists)
         if os.path.exists(os.path.join(os.environ["DCM_CONFIG_DIR"], f)):
             os.remove(os.path.join(os.environ["DCM_CONFIG_DIR"], f))
-    from dawcommit.notion import keys
 
-    if keys.load() is None:
+    if not _key_works(fake):
         _connect()
     must(root, "init")
     song = linked(fake, root)
@@ -53,6 +52,15 @@ def _prepare(fake, root: str, action: str) -> dict:
     return song
 
 
+def _key_works(fake) -> bool:
+    """The kept key is one Notion still takes (a disconnect stopped part-way
+    may have taken it back from Notion and not yet forgotten it here)."""
+    from dawcommit.notion import keys
+
+    conn = keys.load()
+    return bool(conn) and conn.get("refresh_token") not in fake.revoked
+
+
 def _connect() -> None:
     from dawcommit.notion import oauth
 
@@ -70,7 +78,11 @@ def _after(fake, root: str, song: dict, where: str) -> None:
         r = Repo.open(root)
         r.tasks()
         nsync.queue_of(r)
-        if keys.load() is None:  # (disconnected, or part-way: connect again)
+        if keys.load() is None:  # (disconnected: connect again)
+            _connect()
+        elif not _key_works(fake):  # (disconnecting stopped after Notion took the key back: it says so, then connect again)
+            code, res = sync(root)
+            assert res["result"].get("error", {}).get("code") == "notion_signed_out", res
             _connect()
         if not nsync.link_of(Repo.open(root)):  # (linking stopped before it was kept: link again)
             must(root, "notion", "link", song["page"])
