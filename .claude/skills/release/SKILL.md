@@ -15,8 +15,8 @@ the version's `CHANGELOG.md` section. Nothing is public until step 8.
 ## Rules
 
 - **Ask before every outward step**, each on its own: pushing the release
-  branch and opening the PR (5), merging it (5), pushing the tag (6), and
-  publishing (8). A yes covers that step only. Ask in a paragraph of its own
+  branch and opening the PR (5), merging it (5), pushing the tag (6),
+  publishing (8), and pushing the wiki (9). A yes covers that step only. Ask in a paragraph of its own
   that names the action and its target, e.g. "Push the tag v0.2.0 to GitHub?
   That starts the release build."
 - The version is written in **one place**: `__version__` in
@@ -40,7 +40,12 @@ git rev-parse HEAD origin/main    # must be the same commit
 gh auth status
 gh run list --commit "$(git rev-parse HEAD)" --workflow ci --json conclusion,status,url
 time uv run pytest -m release -n auto   # the slow stress tests: left out of CI, run before every release
+uv run python scripts/guide_wiki.py --check   # the user guide's links and pictures, for the wiki (step 9)
 ```
+
+If the guide check fails, the wiki couldn't be made after publishing: fix
+`docs/user-guide.md` first (a link to a heading that isn't there, a missing
+picture, a picture without alt text).
 
 The slow stress tests (marked `release`: a big song and a big Notion) run
 only before a release: here, and again in the release workflow before it
@@ -221,5 +226,36 @@ gh release edit v<version> --draft=false --latest
 gh release view v<version> --json url
 ```
 
-Report the release's URL, and what's left (e.g. delete the local
-`release/v<version>` branch if it's still there).
+Report the release's URL.
+
+## 9. Update the wiki (ask first)
+
+The wiki's user guide pages are made from `docs/user-guide.md`, as
+released (their pictures come from `docs/images` on main).
+
+```sh
+w=<scratchpad>/wiki-v<version>
+git clone -q https://github.com/creekynanerlings-ent/daw-commit.wiki.git "$w"
+git switch main && git pull --ff-only
+uv run python scripts/guide_wiki.py "$w"   # says what it added, changed and removed
+git -C "$w" status --short && git -C "$w" diff --stat
+```
+
+- Nothing changed? Say so and skip the push.
+- The script makes only the user guide's pages and the sidebar's
+  "For musicians" list. Look for other pages (Home, FAQ, the developer
+  pages) that link to a page it removed:
+  `grep -l "](<removed page>" "$w"/*.md`, and fix them by hand.
+- Show the user the list of added, changed and removed pages.
+
+Ask: "Push the updated wiki pages to GitHub? The wiki is public."
+
+```sh
+git -C "$w" add -A
+git -C "$w" commit -m "User guide for <version>"   # plus this session's attribution lines
+git -C "$w" push
+```
+
+Report the wiki's URL (https://github.com/creekynanerlings-ent/daw-commit/wiki),
+and what's left (e.g. delete the local `release/v<version>` branch if it's
+still there).
