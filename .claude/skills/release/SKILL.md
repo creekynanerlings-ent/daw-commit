@@ -1,13 +1,13 @@
 ---
 name: release
-description: Cuts a DAW Commit release end to end - checks main is green, suggests the next version from the commits, bumps it, writes CHANGELOG.md with release notes musicians can read, brings the user guide and README up to date, opens and lands a release PR, tags it, waits for the release workflow to build the macOS and Windows installers into a draft GitHub Release, publishes it, and updates the wiki from the guide. Use when the user asks to release, cut or ship a version, publish installers, or bump the version for a release.
+description: Cuts a DAW Commit release end to end - checks main is green, suggests the next version from the commits, bumps it, writes CHANGELOG.md with release notes musicians can read, brings the user guide, README and CLAUDE.md up to date, opens and lands a release PR, tags it, waits for the release workflow to build the macOS and Windows installers into a draft GitHub Release, publishes it, and updates the wiki from the guide. Use when the user asks to release, cut or ship a version, publish installers, or bump the version for a release.
 disable-model-invocation: true
 ---
 
 # Release DAW Commit
 
-A release is: a version number, notes in `CHANGELOG.md`, the user guide and
-README brought up to date, a tag `v<version>` on `main`, a GitHub Release
+A release is: a version number, notes in `CHANGELOG.md`, the user guide,
+README and `CLAUDE.md` brought up to date, a tag `v<version>` on `main`, a GitHub Release
 with the two installers, and the wiki made again from the guide. Pushing the tag
 runs `.github/workflows/release.yml`, which builds the installers (through
 `installers.yml`, the same build CI runs) and makes a **draft** release from
@@ -193,7 +193,22 @@ git switch -c release/v<version>
      changed.
    - Check every link in it to the guide still finds its heading
      (`docs/user-guide.md#...`).
-5. Check the notes, the guide and the README come out right, and run the
+5. **Bring `CLAUDE.md` up to date.** It's read at the start of every
+   Claude Code session in this repo, so a wrong command or rule there
+   misleads every later session. Read it against what the release changed:
+   - **Commands:** a new or renamed script, test marker, build step or
+     option (compare `scripts/`, `pyproject.toml`'s pytest markers,
+     `ui/package.json`'s scripts, and the CI workflows). Run any command
+     you change to check it works.
+   - **Architecture:** a new module or package in `src/dawcommit`, a new
+     part of the server, the page or the plug-in, or a change in how they
+     talk to each other.
+   - **Rules that aren't obvious:** a new compatibility rule, setting,
+     connection (keep the Privacy line in step with `docs/privacy.md`),
+     test helper, CI runner constraint or skill.
+   - Remove anything the release took away. Keep it short: only what a
+     reader can't quickly find in the code. If nothing changed, leave it.
+6. Check the notes, the guide and the README come out right, and run the
    checks:
 
    ```sh
@@ -204,8 +219,8 @@ git switch -c release/v<version>
    uv run pytest -n auto
    ```
 
-Show the user the diff (`git diff --stat`, then the guide's and the
-README's changes in full) and the notes, and list any `[CHECK]` and
+Show the user the diff (`git diff --stat`, then the guide's, the README's
+and CLAUDE.md's changes in full) and the notes, and list any `[CHECK]` and
 `[Screenshot]` items left in the guide.
 
 ## 5. Release PR (ask first)
