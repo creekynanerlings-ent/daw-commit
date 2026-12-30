@@ -43,7 +43,8 @@ def test_parse_tree_rejects_bad_input():
         parse_tree(hash_of("other"), good)
     for bad in ("f abc 1 x\n", f"f {hash_of('x')} -1 x\n", f"d {hash_of('x')} a/b\n",
                 f"q {hash_of('x')} x\n", f"f {hash_of('x')} 1 x", f"f {hash_of('x')} 1x x\n",
-                f"d {hash_of('x')} \n"):
+                f"d {hash_of('x')} \n", f"f {hash_of('x')} 1 ..\n", f"d {hash_of('x')} ..\n",
+                f"f {hash_of('x')} 1 .\n", f"f {hash_of('x')} 1 a\0b\n"):
         with pytest.raises(ValueError):
             parse_tree(hash_of(bad), bad.encode())
 
@@ -70,7 +71,8 @@ def test_go_trees(formats):
     assert flatten(root, getter(trees)) == sorted(files, key=lambda f: f.path.encode())
 
 
-name = st.text(st.characters(blacklist_characters="/\n\r", blacklist_categories=("Cs",)), min_size=1, max_size=8)
+name = st.text(st.characters(blacklist_characters="/\n\r\0", blacklist_categories=("Cs",)), min_size=1, max_size=8).filter(
+    lambda n: n not in (".", ".."))  # (no tree has those: parse_tree refuses them)
 
 
 @settings(max_examples=200, deadline=None)
