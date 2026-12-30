@@ -11,6 +11,8 @@ jobs:
     # The tag names the version the code says, and the changelog has notes
     # for it: else no release.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - name: the tag is the version in src/dawcommit/__init__.py
@@ -28,6 +30,8 @@ jobs:
     # left out of every other run, so they run here, before the installers.
     needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:

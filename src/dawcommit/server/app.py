@@ -816,8 +816,13 @@ def create_app(api: API) -> FastAPI:
             oauth.finish(pending, dict(request.query_params))
             ws = connected_workspace()
             title, say = "Notion is connected", f"DAW Commit is connected to {ws or 'your Notion workspace'}."
-        except R3VError as e:
-            title, say = "Notion wasn't connected", str(e)
+        except R3VError as e:  # (a fixed sentence for each kind; what Notion said goes to the log only)
+            log.warning("Connect with Notion: %s", e)
+            title = "Notion wasn't connected"
+            say = {"refused": "You clicked Cancel, or this sign-in ran out or wasn't DAW Commit's.",
+                   "answer": "Notion answered something unexpected.",
+                   "offline": "Notion couldn't be reached: are you online?"}.get(getattr(e, "kind", ""), "")
+            say = (say + " " if say else "") + "Click Connect with Notion again in DAW Commit."
         import html
 
         body = (f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title>"

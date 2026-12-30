@@ -26,7 +26,7 @@ def test_connect_from_the_window_then_link(fake, server, new_project, monkeypatc
     status, page = c.get("/notion/callback", **back)
     assert status == 200 and b"connected to Sam&#x27;s Studio" in page
     status, page = c.get("/notion/callback", **back)  # (used once)
-    assert b"isn&#x27;t current" in page
+    assert b"ran out" in page and b"Connect with Notion again" in page
     status, r = c.get("/api/notion")
     assert r["result"]["connection"]["workspace"] == "Sam's Studio" and "token" not in str(r)
     songs, tasks = music_projects(fake.store)

@@ -373,16 +373,15 @@ class Fake:
         if name == "notion-update-data-source":
             d = s.sources[a["data_source_id"]]
             for st in a["statements"].split(";"):
-                alter = re.fullmatch(r'\s*ALTER COLUMN "([^"]+)" SET (SELECT\(.*\))\s*', st)
-                if alter:  # (as the real one: the options listed are all it keeps)
-                    name = alter.group(1)
+                st = st.strip()
+                if st.startswith('ALTER COLUMN "') and '" SET SELECT(' in st:  # (the options listed are all it keeps)
+                    name, _, sel = st[len('ALTER COLUMN "'):].partition('" SET ')
                     assert d["props"][name]["type"] == "select", name
-                    self.altered.append(st.strip())
-                    d["props"][name] = {**parse_ddl(f'("{name}" {alter.group(2)})')[name]}
+                    self.altered.append(st)
+                    d["props"][name] = {**parse_ddl(f'("{name}" {sel})')[name]}
                     continue
-                m = re.fullmatch(r'\s*ADD COLUMN (.+)', st)
-                assert m, st
-                d["props"].update(parse_ddl("(" + m.group(1) + ")"))
+                assert st.startswith("ADD COLUMN "), st
+                d["props"].update(parse_ddl("(" + st[len("ADD COLUMN "):] + ")"))
             return "Updated data source"
         if name == "notion-create-view":
             ds = a["data_source_id"][len("collection://"):]
