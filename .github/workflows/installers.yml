@@ -58,7 +58,9 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then zip=pluginval_macOS.zip; exe=pluginval.app/Contents/MacOS/pluginval
           else zip=pluginval_Windows.zip; exe=pluginval.exe; fi
           curl -fsSL -o "$RUNNER_TEMP/pluginval/$zip" "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL/$zip"
-          unzip -q -o "$RUNNER_TEMP/pluginval/$zip" -d "$RUNNER_TEMP/pluginval"
+          # Windows' Git Bash has no unzip; on a Mac, unzip keeps the app's links and modes.
+          if [ "$RUNNER_OS" = macOS ]; then unzip -q -o "$RUNNER_TEMP/pluginval/$zip" -d "$RUNNER_TEMP/pluginval"
+          else 7z x -y -o"$RUNNER_TEMP/pluginval" "$RUNNER_TEMP/pluginval/$zip" > /dev/null; fi
           "$RUNNER_TEMP/pluginval/$exe" --strictness-level 10 --skip-gui-tests --timeout-ms 300000 \
             --validate "$PWD/build/plugin/VST3/Release/DAW Commit.vst3"
       - name: installer (macOS)
