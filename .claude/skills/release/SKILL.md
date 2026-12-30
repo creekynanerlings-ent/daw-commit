@@ -1,13 +1,14 @@
 ---
 name: release
-description: Cuts a DAW Commit release end to end - checks main is green, suggests the next version from the commits, bumps it, writes CHANGELOG.md with release notes musicians can read, opens and lands a release PR, tags it, waits for the release workflow to build the macOS and Windows installers into a draft GitHub Release, and publishes it. Use when the user asks to release, cut or ship a version, publish installers, or bump the version for a release.
+description: Cuts a DAW Commit release end to end - checks main is green, suggests the next version from the commits, bumps it, writes CHANGELOG.md with release notes musicians can read, brings the user guide and README up to date, opens and lands a release PR, tags it, waits for the release workflow to build the macOS and Windows installers into a draft GitHub Release, publishes it, and updates the wiki from the guide. Use when the user asks to release, cut or ship a version, publish installers, or bump the version for a release.
 disable-model-invocation: true
 ---
 
 # Release DAW Commit
 
-A release is: a version number, notes in `CHANGELOG.md`, a tag `v<version>`
-on `main`, and a GitHub Release with the two installers. Pushing the tag
+A release is: a version number, notes in `CHANGELOG.md`, the user guide and
+README brought up to date, a tag `v<version>` on `main`, a GitHub Release
+with the two installers, and the wiki made again from the guide. Pushing the tag
 runs `.github/workflows/release.yml`, which builds the installers (through
 `installers.yml`, the same build CI runs) and makes a **draft** release from
 the version's `CHANGELOG.md` section. Nothing is public until step 8.
@@ -153,19 +154,59 @@ git switch -c release/v<version>
      (version, branch, park, project check).
    - Leave out a heading that would be empty. Keep **Compatibility**,
      **Privacy** and **Installing** always.
-3. If `docs/user-guide.md` names an installer file with a version (e.g.
-   `DAW Commit 0.1.0.pkg`), update it to the new version.
-4. Check the notes come out as the workflow will see them, and run the
+3. **Bring the user guide up to date** (`docs/user-guide.md`). It's for
+   musicians, and the wiki is made from it in step 9.
+   - Change every installer name with a version (e.g.
+     `DAW Commit 0.1.0.pkg`) to the new version.
+   - For each **For musicians** line in the notes, find where the guide
+     covers it, and update it. If nothing covers it, add it:
+     - A new thing to do gets a section in **Part 2: How to**, with its
+       entry in the Contents list. Use the pattern the other sections use:
+       one sentence on when you'd do it, what you need before starting,
+       numbered steps with one action each, "You should see…" after the
+       key steps, "If…" next to the step where it can go wrong, and
+       "**You can now**…".
+     - A new button, menu item, label, setting, message or limit also goes
+       in **Part 3: Reference** (The window, Settings, Problems and
+       messages, Limits).
+     - A new idea gets a few lines in **Part 4: How it works**.
+     - Anything that can't be undone is flagged before the step.
+   - Check button, menu and message names against the UI's code
+     (`ui/src/lib/*.svelte`), word for word. If something can't be
+     checked, mark it `[CHECK: question]` and tell the user.
+   - A changed screen: retake its screenshot if you can, or put
+     `[Screenshot: what it should show]` under the old one and tell the
+     user. Every picture has alt text.
+   - Fixes that change what the guide says (a step that's no longer
+     needed, a message that's gone) are updated too. Remove anything the
+     release takes away.
+   - Keep the guide's words: version, branch, park, milestone, stage,
+     project check. Don't use "simply", "just", "easy" or "obviously".
+4. **Bring the README up to date** (`README.md`).
+   - **For musicians** at the top: what it does, the platforms (Mac
+     Apple Silicon or Intel, Windows), and the links to the guide's four
+     parts. Change it if the release changes any of these, or if the
+     guide's part headings change.
+   - **For developers**: add new `dcm` commands and options to **Use**,
+     and update what **The app** and **Inside Live** say the window has
+     (its tabs and ⋯ menu), and **Development** if building or testing
+     changed.
+   - Check every link in it to the guide still finds its heading
+     (`docs/user-guide.md#...`).
+5. Check the notes, the guide and the README come out right, and run the
    checks:
 
    ```sh
    uv run python scripts/release_notes.py <version>
+   uv run python scripts/guide_wiki.py --check   # the guide's links and pictures
    uv run ruff check src tests scripts
    uv run mypy
    uv run pytest -n auto
    ```
 
-Show the user the diff (`git diff`) and the notes.
+Show the user the diff (`git diff --stat`, then the guide's and the
+README's changes in full) and the notes, and list any `[CHECK]` and
+`[Screenshot]` items left in the guide.
 
 ## 5. Release PR (ask first)
 
