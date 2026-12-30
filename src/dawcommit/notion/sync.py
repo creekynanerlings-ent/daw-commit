@@ -110,7 +110,9 @@ def songs(b: Backend, place: dict, p: dict, name: str) -> list[dict]:
 
 def link(r: Repo, place: dict, p: dict, song: str, title: str, workspace: str) -> dict:
     """Links the project to a song page (under the project's lock). Its tasks
-    here that aren't in Notion yet are queued to go there."""
+    here that aren't in Notion yet are queued to go there; one with the same
+    name as a task of that song's in Notion (linked before, then unlinked) is
+    that one, not made twice."""
     d = {"song": song, "title": title, "workspace": workspace, "profile": p["name"], "songs": place["songs"],
          "tasks": place["tasks"], "comments": True, "milestones": False, "linked_at": now_rfc3339()}
     old = link_of(r)
@@ -120,8 +122,8 @@ def link(r: Repo, place: dict, p: dict, song: str, title: str, workspace: str) -
     q = [x for x in queue_of(r) if old is None or old.get("song") == song]
     have = {x.get("task") for x in q if x["op"] == "task.create"}
     for t in r.tasks():
-        if not t.get("notion") and t["id"] not in have:
-            q.append(_item("task.create", task=t["id"]))
+        if not t.get("notion") and t["id"] not in have:  # (maybe there already: linked before, or by hand)
+            q.append(_item("task.create", task=t["id"], maybe=True))
     _save_queue(r, q)
     return d
 
@@ -322,6 +324,14 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
         missing = [_item("task.create", task=i) for i, t in tasks.items() if not t.get("notion") and i not in have]
         if missing:  # (a task whose change stopped before it was queued: queued now)
             items = items + missing
+        # A task or comment is noted as maybe sent before it's sent (the answer, or keeping
+        # what it was, can be lost); one noted so already is looked for in Notion before
+        # it's sent again. If the note can't be written, nothing is sent.
+        tried = {x["id"] for x in items if x.get("maybe")} | {x["id"] for x in missing}  # (linking stopped part-way)
+        noting = [x for x in items if x["op"] in ("task.create", "comment") and not x.get("maybe")]
+        for x in noting:
+            x["maybe"] = True
+        if missing or noting:
             _save_queue(r, items)
     finally:
         unlock()
@@ -336,7 +346,6 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
         tschema, error = {"props": {}}, e
         items = []
     sprop, done_v, new_v = _done_value(p, tschema)
-    unsure: set[str] = set()  # (sent, but the answer was lost: Notion may have done it)
     there: dict = {}  # (what's in Notion already, read once, for a change that may have gone)
 
     def already(it: dict):
@@ -359,7 +368,7 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
 
     for it in items:
         try:
-            got = already(it) if it.get("maybe") and it["op"] in ("task.create", "comment") else None
+            got = already(it) if it["id"] in tried else None
             if got is True:  # (the comment is there)
                 sent[it["id"]] = {}
             elif got:  # (the task is there: it's that one)
@@ -369,8 +378,6 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
                 sent[it["id"]] = _send(b, it, d, p, tasks, tschema, sprop, done_v, new_v, summarize)
             out["sent"] += 1
         except NotionError as e:
-            if e.kind in ("offline", "answer"):  # (it may have reached Notion: looked for there next time)
-                unsure.add(it["id"])
             if e.kind in ("offline", "signed_out", "rate_limited", "answer"):
                 error = e
                 break
@@ -396,8 +403,6 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
         for x in q:
             if x["id"] in sent:
                 continue
-            if x["id"] in unsure:
-                x["maybe"] = True
             if x["id"] in failed:
                 x["tries"] = failed[x["id"]]
                 if x["tries"] >= TRIES:
