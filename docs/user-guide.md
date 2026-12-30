@@ -470,6 +470,11 @@ with it is sent, in the nearest of Notion's colours. Renaming a stage moves
 the song's tasks to the new name in Notion; the old option stays there until
 you delete it in Notion.
 
+Notion can't take a stage with a comma in its name (like *"Vocals, comp"*).
+Those tasks still go to Notion, just with no **Task Type**: the plugin says so
+once, and marks each such task **Not in Notion** in the Tasks tab. Rename the
+stage without the comma to fix it.
+
 ### Tasks
 
 The **Tasks** tab, the first tab, is the song's to-do list: things to try or

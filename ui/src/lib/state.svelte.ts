@@ -115,6 +115,7 @@ export class AppState {
   /** The milestone tags and task stages offered, in every song on this computer. */
   milestones = $state<ListItem[]>(DEFAULT_MILESTONES)
   stages = $state<ListItem[]>(DEFAULT_STAGES)
+  saidLeftOut = new Set<string>() // (project + stage: Notion left it out, already said)
   /** The tab shown, and a version History should open at (from a task's
    * "added in" link). */
   tab = $state<'tasks' | 'changes' | 'history' | 'branches'>('changes')
@@ -205,10 +206,14 @@ export class AppState {
       if (p !== this.project) return
       this.tasks = await api.tasks(p).catch(() => this.tasks)
       this.notion = await api.notion(p)
-      const out = Object.keys(r.stages_left_out ?? {})
+      // A stage Notion left out (by this sync or the engine's own, after a change) is said once
+      // while the window is open, even after a quiet sync; its tasks say "Not in Notion" as well.
+      const lo = this.notion?.link?.stages_left_out ?? {}
+      const out = Object.keys(lo).filter(s => !this.saidLeftOut.has(`${p}\n${s}`))
+      out.forEach(s => this.saidLeftOut.add(`${p}\n${s}`))
       if (!quiet && r.error) this.toast('error', `Notion: ${r.error.message}`)
-      else if (!quiet && out.length)
-        this.toast('error', `Synced with Notion, but Task Type is left empty for ${out.map(s => `“${s}”`).join(', ')}: ${Object.values(r.stages_left_out!)[0]}`)
+      else if (out.length)
+        this.toast('error', `Notion left the stage ${out.map(s => `“${s}”`).join(', ')} out of Task Type: ${lo[out[0]]}. Those tasks have no Task Type there.`)
       else if (!quiet) this.toast('ok', r.added ? `Synced with Notion: ${r.added} new task${r.added === 1 ? '' : 's'}` : 'Synced with Notion')
     } catch (e) {
       if (!quiet) this.toast('error', `Notion: ${(e as Error).message}`)

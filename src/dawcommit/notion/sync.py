@@ -429,6 +429,16 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
             d2["last_error"] = {"code": error.code, "message": str(error), "at": now_rfc3339()}
         else:
             d2.pop("last_error", None)
+        stp = _stage_prop(p, tschema)
+        if stp and tschema["props"].get(stp):  # (what Notion left out, kept while a task has it: the window shows it)
+            have = {o.casefold() for o in tschema["props"][stp].get("options") or []}
+            used = {t["stage"] for t in now if t.get("stage")}
+            lo = {k: v for k, v in {**d2.get("stages_left_out", {}), **tschema.get("left_out", {})}.items()
+                  if k in used and k.casefold() not in have}
+            if lo:
+                d2["stages_left_out"] = lo
+            else:
+                d2.pop("stages_left_out", None)
         _save_link(r, d2)
     finally:
         unlock()

@@ -173,6 +173,10 @@
         </span>
       </label>
       {@render stagePick(t)}
+      {#if t.stage && sync?.stages_left_out?.[t.stage]}
+        <span class="notin faint small" title="Notion left this stage out: {sync.stages_left_out[t.stage]}"
+          aria-label="“{t.stage}” isn't in Notion: {sync.stages_left_out[t.stage]}">Not in Notion</span>
+      {/if}
       <span class="tools">
         <button class="ghost tiny" aria-label="Rename the task “{t.text}”" onclick={() => startEdit(t)}>Rename</button>
         <button class="ghost tiny" aria-label="Remove the task “{t.text}”" onclick={() => remove(t)}>Remove</button>
@@ -243,6 +247,10 @@
 </div>
 
 <style>
+  .notin {
+    white-space: nowrap;
+  }
+
   .tasks {
     display: grid;
     gap: 8px;

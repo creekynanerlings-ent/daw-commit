@@ -437,6 +437,15 @@ def test_a_stage_notion_wont_take_is_left_out_and_the_rest_syncs(song):
     assert rows["Layer the drums"].get("Task Type") is None
     assert list(r["result"]["stages_left_out"]) == ["Bass, drums"]
     assert "comma" in r["result"]["stages_left_out"]["Bass, drums"]
+    # (kept with the link while a task has it, for the window; gone once no task has it)
+    code, st = js("notion", folder=root)
+    assert list(st["result"]["link"]["stages_left_out"]) == ["Bass, drums"]
+    for t in _tasks(root):
+        if t.get("stage") == "Bass, drums":
+            js("task", "stage", str(_tasks(root).index(t) + 1), "Sound design", folder=root)
+    js("notion", "sync", folder=root)
+    code, st = js("notion", folder=root)
+    assert "stages_left_out" not in st["result"]["link"]
 
 
 def test_a_milestone_moves_the_card_where_the_list_says(song):

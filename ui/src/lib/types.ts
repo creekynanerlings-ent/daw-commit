@@ -75,6 +75,8 @@ export interface NotionInfo {
     milestones: boolean
     synced_at?: string
     last_error?: { code: string; message: string; at: string }
+    /** Stages a task here has that Notion's Task Type didn't take (left empty there), and why. */
+    stages_left_out?: Record<string, string>
   }
   waiting?: number // changes not sent yet
 }

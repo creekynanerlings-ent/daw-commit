@@ -151,3 +151,31 @@ describe('A tag on one version', () => {
     await waitFor(() => expect(change).toHaveBeenCalledWith('milestones', { op: 'add', name: 'Vocals done' }))
   })
 })
+
+describe('A stage Notion left out', () => {
+  const link = (left?: Record<string, string>) => ({
+    connection: { connected: true, workspace: 'W' },
+    link: { song: 's', title: 'SONG', workspace: 'W', profile: 'Music Projects', comments: true, milestones: false,
+      ...(left ? { stages_left_out: left } : {}) },
+  }) as never
+
+  it('is said once, even after a quiet sync, and its tasks say "Not in Notion"', async () => {
+    app.project = '/p'
+    const why = "Notion's options can't have a comma"
+    vi.spyOn(api, 'notion').mockResolvedValue(link({ 'Vocals, comp': why }))
+    vi.spyOn(api, 'notionSync').mockResolvedValue({ sent: 1, pulled: 1, added: 0, left: 0 })
+    vi.spyOn(api, 'tasks').mockResolvedValue([])
+    await app.syncNotion(true)
+    expect(last()?.text).toBe(`Notion left the stage “Vocals, comp” out of Task Type: ${why}. Those tasks have no Task Type there.`)
+    const n = app.toasts.length
+    await app.syncNotion(true)
+    expect(app.toasts.length).toBe(n) // (once)
+
+    app.stages = items('Vocals, comp', 'Mixing')
+    render(TaskList, { tasks: [{ id: 't1', text: 'comp it', done: false, stage: 'Vocals, comp' },
+      { id: 't2', text: 'tame it', done: false, stage: 'Mixing' }] })
+    expect(screen.getAllByText('Not in Notion')).toHaveLength(1)
+    expect(screen.getByLabelText(`“Vocals, comp” isn't in Notion: ${why}`)).toBeTruthy()
+    app.notion = null
+  })
+})

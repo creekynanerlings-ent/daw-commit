@@ -88,7 +88,7 @@ def status(r: Repo | None) -> dict:
         d = sync.link_of(r)
         if d:
             out["link"] = {k: d[k] for k in ("song", "title", "workspace", "profile", "comments", "milestones",
-                                             "linked_at", "synced_at", "last_error") if k in d}
+                                             "linked_at", "synced_at", "last_error", "stages_left_out") if k in d}
             out["waiting"] = len(sync.queue_of(r))
     return out
 
@@ -179,6 +179,8 @@ def cmd_notion(args, out: o.Out) -> int:
                  "Notion: not connected (dcm notion connect)"]
         if res.get("link"):
             lines.append(f"this song: {res['link']['title']} ({res.get('waiting', 0)} change(s) waiting)")
+            for st, why in (res["link"].get("stages_left_out") or {}).items():
+                lines.append(f"the stage “{st}” isn't in Notion's Task Type ({why})")
         return done(res, "\n".join(lines))
     if op == "connect":
         res = _connect_here(args, out)
