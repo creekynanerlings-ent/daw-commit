@@ -17,6 +17,9 @@ when you switched branch or went back. The first time tasks are read, those
 to-dos move into the song's list once (``moved_todos``): open ones stay
 open, done ones stay done, and the same text twice is one task (done if it
 was done anywhere). labels.json is left as it was.
+
+``notion_removed``: the Notion pages of tasks removed here (they stay in
+Notion), so a sync doesn't bring them back. Written with the removal itself.
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ if TYPE_CHECKING:
 
 TASKS_FILE = "tasks.json"
 FORMAT = 1
+REMOVED_KEPT = 5000  # (the Notion pages of removed tasks kept, newest)
 MAX_TASKS = 2000
 STAGES = ("Recording", "Editing", "Mixing", "Mastering", "Admin")
 MAX_STAGE = 40
@@ -149,8 +153,25 @@ class TasksMixin:
             return [t for t in data["tasks"] if isinstance(t, dict) and t.get("id") and "text" in t]
         return self._moved_todos()
 
-    def _save_tasks(self: Repo, tasks: list[dict]) -> None:
-        data = {"format": FORMAT, "tasks": tasks, "moved_todos": True}
+    def notion_removed(self: Repo) -> set[str]:
+        """The Notion pages of tasks removed here (a sync leaves them be)."""
+        try:
+            data = self._read_tasks() or {}
+        except TasksError:
+            return set()
+        return {x for x in data.get("notion_removed") or [] if isinstance(x, str)}
+
+    def _save_tasks(self: Repo, tasks: list[dict], removed: str = "") -> None:
+        try:
+            old = self._read_tasks() or {}
+        except TasksError:
+            old = {}
+        gone = [x for x in old.get("notion_removed") or [] if isinstance(x, str)]
+        if removed and removed not in gone:
+            gone.append(removed)
+        data: dict = {"format": FORMAT, "tasks": tasks, "moved_todos": True}
+        if gone:
+            data["notion_removed"] = gone[-REMOVED_KEPT:]
         write_atomic(self._tasks_path(), (json.dumps(data, indent=1, ensure_ascii=False) + "\n").encode())
 
     def _find_task(self: Repo, tasks: list[dict], which: str) -> int:
@@ -247,8 +268,8 @@ class TasksMixin:
             return tasks, t
         i = self._find_task(tasks, arg)
         if op == "remove":
-            del tasks[i]
-            self._save_tasks(tasks)
+            gone = tasks.pop(i)
+            self._save_tasks(tasks, removed=gone.get("notion", ""))
             return tasks, None
         t = tasks[i]
         if op == "done":

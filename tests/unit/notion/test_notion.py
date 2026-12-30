@@ -471,3 +471,14 @@ def test_a_colour_gets_the_nearest_notion_colour():
                                          "#7a4a1c", "#a678ff", "nope")}
     assert got == {"#ff9a76": "orange", "#93b2ff": "blue", "#ff7ad9": "pink", "#f2c46d": "yellow", "#b7adc9": "gray",
                    "#3fbf6f": "green", "#e5484d": "red", "#7a4a1c": "brown", "#a678ff": "purple", "nope": "default"}
+
+
+def test_a_task_removed_here_stays_in_notion_and_isnt_brought_back(song):
+    root, s = song["root"], song["store"]
+    js("notion", "link", song["page"], folder=root)
+    n = [t["text"] for t in _tasks(root)].index("Record the bridge") + 1
+    js("task", "remove", str(n), folder=root)
+    for _ in range(2):
+        js("notion", "sync", folder=root)
+    assert "Record the bridge" not in [t["text"] for t in _tasks(root)]
+    assert "Record the bridge" in [p["Name"] for i, p in s.rows(song["tasks"])]  # (left there, for you to delete)

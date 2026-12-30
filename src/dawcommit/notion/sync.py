@@ -205,7 +205,7 @@ def note_task(r: Repo, op: str, t: dict | None, before: dict | None) -> None:
             or before.get("stage") != t.get("stage")):
         if t.get("notion"):
             queue(r, "task.status", task=t["id"])
-    # (removed: left in Notion, where you can delete it yourself)
+    # (removed: left in Notion, where you can delete it yourself; tasks.json keeps its page, not to bring it back)
 
 
 def kick(root: str) -> None:
@@ -361,7 +361,7 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
             return None
         if "rows" not in there:
             there["rows"] = b.rows(d["tasks"], p["tasks"]["song"], d["song"])
-        ours = {x.get("notion") for x in tasks.values()}
+        ours = {x.get("notion") for x in tasks.values()} | r.notion_removed()
         name = " ".join(task["text"].split())
         return next((row for row in there["rows"] if row["id"] not in ours
                      and " ".join(str(row["props"].get(p["tasks"]["title"], "")).split()) == name), None)
@@ -412,6 +412,7 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
         if rows is not None:
             out["pulled"] = len(rows)
             known = {t.get("notion"): t for t in now if t.get("notion")}
+            gone = r.notion_removed()  # (removed here: left in Notion, not brought back)
             title = p["tasks"]["title"]
             stp = _stage_prop(p, tschema)
             for row in rows:
@@ -424,7 +425,7 @@ def _sync(r: Repo, b: Backend, summarize) -> dict:
                 done = _is_done(tschema, sprop, status, done_v)
                 t = known.get(row["id"])
                 if t is None:
-                    if not text:
+                    if not text or row["id"] in gone:
                         continue
                     t = {"id": r.new_task_id(now), "text": text[:1000], "done": done, "added": now_rfc3339(),
                          "notion": row["id"], "notion_status": status}
