@@ -85,7 +85,7 @@
         onerror={() => (failed = { ...failed, [c.key]: true })}></audio>
     {/each}
     {#if clip}
-      <div class="what small"><span class="faint">{listening.clips.length > 1 ? (listening.on === 0 ? 'A' : 'B') : 'Playing'}:</span>
+      <div class="what small"><span class="faint">{listening.clips.length > 1 ? (listening.on === 0 ? 'A' : 'B') : playing ? 'Playing' : 'Ready to play'}:</span>
         {clip.path.split('/').pop()} <span class="faint">· {clip.label}</span></div>
       {#if failed[clip.key]}
         <p class="small warn">This file can’t be played here. Open it in Live, or back up the version and play it from there.</p>

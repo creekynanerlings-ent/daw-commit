@@ -7,6 +7,8 @@
 
   let { details }: { details: FileDetails } = $props()
   let sealed = $derived((details.set ?? []).some(l => l.endsWith(': plugin state changed (opaque)')))
+  // (A sample's first line is its summary, shown above already: once is enough.)
+  let lines = $derived((details.lines ?? []).filter((l, i) => i > 0 || l !== details.summary))
   const kind = (l: string) => (l.startsWith('+ ') ? 'add' : l.startsWith('− ') ? 'del' : '')
 </script>
 
@@ -18,9 +20,9 @@
       plug-in's Configure button: they then show with their values.
     </p>
   {/if}
-{:else if details.lines?.length}
+{:else if lines.length}
   <ul class="lines">
-    {#each details.lines as l}
+    {#each lines as l}
       <li class={kind(l)}>{l}</li>
     {/each}
   </ul>
