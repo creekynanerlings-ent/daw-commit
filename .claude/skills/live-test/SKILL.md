@@ -81,7 +81,7 @@ to add or drop features, before going on.
    ```sh
    P="/Library/Audio/Plug-Ins/VST3/DAW Commit.vst3"
    lipo -archs "$P/Contents/MacOS/DAW Commit"               # x86_64 arm64
-   "$P/Contents/Resources/engine/arm64/dcm/dcm" version --json   # "build": "test <commit>"
+   "$P/Contents/Resources/engine/arm64/dcm" version --json   # "build": "test <commit>"
    ```
 
    An engine left running from the old build keeps answering: stop it if
