@@ -50,7 +50,8 @@ log = logging.getLogger("dawcommit.server")
 
 HTTP_STATUS = {"usage": 400, "not_a_project": 404, "merge_conflict": 409, "set_open_in_live": 423,
                "project_busy": 503, "notion_refused": 400, "notion_not_found": 404, "notion_signed_out": 409,
-               "notion_offline": 502, "notion_answer": 502, "notion_rate_limited": 503}
+               "notion_offline": 502, "notion_answer": 502, "notion_rate_limited": 503,
+               "names_collide": 409}
 
 MAX_BODY = 1 << 20
 

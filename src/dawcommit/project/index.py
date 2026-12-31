@@ -11,12 +11,37 @@ other's.
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass
 
 from ..store.store import write_atomic
 
 INDEX_FILE = "index.bin"
 MAGIC = b"R3V-INDEX-1\n"
+
+
+# How long after a file's time a change to it might not move that time: a
+# drive keeping whole seconds (FAT keeps two, Mac OS Extended one) or a
+# finer one (exFAT 10 ms, APFS and NTFS far less).
+COARSE_WINDOW_NS = 3_000_000_000
+FINE_WINDOW_NS = 50_000_000
+
+
+def racy_mtime(mtime_ns: int, now_ns: int | None = None) -> bool:
+    """Whether a file's time is too close to now for the index to trust:
+    a change made a moment later could leave the same time and size, and
+    be missed (git's "racy" files).
+
+    A time in whole seconds is taken to come from a drive that keeps only
+    those, so it gets the longer window.
+
+    Args:
+        mtime_ns: The file's modification time, in nanoseconds.
+        now_ns: Now (the system clock), for tests.
+    """
+    now_ns = time.time_ns() if now_ns is None else now_ns
+    window = COARSE_WINDOW_NS if mtime_ns % 1_000_000_000 == 0 else FINE_WINDOW_NS
+    return now_ns - mtime_ns < window
 
 
 @dataclass(frozen=True)
@@ -169,11 +194,14 @@ class Index:
         path: The index file.
         entries: The entries, by path.
         dirty: The entries changed since the file was read.
+        written: When the index file was last written (its time, in ns), or
+            None when it wasn't read from one.
     """
     def __init__(self, path: str) -> None:
         self.path = path
         self.entries: dict[str, Entry] = {}
         self.dirty = False
+        self.written: int | None = None
 
     @classmethod
     def load(cls, dir: str) -> Index:
@@ -188,6 +216,7 @@ class Index:
         ix = cls(os.path.join(dir, INDEX_FILE))
         try:
             with open(ix.path, "rb") as f:
+                ix.written = os.fstat(f.fileno()).st_mtime_ns
                 ix.entries = decode(f.read())
         except (OSError, ValueError):
             ix.entries = {}  # unreadable: everything is hashed again
@@ -214,8 +243,21 @@ class Index:
 
     def cached(self, rel: str, size: int, mtime: int) -> tuple[str, int] | None:
         """The content hash (and object size) of a file whose size and time
-        haven't changed since it was hashed."""
+        haven't changed since it was hashed.
+
+        Not for a file whose time was too close to when the index was
+        written (or, for one recorded since, to now) to tell a later change
+        by (racy_mtime): a change in that moment could leave the same time
+        and size, so it's hashed again (as git does with "racy" files).
+
+        Live Sets are left out of that: a set written for this computer
+        (its samples relinked) is kept as the version's set, which hashing
+        it again would undo, and a set is compressed, so a change to it
+        changes its size, which is seen anyway.
+        """
         e = self.entries.get(rel)
-        if e is not None and e.size == size and e.mtime == mtime:
-            return e.hash, e.object_size()
-        return None
+        if e is None or e.size != size or e.mtime != mtime:
+            return None
+        if not rel.lower().endswith(".als") and racy_mtime(e.mtime, self.written):
+            return None
+        return e.hash, e.object_size()

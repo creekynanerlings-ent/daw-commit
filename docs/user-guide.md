@@ -1057,6 +1057,16 @@ probably changed on purpose, for example in a project someone sent you.
 Nothing was written. Don't go back to that project's versions, and ask the
 person who sent it where it came from.
 
+### "This version has files whose names differ only in upper and lower case"
+
+You went back to a version, switched to it, or backed it up, and it has two
+files whose names this drive treats as one, such as **Kick.wav** and
+**kick.wav**. That can happen when the version was saved on a drive that
+tells them apart (a Mac drive set up as case-sensitive). Writing both here
+would lose one of them, so nothing was written. On the computer where the
+version was saved, rename one of each pair the message lists, save a
+version there, then try again.
+
 ### "A switch that stopped half-way was put back"
 
 A switch to another branch or version was stopped before it finished, for

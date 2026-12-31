@@ -503,3 +503,42 @@ def test_macos_hidden_files_inside_r3v_are_skipped(new_project):
     assert r.stored_versions() == [m.id]
     assert [v.id for v in r.log()] == [m.id]
     r.tags()  # (reads every branch's head: the error a real exFAT project hit)
+
+
+def test_names_a_drive_would_merge_are_refused_before_writing(new_project, tmp_path, monkeypatch):
+    """A version saved on a case-sensitive drive can hold Kick.wav and
+    kick.wav. Written where they're one name, one would be lost without a
+    word: the version is refused before anything is written."""
+    import copy
+
+    from dawcommit.project import NamesCollide
+    from dawcommit.project import checkout as co
+    from dawcommit.project.repo import colliding_names
+    from dawcommit.store.manifest import FileEntry
+
+    root = new_project()
+    r = Repo.init(root)
+    first = snap(r, "first")
+    m = copy.deepcopy(r.load(first.id))
+    some = (m.files or [])[0]
+    m.files = [*(m.files or []), FileEntry("Samples/Kick.wav", some.hash, some.size),
+               FileEntry("Samples/kick.wav", some.hash, some.size)]
+    m.parents, m.message = [first.id], "two kicks"
+    r.save(m)
+    monkeypatch.setattr(co, "folds_names", lambda folder: True)
+    with pytest.raises(NamesCollide, match="Kick.wav and Samples/kick.wav"):
+        r.export(m.id, str(tmp_path / "copy"))
+    assert not (tmp_path / "copy").exists()
+    with pytest.raises(NamesCollide):
+        r.checkout(m.id, True)
+    assert not os.path.exists(os.path.join(root, "Samples", "kick.wav"))
+    # On a case-sensitive drive both are fine; an accent written two ways never is.
+    assert colliding_names(["Kick.wav", "kick.wav"], False) == []
+    assert colliding_names(["Caf\u00e9.wav", "Cafe\u0301.wav"], False) == [("Caf\u00e9.wav", "Cafe\u0301.wav")]
+
+
+def test_this_drive_folds_names(tmp_path):
+    from dawcommit.project.repo import folds_names
+
+    assert isinstance(folds_names(str(tmp_path)), bool)
+    assert not [n for n in os.listdir(tmp_path) if n.startswith(".r3v-case-")]  # (the probe is gone)

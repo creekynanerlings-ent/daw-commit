@@ -246,3 +246,29 @@ def test_free_space_of_a_folder_not_made_yet(tmp_path):
     # (the folder above it that's there: other tests running at once write, so near enough)
     assert abs(free_space(str(tmp_path / "a" / "b")) - shutil.disk_usage(tmp_path).free) < 256 << 20
     assert _size(450 << 20) == "450 MB" and _size(int(3.4 * (1 << 30))) == "3.4 GB" and _size(10) == "1 MB"
+
+
+def test_collect_onto_a_drive_that_cant_keep_file_details(two, monkeypatch, tmp_path):
+    """On exFAT and FAT, copying a Mac file's details (shutil.copystat)
+    fails with EINVAL, for example for one macOS marks as tracked
+    (UF_TRACKED, as many samples are): a sample from outside the project is
+    still copied."""
+    import errno
+    import shutil
+
+    r, v1, _, ext = two
+    real = r.load
+
+    def without_external(id):
+        m = real(id)
+        m.external = []
+        return m
+
+    def refuses(*a, **k):
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    monkeypatch.setattr(r, "load", without_external)
+    monkeypatch.setattr(shutil, "copystat", refuses)
+    out = tmp_path / "copy"
+    r.export(v1.id, str(out))
+    assert (out / "Samples" / "Imported" / "kick.wav").read_bytes() == b"RIFF-kick"

@@ -167,6 +167,82 @@ def join_inside(base: str, rel: str) -> str:
     return path
 
 
+class NamesCollide(R3VError):
+    """A version has files whose names this drive takes for one, so writing
+    it here would lose one of them without a word."""
+    code = "names_collide"
+
+    def __init__(self, pairs: list[tuple[str, str]]) -> None:
+        self.pairs = pairs
+        shown = "; ".join(f"{a} and {b}" for a, b in pairs[:5]) + (" …" if len(pairs) > 5 else "")
+        super().__init__(f"this version has files whose names differ only in upper and lower case "
+                         f"(or in how an accent is written), which this drive treats as the same name: "
+                         f"{shown}. Nothing was written. Rename one of each on the computer where the "
+                         "version was saved, save a version there, then try again")
+
+
+def folds_names(folder: str) -> bool:
+    """Whether the drive a folder is on takes names that differ only in
+    upper and lower case for the same name (Windows, and a Mac's drives
+    unless made case-sensitive).
+
+    Found by trying: a file is made with a lower-case name and looked up in
+    upper case. When that can't be tried (a read-only drive), True.
+
+    Args:
+        folder: A folder, or a path whose nearest existing parent is used.
+    """
+    if os.name == "nt":
+        return True
+    p = os.path.abspath(folder)
+    while not os.path.isdir(p):
+        parent = os.path.dirname(p)
+        if parent == p:
+            return True
+        p = parent
+    probe = os.path.join(p, f".r3v-case-{os.getpid()}-{os.urandom(4).hex()}")
+    try:
+        with open(probe, "x"):
+            pass
+    except OSError:
+        return True
+    try:
+        return os.path.exists(os.path.join(p, os.path.basename(probe).upper()))
+    finally:
+        try:
+            os.remove(probe)
+        except OSError:
+            pass
+
+
+def colliding_names(paths: list[str], folds: bool) -> list[tuple[str, str]]:
+    """Pairs of paths a drive would take for the same file.
+
+    Names are compared as a Mac compares them (an accent written either
+    way is one name), and, on a drive that folds case, without upper and
+    lower case.
+
+    Args:
+        paths: Slash-separated project-relative paths.
+        folds: Whether the drive folds case (folds_names).
+
+    Returns:
+        (first, second) for each path that meets one before it.
+    """
+    import unicodedata
+
+    seen: dict[str, str] = {}
+    out = []
+    for p in paths:
+        k = unicodedata.normalize("NFC", p)
+        k = k.casefold() if folds else k
+        if k in seen and seen[k] != p:
+            out.append((seen[k], p))
+        else:
+            seen.setdefault(k, p)
+    return out
+
+
 class FilesInUse(R3VError):
     """Files another program has open, so they can't be read or replaced.
 

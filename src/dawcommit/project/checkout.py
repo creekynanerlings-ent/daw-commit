@@ -15,10 +15,23 @@ from typing import TYPE_CHECKING, Callable
 from ..als.als import LiveSet
 from ..als.xmltree import Node
 from ..store.manifest import FileEntry, Manifest
-from ..store.store import hash_file, sync_dir, sync_file, write_atomic
+from ..store.store import copy_file, hash_file, sync_dir, sync_file, write_atomic
 from ..store.store import remove as store_remove
 from .index import Index
-from .repo import META_DIR, Change, Dirty, FilesInUse, R3VError, is_set, join_inside, now_rfc3339, short
+from .repo import (
+    META_DIR,
+    Change,
+    Dirty,
+    FilesInUse,
+    NamesCollide,
+    R3VError,
+    colliding_names,
+    folds_names,
+    is_set,
+    join_inside,
+    now_rfc3339,
+    short,
+)
 
 if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
@@ -158,6 +171,9 @@ class CheckoutMixin:
         # Files the version's rules leave out stay on disk.
         target = self.profile_of(m)
         want = m.file_map()
+        # Two names this drive takes for one would lose a file: refused first.
+        if clash := colliding_names([f.path for f in m.files or []], folds_names(self.root)):
+            raise NamesCollide(clash)
         # contents to write, fetched first (before anything changes)
         need = [f.hash for f in m.files or [] if have.get(f.path) != f.hash]
         self.ensure_hashes(need)
@@ -535,6 +551,8 @@ class CheckoutMixin:
         m = self.load(id)
         if os.path.isdir(dir) and os.listdir(dir):
             raise R3VError(f"{dir} is not empty")
+        if clash := colliding_names([f.path for f in m.files or []], folds_names(dir)):
+            raise NamesCollide(clash)
         self.ensure_hashes(m.objects())
         check_space(dir, _export_bytes(m))
         done = [0]
@@ -585,7 +603,7 @@ class CheckoutMixin:
                 if target is None:
                     target = imported[orig] = self._free_name(into, orig.rsplit("/", 1)[-1])
                     os.makedirs(into, exist_ok=True)
-                    shutil.copy2(orig.replace("/", os.sep), target)
+                    copy_file(orig.replace("/", os.sep), target)  # (copy2 fails on exFAT/FAT)
                     copied(os.path.getsize(target))
             else:
                 return False, ""

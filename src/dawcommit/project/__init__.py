@@ -13,6 +13,7 @@ from .repo import (
     Change,
     Dirty,
     FilesInUse,
+    NamesCollide,
     NothingToSnapshot,
     NotRepo,
     OlderVersion,
@@ -33,5 +34,5 @@ class Repo(TasksMixin, SummariesMixin, LabelsMixin, UndoMixin, MergeMixin, Parki
 
 
 __all__ = ["Repo", "TasksError", "R3VError", "NotRepo", "UnknownKind", "NothingToSnapshot", "Dirty", "OlderVersion",
-           "SwitchUnfinished", "Busy", "FilesInUse", "Change", "MergeOptions", "MergeConflict", "ConflictItem",
+           "SwitchUnfinished", "Busy", "FilesInUse", "NamesCollide", "Change", "MergeOptions", "MergeConflict", "ConflictItem",
            "NoBranch", "ParkedHere", "TouchedChanges", "NothingToUndo", "LabelsError"]
