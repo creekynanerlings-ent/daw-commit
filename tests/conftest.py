@@ -49,15 +49,21 @@ def _own_settings(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("DCM_NOTION_API", "http://127.0.0.1:9")
 
 
-@pytest.fixture(autouse=True)
-def _live_not_running(monkeypatch):
+@pytest.fixture(autouse=True, scope="session")
+def _live_not_running():
     """Tests never see the Live on the computer running them: with Live open
     (on a developer's Mac, which is also the CI runner), switching refused
     with set_open_in_live, and where macOS doesn't let the runner read Live's
-    window titles, for any project. The tests of that check set their own."""
+    window titles, for any project. The tests of that check set their own.
+
+    Session-wide, so module-scoped fixtures (the stress tests' template
+    project, which switches branches) are covered too: a function-scoped
+    patch came after them."""
     from dawcommit.platform import livecheck
 
-    monkeypatch.setattr(livecheck, "live_pids", lambda: [])
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(livecheck, "live_pids", lambda: [])
+        yield
 
 
 @pytest.fixture(autouse=True)
