@@ -35,6 +35,7 @@ class Settings(Body):
 
     appearance: Literal["dark", "light", "system"] | None = None
     check_updates: bool | None = None
+    tab_order: list[Literal["changes", "tasks", "branches", "history"]] | None = None
 
 
 class AddProject(Body):

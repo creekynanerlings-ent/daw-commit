@@ -10,6 +10,9 @@ want every part of the plug-in's window to work for them. Our aim is
 - **The keyboard does everything the mouse does.** The arrow keys move
   between the tabs and between choices (such as yours or theirs in a
   merge), Home and End go to the first and last, and Alt+↑/↓ moves a task.
+  On a tab, Alt+←/→ moves the tab itself, and a screen reader hears where
+  it went ("Changes moved to 2 of 4"), so the tab order can be changed
+  without dragging.
   When a dialog opens, the keyboard goes into it and stays there, Esc
   closes it, and the keyboard goes back to where it was.
 - **Messages are read out.** A screen reader announces what a step did

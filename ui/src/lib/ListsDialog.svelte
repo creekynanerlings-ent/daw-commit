@@ -28,7 +28,9 @@
   let busy = $state(false)
   let list: HTMLUListElement | undefined = $state()
   let dragged = ''
-  let showStatus = $derived(kind === 'milestones' && !!app.notion?.link?.milestones)
+  let canStatus = $derived(kind === 'milestones' && !!app.notion?.link?.milestones)
+  let advanced = $state(false) // Notion's card moves: shown only when asked
+  let showStatus = $derived(canStatus && advanced)
 
   async function run(change: Parameters<typeof app.changeList>[1]) {
     busy = true
@@ -152,10 +154,14 @@
       {/if}
     {/each}
   </ul>
+  {#if !coloring && canStatus}
+    <button class="ghost tiny" aria-expanded={advanced} onclick={() => (advanced = !advanced)}>
+      {advanced ? 'Hide Advanced' : 'Advanced: where each milestone moves the song’s Notion card'}</button>
+  {/if}
   {#if !coloring}
   <p class="faint small">
     {kind === 'milestones'
-      ? 'Renaming one renames it on every version tagged with it, in every song. Removing one leaves the versions’ tags as they are.'
+      ? 'Renaming one renames it on every version marked with it, in every song. Removing one keeps it on those versions as a plain tag.'
       : 'Renaming one renames it on every task with it, in every song. Removing one leaves the tasks’ stages as they are.'}
   </p>
 

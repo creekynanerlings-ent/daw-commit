@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version } from './types'
+import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version, LiveSong } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -116,6 +116,8 @@ export const api = {
   removeProject: (path: string) => call<{ projects: Project[] }>('POST', 'projects/remove', { path }).then(r => r.projects),
   live: (project: string) => call<Live>('GET', 'live', { project }),
   current: () => call<{ project: string }>('GET', 'current').then(r => r.project),
+  /** The song Live has open: a listed project, or where Live's log says a new one is. */
+  liveSong: () => call<LiveSong>('GET', 'current'),
   openApp: (tab = '') => call('POST', 'open-app', { tab }),
 
   status: (project: string) => call<Status>('GET', 'status', { project }),

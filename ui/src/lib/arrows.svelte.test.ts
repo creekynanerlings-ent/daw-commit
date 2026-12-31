@@ -1,10 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ConflictPicker from './ConflictPicker.svelte'
 import ProjectMain from './ProjectMain.svelte'
 import { api } from './api'
 import { arrowTo } from './arrows'
-import { app } from './state.svelte'
+import { app, AppState, TAB_ORDER } from './state.svelte'
 import type { Status } from './types'
 
 describe('arrowTo', () => {
@@ -27,44 +27,86 @@ describe('the project tabs', () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     render(ProjectMain)
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map(t => t.textContent?.replace(/\d.*/, '').trim())).toEqual(['Tasks', 'Changes', 'Branches', 'History'])
-    expect(tabs.map(t => t.tabIndex)).toEqual([-1, 0, -1, -1]) // (it opens on Changes: nothing to do yet)
+    expect(tabs.map(t => t.textContent?.replace(/\d.*/, '').trim())).toEqual(['Changes', 'Tasks', 'Branches', 'History'])
+    expect(tabs.map(t => t.tabIndex)).toEqual([0, -1, -1, -1]) // (it opens on the first: Changes)
     const panel = screen.getByRole('tabpanel')
-    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[1].id)
-    expect(tabs[1].getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0].id)
+    expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id)
   })
 
   it('move with the arrow keys', async () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     render(ProjectMain)
     const tabs = screen.getAllByRole('tab')
-    tabs[1].focus()
-    await fireEvent.keyDown(tabs[1], { key: 'ArrowRight' })
-    expect(tabs[2].getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tabpanel').id).toBe('panel-branches')
-    expect(document.activeElement).toBe(tabs[2])
-    await fireEvent.keyDown(tabs[2], { key: 'End' })
+    tabs[0].focus()
+    await fireEvent.keyDown(tabs[0], { key: 'ArrowRight' })
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tabpanel').id).toBe('panel-tasks')
+    expect(document.activeElement).toBe(tabs[1])
+    await fireEvent.keyDown(tabs[1], { key: 'End' })
     expect(tabs[3].getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tabpanel').id).toBe('panel-history')
     await fireEvent.keyDown(tabs[3], { key: 'Home' })
-    expect(screen.getByRole('tabpanel').id).toBe('panel-tasks')
+    expect(screen.getByRole('tabpanel').id).toBe('panel-changes')
   })
 
-  it('open on Tasks when there’s something to do and nothing changed, else on Changes', async () => {
+  it('open on the first tab, even with tasks to do; the Tasks count stays', async () => {
     app.project = '/p'
     app.tasks = [{ id: 't-1', text: 'vocals', done: false }]
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     const first = render(ProjectMain)
-    expect(screen.getByRole('tabpanel').id).toBe('panel-tasks')
+    expect(screen.getByRole('tabpanel').id).toBe('panel-changes')
     expect(screen.getByRole('tab', { name: /Tasks/ }).textContent).toMatch(/1 to do/)
     first.unmount()
     app.project = '/q'
-    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false,
-      changes: [{ path: 'Song.als', status: 'modified' }] } as unknown as Status
+    app.tabOrder = ['history', 'changes', 'tasks', 'branches']
     render(ProjectMain)
-    expect(screen.getByRole('tabpanel').id).toBe('panel-changes')
+    expect(screen.getByRole('tabpanel').id).toBe('panel-history')
+    app.tabOrder = [...TAB_ORDER]
     app.tasks = []
     app.project = ''
+  })
+
+  it('move with Alt+← and Alt+→, keep the order, and say where it went', async () => {
+    const save = vi.spyOn(api, 'saveSettings').mockImplementation(async s => s as never)
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    render(ProjectMain)
+    const changes = screen.getByRole('tab', { name: /Changes/ })
+    changes.focus()
+    await fireEvent.keyDown(changes, { key: 'ArrowRight', altKey: true })
+    await waitFor(() => expect(app.tabOrder).toEqual(['tasks', 'changes', 'branches', 'history']))
+    expect(save).toHaveBeenLastCalledWith({ tab_order: ['tasks', 'changes', 'branches', 'history'] })
+    expect(await screen.findByText('Changes moved to 2 of 4')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement?.id).toBe('tab-changes'))
+    await fireEvent.keyDown(screen.getByRole('tab', { name: /Changes/ }), { key: 'ArrowLeft', altKey: true })
+    await waitFor(() => expect(app.tabOrder[0]).toBe('changes'))
+  })
+
+  it('move by dragging one onto another', async () => {
+    vi.spyOn(api, 'saveSettings').mockImplementation(async s => s as never)
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    render(ProjectMain)
+    const history = screen.getByRole('tab', { name: /History/ })
+    const changes = screen.getByRole('tab', { name: /Changes/ })
+    changes.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 20, right: 100, bottom: 20, x: 0, y: 0, toJSON: () => ({}) })
+    await fireEvent.dragStart(history)
+    await fireEvent.dragOver(changes, { clientX: 10 }) // (its left half: before it)
+    await fireEvent.drop(changes)
+    await waitFor(() => expect(app.tabOrder).toEqual(['history', 'changes', 'tasks', 'branches']))
+    app.tabOrder = [...TAB_ORDER]
+  })
+
+  it('read a broken or old saved order as the usual one, and Reset tab order puts it back', async () => {
+    expect(AppState.tabsIn(['history', 'history', 'mixer'])).toEqual(['history', 'changes', 'tasks', 'branches'])
+    expect(AppState.tabsIn('nope')).toEqual([...TAB_ORDER])
+    const save = vi.spyOn(api, 'saveSettings').mockImplementation(async s => s as never)
+    app.tabOrder = ['history', 'branches', 'tasks', 'changes']
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    render(ProjectMain)
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'More' }), { key: 'ArrowDown' })
+    await fireEvent.click(await screen.findByRole('menuitem', { name: /Reset tab order/ }))
+    await waitFor(() => expect(app.tabOrder).toEqual([...TAB_ORDER]))
+    expect(save).toHaveBeenLastCalledWith({ tab_order: [...TAB_ORDER] })
   })
 
   it('link Changes to Branches and Branches to History, moving focus into the tab they open', async () => {
@@ -127,7 +169,7 @@ describe('the project tabs', () => {
     await fireEvent.keyDown(more, { key: 'ArrowDown' })
     await new Promise(r => setTimeout(r, 0))
     const items = [...screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^=menuitem]')]
-    expect(items.map(i => i.textContent?.replace('●', '').trim())).toEqual(['Project check', 'Export…', 'Notion…', 'Milestones…', 'Stages…', 'Refresh', 'About and help…', 'Dark', 'Light', 'Match my computer'])
+    expect(items.map(i => i.textContent?.replace('●', '').trim())).toEqual(['Project check', 'Export…', 'Notion…', 'Milestones…', 'Stages…', 'Refresh', 'About and help…', 'Dark', 'Light', 'Match my computer', 'Reset tab order'])
     expect(document.activeElement).toBe(items[0])
     expect(screen.getByRole('menuitemradio', { name: 'Dark' }).getAttribute('aria-checked')).toBe('true')
     await fireEvent.keyDown(items[0], { key: 'Escape' })

@@ -27,25 +27,51 @@ function acting() {
   return vi.spyOn(app, 'act').mockImplementation(async (_what, fn) => fn() as never)
 }
 
+const DEFAULTS = app.milestones
+
 describe('VersionLabels', () => {
-  it('adds a suggested tag, your own, and takes one off', async () => {
+  it('marks a milestone from the list, adds a tag of any word, and takes them off', async () => {
     app.project = '/p'
     acting()
     const tag = vi.spyOn(api, 'tag').mockResolvedValue({ version: 'a' } as never)
-    const ver = v('a', { tags: ['Demo'] })
+    const ver = v('a', { tags: ['Demo', 'for Sam'] })
     app.milestones = ['Demo', 'Mix', 'Master'].map(name => ({ name, color: '#a678ff' }))
-    vi.spyOn(api, 'changeList').mockResolvedValue({ milestones: app.milestones })
     render(VersionLabels, { version: ver })
-    await fireEvent.click(screen.getByRole('button', { name: '+ Tag' }))
-    expect(screen.queryByRole('button', { name: '+ Demo' })).toBeNull() // (it has that one)
-    await fireEvent.click(screen.getByRole('button', { name: '+ Master' }))
+    expect(screen.getByText('⚑ Demo')).toBeTruthy() // (a milestone: flagged)
+    expect(screen.getByRole('button', { name: 'for Sam: rename it on this version' })).toBeTruthy() // (a tag)
+    expect(screen.queryByRole('button', { name: 'Demo: rename it on this version' })).toBeNull() // (renamed in Milestones…)
+    await fireEvent.click(screen.getByRole('button', { name: '+ Milestone' }))
+    expect(screen.queryByRole('button', { name: '⚑ Demo' })).toBeNull() // (it has that one)
+    expect(screen.queryByRole('textbox')).toBeNull() // (milestones come from the list: no typing)
+    await fireEvent.click(screen.getByRole('button', { name: '⚑ Master' }))
     expect(tag).toHaveBeenLastCalledWith('/p', ver.id, 'Master', false)
     await fireEvent.click(screen.getByRole('button', { name: '+ Tag' }))
-    await fireEvent.input(screen.getByRole('textbox', { name: 'Your own tag' }), { target: { value: ' mix v3 ' } })
+    await fireEvent.input(screen.getByRole('textbox', { name: 'A tag' }), { target: { value: ' mix v3 ' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Tag' }))
     expect(tag).toHaveBeenLastCalledWith('/p', ver.id, 'mix v3', false)
-    await fireEvent.click(screen.getByRole('button', { name: 'Remove the tag Demo' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove the milestone Demo' }))
     expect(tag).toHaveBeenLastCalledWith('/p', ver.id, 'Demo', true)
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove the tag for Sam' }))
+    expect(tag).toHaveBeenLastCalledWith('/p', ver.id, 'for Sam', true)
+  })
+
+  it('offers the song\'s tags again, and never adds a tag to the milestones', async () => {
+    app.project = '/p'
+    acting()
+    const tag = vi.spyOn(api, 'tag').mockResolvedValue({ version: 'b' } as never)
+    const change = vi.spyOn(api, 'changeList').mockResolvedValue({ milestones: app.milestones })
+    app.milestones = [{ name: 'Mix', color: '#a678ff' }]
+    app.allVersions = [v('b', { tags: [] }), v('a', { tags: ['mix v3', 'Mix'] })]
+    const ver = app.allVersions[0]
+    render(VersionLabels, { version: ver })
+    expect(app.latestMilestone).toBeNull() // (app.versions: none here)
+    await fireEvent.click(screen.getByRole('button', { name: '+ Tag' }))
+    expect(screen.queryByRole('button', { name: '+ Mix' })).toBeNull() // (a milestone, not a tag)
+    await fireEvent.click(screen.getByRole('button', { name: '+ mix v3' }))
+    expect(tag).toHaveBeenLastCalledWith('/p', ver.id, 'mix v3', false)
+    expect(change).not.toHaveBeenCalled()
+    app.allVersions = []
+    app.milestones = DEFAULTS
   })
 
   it('edits the note', async () => {
@@ -148,12 +174,15 @@ describe('HistoryView', () => {
   it('shows milestones and the tasks ticked in a version, and can show only the milestones', async () => {
     app.project = '/p'
     vi.spyOn(api, 'tags').mockResolvedValue({ tags: [], suggested: ['Master'] })
+    app.milestones = [{ name: 'Master', color: '#a678ff' }]
     app.versions = [
       v('b', { parents: ['a'.padEnd(64, '0')], tags: ['Master'], tasks_done: ['new bridge'] }),
-      v('a'),
+      v('a', { tags: ['rough'] }), // (a tag, not a milestone)
     ]
     render(HistoryView)
     expect(screen.getByText('Master')).toBeTruthy()
+    expect(screen.getByText('rough')).toBeTruthy()
+    expect(app.latestMilestone?.name).toBe('Master')
     expect(screen.getByTitle('Tasks ticked off in this version').textContent).toMatch(/1/)
     expect(screen.getByText('Take a')).toBeTruthy()
     await fireEvent.click(screen.getByRole('button', { name: 'Milestones only' }))
@@ -185,5 +214,34 @@ describe('ChangesView', () => {
     await fireEvent.input(screen.getByLabelText('What to try next'), { target: { value: 'vocals' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
     expect(commit).toHaveBeenCalledWith('/p', 'Drums', '', [], 'vocals')
+  })
+
+  it('saves and marks the milestone in one step', async () => {
+    app.project = '/p'
+    app.milestones = DEFAULTS
+    app.status = { project: 'Song', branch: 'main', version: '', on_older_version: false,
+      changes: [{ path: 'Song.als', status: 'modified' }] } as unknown as Status
+    acting()
+    const id = 'y'.repeat(64)
+    vi.spyOn(api, 'commit').mockResolvedValue({ saved: { id }, to: id } as never)
+    const tag = vi.spyOn(api, 'tag').mockResolvedValue({ version: id } as never)
+    render(ChangesView)
+    await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: 'Final' } })
+    await fireEvent.click(screen.getByRole('button', { name: '⚑ Master' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
+    await waitFor(() => expect(tag).toHaveBeenCalledWith('/p', id, 'Master'))
+  })
+})
+
+describe('the header', () => {
+  it('shows the latest milestone on the way to where you are', async () => {
+    const { default: ProjectMain } = await import('./ProjectMain.svelte')
+    app.milestones = DEFAULTS
+    app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
+    app.versions = [v('c', { tags: ['rough'] }), v('b', { tags: ['Mix'] }), v('a', { tags: ['Demo'] })]
+    render(ProjectMain)
+    expect(screen.getByTitle('The latest milestone on the way to where you are').textContent).toMatch(/⚑ Mix ·/)
+    app.versions = []
+    app.status = null
   })
 })

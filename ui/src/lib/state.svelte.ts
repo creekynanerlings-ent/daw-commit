@@ -4,7 +4,7 @@
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
 import { ink } from './colors'
-import type { Appearance, BackupJob, Progress, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
+import type { Appearance, TabName, BackupJob, Progress, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -83,6 +83,9 @@ function remember(path: string): void {
   }
 }
 
+/** The tabs' usual order: saving first. */
+export const TAB_ORDER: readonly TabName[] = ['changes', 'tasks', 'branches', 'history']
+
 export class AppState {
   projects = $state<Project[]>([])
   project = $state('') // its folder
@@ -120,7 +123,8 @@ export class AppState {
   saidLeftOut = new Set<string>() // (project + stage: Notion left it out, already said)
   /** The tab shown, and a version History should open at (from a task's
    * "added in" link). */
-  tab = $state<'tasks' | 'changes' | 'history' | 'branches'>('changes')
+  tab = $state<TabName>('changes')
+  tabOrder = $state<TabName[]>([...TAB_ORDER]) // the tabs, as you dragged them (kept for the computer)
   showVersion = $state('')
   checkUpdates = $state(false) // (look for a newer version: off unless turned on)
   update = $state<UpdateInfo | null>(null)
@@ -423,6 +427,33 @@ export class AppState {
     return 'Done'
   }
 
+  /** A saved tab order as the window uses it: known tabs once each, then the rest in the usual order. */
+  static tabsIn(order: unknown): TabName[] {
+    const seen: TabName[] = []
+    for (const t of Array.isArray(order) ? order : [])
+      if ((TAB_ORDER as readonly string[]).includes(t) && !seen.includes(t)) seen.push(t)
+    return [...seen, ...TAB_ORDER.filter(t => !seen.includes(t))]
+  }
+
+  /** Puts the tabs in a new order and keeps it (back as it was if it can't be kept). */
+  async setTabOrder(order: TabName[]): Promise<void> {
+    const was = this.tabOrder
+    this.tabOrder = AppState.tabsIn(order)
+    try {
+      await api.saveSettings({ tab_order: this.tabOrder })
+    } catch (e) {
+      this.tabOrder = was
+      this.toast('error', (e as ApiError).message ?? 'The tab order couldn’t be kept')
+    }
+  }
+
+  /** Moves a tab to place i (0 is first). */
+  moveTab(t: TabName, i: number): Promise<void> {
+    const rest = this.tabOrder.filter(x => x !== t)
+    rest.splice(Math.max(0, Math.min(i, rest.length)), 0, t)
+    return this.setTabOrder(rest)
+  }
+
   static systemDarkNow(): boolean {
     return typeof window !== 'undefined' && !!window.matchMedia && !window.matchMedia('(prefers-color-scheme: light)').matches
   }
@@ -435,6 +466,7 @@ export class AppState {
       if (s.milestones) this.milestones = s.milestones
       if (s.stages) this.stages = s.stages
       this.checkUpdates = s.check_updates === true
+      if (s.tab_order) this.tabOrder = AppState.tabsIn(s.tab_order)
       if (this.checkUpdates) void this.lookForUpdate()
     } catch {
       /* (the usual ones meanwhile) */
@@ -462,6 +494,29 @@ export class AppState {
     } catch {
       /* (no note: the check is never in the way) */
     }
+  }
+
+  /** Whether a tag is a milestone: a name on the milestones list (⋯ → Milestones…). */
+  isMilestone(name: string): boolean {
+    return this.milestones.some(m => m.name.toLowerCase() === name.toLowerCase())
+  }
+
+  /** The song's own tags (not milestones), the newest used first. */
+  get songTags(): string[] {
+    const out: string[] = []
+    for (const v of this.allVersions.length ? this.allVersions : this.versions)
+      for (const t of v.tags ?? [])
+        if (!this.isMilestone(t) && !out.some(x => x.toLowerCase() === t.toLowerCase())) out.push(t)
+    return out
+  }
+
+  /** The latest milestone on the way to where you are, and when that version was saved. */
+  get latestMilestone(): { name: string; time: string } | null {
+    for (const v of this.versions) {
+      const m = (v.tags ?? []).find(t => this.isMilestone(t))
+      if (m) return { name: m, time: v.time }
+    }
+    return null
   }
 
   /** A stage's or milestone's colour as drawn in this window ("" when it isn't in the list: grey). */

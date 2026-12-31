@@ -108,11 +108,63 @@ describe('PluginView', () => {
     })
     render(PluginView)
     await fireEvent.click(await screen.findByText('Choose folder…'))
-    const start = await screen.findByText('Start tracking it')
-    expect(screen.getByText('Start keeping versions of New?')).toBeTruthy()
+    const start = await screen.findByText('Turn on versions')
+    expect(screen.getByText('Turn on versions for New?')).toBeTruthy()
     await fireEvent.click(start)
     await waitFor(() => expect(window.dcmPluginSetProject).toHaveBeenCalledWith('/Music/New Project'))
     expect(calls.some(c => c.body?.init === true)).toBe(true)
+  })
+})
+
+describe('finding the song Live has open', () => {
+  it('offers to turn on versions for the song Live\'s log names, in one click', async () => {
+    window.dcmPluginGetProject = async () => ''
+    window.dcmPluginSetProject = vi.fn(async () => true)
+    window.dcmPluginChooseFolder = async () => ''
+    const calls = serve({
+      ...common,
+      '/api/current': () => [200, { project: '', found: { set: '/Music/Night Bus Project/Night Bus.als', project: '/Music/Night Bus Project' } }],
+      '/api/projects': (u, b) => {
+        if (b && !b.init) return [404, { ok: false, error: { code: 'not_a_project', message: 'not tracked' } }]
+        return [200, { projects: b ? [{ path: b.path, name: 'Night Bus', missing: false }] : [] }]
+      },
+    })
+    render(PluginView)
+    expect(await screen.findByText('Turn on versions for Night Bus?')).toBeTruthy()
+    expect(screen.getByText('/Music/Night Bus Project')).toBeTruthy()
+    await fireEvent.click(screen.getByRole('button', { name: 'Turn on versions' }))
+    await waitFor(() => expect(window.dcmPluginSetProject).toHaveBeenCalledWith('/Music/Night Bus Project'))
+    expect(calls.some(c => c.body?.init === true && c.body?.path === '/Music/Night Bus Project')).toBe(true)
+  })
+
+  it('does nothing until asked, and Not this song… goes to the picker', async () => {
+    window.dcmPluginGetProject = async () => ''
+    window.dcmPluginSetProject = vi.fn(async () => true)
+    window.dcmPluginChooseFolder = async () => ''
+    const calls = serve({
+      ...common,
+      '/api/current': () => [200, { project: '', found: { set: '/Music/X Project/X.als', project: '/Music/X Project' } }],
+    })
+    render(PluginView)
+    await fireEvent.click(await screen.findByRole('button', { name: 'Not this song…' }))
+    expect(await screen.findByText('Which project is this?')).toBeTruthy()
+    expect(calls.some(c => c.path === '/api/projects' && c.body)).toBe(false)
+    expect(window.dcmPluginSetProject).not.toHaveBeenCalled()
+  })
+
+  it('asks to save a song that was never saved, then looks again', async () => {
+    window.dcmPluginGetProject = async () => ''
+    window.dcmPluginChooseFolder = async () => ''
+    let saved = false
+    serve({
+      ...common,
+      '/api/current': () => [200, saved ? { project: '', found: { set: '/M/S Project/S.als', project: '/M/S Project' } } : { project: '', found: null, untitled: true }],
+    })
+    render(PluginView)
+    expect(await screen.findByText(/This song isn't saved yet/)).toBeTruthy()
+    saved = true
+    await fireEvent.click(screen.getByRole('button', { name: 'Look again' }))
+    expect(await screen.findByText('Turn on versions for S?')).toBeTruthy()
   })
 })
 

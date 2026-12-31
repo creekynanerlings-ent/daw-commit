@@ -17,9 +17,12 @@
     return v ? title(v.message) : id ? short(id) : ''
   })
 
-  async function commit(title: string, details: string, next: string) {
-    await app.act('Saving a version', () => api.commit(app.project, title, details, [], next), r =>
-      r.saved ? `Saved “${title}”` : 'Nothing changed since the last version')
+  async function commit(title: string, details: string, next: string, milestone = '') {
+    await app.act('Saving a version', async () => {
+      const r = await api.commit(app.project, title, details, [], next)
+      if (r.saved && milestone) await api.tag(app.project, r.to, milestone) // (in one step: saved, then marked)
+      return r
+    }, r => r.saved ? `Saved “${title}”${milestone ? ` as ${milestone}` : ''}` : 'Nothing changed since the last version')
   }
 
   // No "Are you sure?" for discards: they can be taken back (Undo in the

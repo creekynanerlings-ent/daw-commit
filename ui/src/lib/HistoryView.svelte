@@ -78,7 +78,7 @@
   let starredOnly = $state(false)
   let showHidden = $state(false) // hidden versions too (dimmed)
   let scoped = $derived(every && app.allVersions.length ? app.allVersions : app.versions)
-  let anyTagged = $derived(scoped.some(v => v.tags?.length))
+  let anyTagged = $derived(scoped.some(v => v.tags?.some(t => app.isMilestone(t))))
   let anyStarred = $derived(scoped.some(v => v.star))
   let hiddenCount = $derived(scoped.filter(v => v.hidden).length)
   $effect(() => {
@@ -145,7 +145,7 @@
   }
   let filtering = $derived(milestones || starredOnly || when !== 'any' || !!query.trim())
   let shown = $derived(scoped.filter(v =>
-    (showHidden || !v.hidden || v.id === here) && (!milestones || v.tags?.length) && (!starredOnly || v.star)
+    (showHidden || !v.hidden || v.id === here) && (!milestones || v.tags?.some(t => app.isMilestone(t))) && (!starredOnly || v.star)
     && (matched === null || !query.trim() || matched.has(v.id)) && inTime(v)))
   let summaries = $state<Record<string, string>>({}) // worked out since the history was read
   const summaryOf = (v: Version) => formats(v.summary ?? summaries[v.id] ?? '')
@@ -279,7 +279,8 @@
                 {#each v.branches as b}<span class="tag" style:--c="var(--lane-{colorOf(b)})">{b}</span>{/each}
               {/if}
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
-              {#each v.tags ?? [] as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}>{t}</span>{/each}
+              {#each (v.tags ?? []).filter(t => app.isMilestone(t)) as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}><span aria-hidden="true">⚑ </span>{t}</span>{/each}
+              {#each (v.tags ?? []).filter(t => !app.isMilestone(t)) as t}<span class="word">{t}</span>{/each}
               {#if v.tasks_done?.length}<span class="todo-count" title="Tasks ticked off in this version">✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
               {#if v.hidden}<span class="faint"> · hidden</span>{/if}
             </span>
@@ -600,6 +601,17 @@
     background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent);
     border: 1px solid var(--c, var(--accent-line));
     color: var(--text);
+  }
+
+  .word {
+    display: inline-block;
+    white-space: nowrap;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--panel-3);
+    border: 1px solid var(--line);
+    color: var(--muted);
   }
 
   .todo-count {

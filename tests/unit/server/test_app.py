@@ -275,12 +275,31 @@ def test_version(client):
 
 def test_current_project_follows_live(client, proj, monkeypatch):
     monkeypatch.setattr(livecheck, "running", lambda: True)
+    monkeypatch.setattr(livecheck, "open_names", lambda: [])
     monkeypatch.setattr(livecheck, "open_set", lambda root: "Song.als" if root == proj else "")
-    assert client.get("/api/current")[1]["result"] == {"project": proj}
+    none = {"found": None, "untitled": False}
+    assert client.get("/api/current")[1]["result"] == {"project": proj, **none}
     monkeypatch.setattr(livecheck, "open_set", lambda root: "?")  # can't tell: none
-    assert client.get("/api/current")[1]["result"] == {"project": ""}
+    assert client.get("/api/current")[1]["result"] == {"project": "", **none}
     monkeypatch.setattr(livecheck, "running", lambda: False)
-    assert client.get("/api/current")[1]["result"] == {"project": ""}
+    assert client.get("/api/current")[1]["result"] == {"project": "", **none}
+
+
+def test_current_finds_a_new_song_from_lives_log(client, tmp_path, monkeypatch):
+    from dawcommit.platform import livelog
+
+    song = tmp_path / "Night Bus Project"
+    (song / "Ableton Project Info").mkdir(parents=True)
+    (song / "Night Bus.als").write_bytes(b"x")
+    log = tmp_path / "Log.txt"
+    log.write_text(f'2026-12-31T10:00:00.1: info: Loading document "{song / "Night Bus.als"}"\n', encoding="utf-8")
+    monkeypatch.setattr(livelog, "newest_log", lambda dirs=None: str(log))
+    monkeypatch.setattr(livecheck, "running", lambda: True)
+    monkeypatch.setattr(livecheck, "open_names", lambda: ["DAW Commit/Main", "Night Bus"])
+    r = client.get("/api/current")[1]["result"]
+    assert r == {"project": "", "found": {"set": str(song / "Night Bus.als"), "project": str(song)}, "untitled": False}
+    monkeypatch.setattr(livecheck, "open_names", lambda: ["Untitled"])
+    assert client.get("/api/current")[1]["result"] == {"project": "", "found": None, "untitled": True}
 
 
 def test_open_app(client, monkeypatch):
@@ -766,6 +785,18 @@ def test_appearance_is_kept_for_the_computer(client):
     assert client.get("/api/settings")[1]["result"]["appearance"] == "system"
     status, r = client.req("PUT", "/api/settings", {"appearance": "pink"})
     assert status == 400
+
+
+def test_the_tab_order_is_kept_for_the_computer(client):
+    from dawcommit.server import settings
+
+    assert client.get("/api/settings")[1]["result"]["tab_order"] == ["changes", "tasks", "branches", "history"]
+    status, r = client.req("PUT", "/api/settings", {"tab_order": ["history", "changes"]})
+    assert status == 200 and r["result"]["tab_order"] == ["history", "changes", "tasks", "branches"]  # (the rest after)
+    assert client.get("/api/settings")[1]["result"]["tab_order"][0] == "history"
+    assert client.req("PUT", "/api/settings", {"tab_order": ["mixer"]})[0] == 400
+    assert settings.tab_order(["tasks", "tasks", 3, "nope"]) == ["tasks", "changes", "branches", "history"]
+    assert settings.tab_order("broken") == ["changes", "tasks", "branches", "history"]
 
 
 def test_a_task_can_be_moved_and_given_a_stage(client, proj):

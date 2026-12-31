@@ -38,7 +38,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__
 from ..cli import main as climain
-from ..platform import livecheck, opening
+from ..platform import livecheck, livelog, opening
 from ..project import R3VError, Repo
 from . import backupjobs, enginefile, livehandoff, registry, report, settings, summaryfill, updates
 from . import models as m
@@ -473,13 +473,24 @@ def create_app(api: API) -> FastAPI:
     @app.get("/api/current")
     def current() -> Response:
         """The listed project whose set Live has open ("" when none, or when
-        Live's windows can't be read)."""
-        found = ""
+        Live's windows can't be read), and for a song not listed yet where
+        Live's log says it is (``found``: its set and project folder, or
+        None), and ``untitled`` when Live's open set was never saved."""
+        listed = ""
+        found = None
+        untitled = False
         if livecheck.running():
             for p in registry.listed():
                 if not p["missing"] and livecheck.open_set(p["path"]) not in ("", "?"):
-                    found = p["path"]
-        return _ok({"project": found})
+                    listed = p["path"]
+            if not listed:
+                names = [n for n in livecheck.open_names() if not n.startswith("DAW Commit – ")]
+                untitled = any(n.lower().startswith("untitled") for n in names)
+                for n in names:
+                    found = livelog.find(n)
+                    if found:
+                        break
+        return _ok({"project": listed, "found": found, "untitled": untitled and not found})
 
     @app.post("/api/open-app")
     def open_app(api: Engine, body: m.OpenApp) -> Response:

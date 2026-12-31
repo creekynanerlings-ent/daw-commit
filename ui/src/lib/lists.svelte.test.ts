@@ -136,36 +136,29 @@ describe('Tasks with your own stages', () => {
 })
 
 describe('A tag on one version', () => {
-  it('can be renamed there, and an own tag can join your milestones', async () => {
+  it('can be renamed there; a milestone can only be taken off', async () => {
     app.project = '/p'
     vi.spyOn(app, 'act').mockImplementation(async (_w, fn) => fn() as never)
     const rename = vi.spyOn(api, 'renameTag').mockResolvedValue({ version: 'a' } as never)
     vi.spyOn(api, 'tag').mockResolvedValue({ version: 'a' } as never)
-    const change = vi.spyOn(api, 'changeList').mockResolvedValue({ milestones: app.milestones })
-    const v = ver({ tags: ['Mix'] })
+    const v = ver({ tags: ['Mix', 'rough'] })
     render(VersionLabels, { version: v })
-    await fireEvent.click(screen.getByRole('button', { name: 'Mix: rename it on this version' }))
-    await fireEvent.input(screen.getByLabelText('New name for the tag Mix on this version'), { target: { value: 'Rough mix' } })
+    expect(screen.queryByRole('button', { name: 'Mix: rename it on this version' })).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'rough: rename it on this version' }))
+    await fireEvent.input(screen.getByLabelText('New name for the tag rough on this version'), { target: { value: 'rough mix' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
-    expect(rename).toHaveBeenCalledWith('/p', v.id, 'Mix', 'Rough mix')
-
-    await fireEvent.click(screen.getByRole('button', { name: '+ Tag' }))
-    await fireEvent.input(screen.getByLabelText('Your own tag'), { target: { value: 'Vocals done' } })
-    const keep = screen.getByLabelText('Add to my milestones') as HTMLInputElement
-    expect(keep.checked).toBe(false) // (every song shares the list: only when asked)
-    await fireEvent.click(keep)
-    await fireEvent.click(screen.getByRole('button', { name: 'Tag' }))
-    await waitFor(() => expect(change).toHaveBeenCalledWith('milestones', { op: 'add', name: 'Vocals done' }))
+    expect(rename).toHaveBeenCalledWith('/p', v.id, 'rough', 'rough mix')
   })
 
-  it('leaves an own tag out of your milestones unless you tick it', async () => {
+  it('is never added to the milestones', async () => {
     app.project = '/p'
     vi.spyOn(app, 'act').mockImplementation(async (_w, fn) => fn() as never)
     const tag = vi.spyOn(api, 'tag').mockResolvedValue({ version: 'a' } as never)
     const change = vi.spyOn(api, 'changeList').mockResolvedValue({ milestones: app.milestones })
     render(VersionLabels, { version: ver({ tags: [] }) })
     await fireEvent.click(screen.getByRole('button', { name: '+ Tag' }))
-    await fireEvent.input(screen.getByLabelText('Your own tag'), { target: { value: 'mix v3' } })
+    await fireEvent.input(screen.getByLabelText('A tag'), { target: { value: 'mix v3' } })
+    expect(screen.queryByLabelText('Add to my milestones')).toBeNull()
     await fireEvent.click(screen.getByRole('button', { name: 'Tag' }))
     await waitFor(() => expect(tag).toHaveBeenCalled())
     expect(change).not.toHaveBeenCalled()

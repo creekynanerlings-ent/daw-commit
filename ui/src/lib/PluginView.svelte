@@ -9,9 +9,11 @@
   import { ago } from './format'
   import { app } from './state.svelte'
 
-  type Step = 'loading' | 'choose' | 'track' | 'ready'
+  type Step = 'loading' | 'found' | 'choose' | 'track' | 'ready'
   let step = $state<Step>('loading')
   let suggested = $state('') // the project whose set Live has open
+  let found = $state<{ set: string; project: string } | null>(null) // a new song, where Live's log says it is
+  let untitled = $state(false) // Live's song was never saved
   let pending = $state('') // a folder picked, not tracked yet
   let error = $state('')
   let busy = $state(false)
@@ -26,8 +28,37 @@
     await app.loadProjects()
     const bound = await bridge.project()
     if (bound && (await use(bound, false))) return
-    suggested = await api.current().catch(() => '')
-    step = 'choose'
+    await look()
+  }
+
+  /** Asks the engine which song Live has open. */
+  async function look() {
+    const s = await api.liveSong().catch(() => ({ project: '', found: null, untitled: false }))
+    suggested = s.project
+    found = s.project ? null : (s.found ?? null)
+    untitled = !s.project && !found && !!s.untitled
+    step = found ? 'found' : 'choose'
+  }
+
+  /** Turns on versions for the song Live has open, in one click. */
+  async function turnOn(folder: string) {
+    busy = true
+    error = ''
+    try {
+      try {
+        app.projects = await api.addProject(folder)
+      } catch (e) {
+        if ((e as ApiError).code !== 'not_a_project') throw e
+        app.projects = await api.addProject(folder, true)
+      }
+      await bridge.setProject(folder)
+      await app.open(folder)
+      step = 'ready'
+    } catch (e) {
+      error = (e as ApiError).message
+    } finally {
+      busy = false
+    }
   }
 
   /** Shows folder as the plugin's project; false when it isn't tracked
@@ -87,16 +118,27 @@
   {:else}
     <div class="first">
       <span class="logo" aria-hidden="true"></span>
-      {#if step === 'track'}
-        <h1>Start keeping versions of {name(pending)}?</h1>
+      {#if step === 'found' && found}
+        <h1>Turn on versions for {name(found.project)}?</h1>
+        <p class="muted">{found.project}</p>
+        <p class="muted">This is the song open in Live. DAW Commit adds a hidden <code>.r3v</code> folder there, where your versions are kept. The plugin remembers it in the song.</p>
+        <div class="buttons">
+          <button onclick={() => { found = null; step = 'choose' }}>Not this song…</button>
+          <button class="primary" disabled={busy} onclick={() => found && turnOn(found.project)}>{busy ? 'Starting…' : 'Turn on versions'}</button>
+        </div>
+      {:else if step === 'track'}
+        <h1>Turn on versions for {name(pending)}?</h1>
         <p class="muted">{pending}</p>
         <p class="muted">DAW Commit adds a hidden <code>.r3v</code> folder there, where your versions are kept. Then you save your first version from the Changes tab.</p>
         <div class="buttons">
           <button onclick={change}>Back</button>
-          <button class="primary" disabled={busy} onclick={track}>{busy ? 'Starting…' : 'Start tracking it'}</button>
+          <button class="primary" disabled={busy} onclick={track}>{busy ? 'Starting…' : 'Turn on versions'}</button>
         </div>
       {:else}
         <h1>Which project is this?</h1>
+        {#if untitled}
+          <p class="note">This song isn't saved yet. Save it in Live (⌘S / Ctrl+S), then click <strong>Look again</strong>.</p>
+        {/if}
         <p class="muted">Pick the Live project folder this set belongs to (the one with “Ableton Project Info” in it). The plugin remembers it in the set.</p>
         <div class="choices">
           {#if suggested}
@@ -105,6 +147,7 @@
           {#if bridge.present}
             <button class:primary={!suggested} onclick={choose}>Choose folder…</button>
           {/if}
+          <button onclick={look}>Look again</button>
           {#each app.projects.filter(p => !p.missing && p.path !== suggested) as p}
             <button onclick={() => use(p.path)}>{p.name}{#if p.last}<span class="faint"> · {p.branch} · {ago(p.last.time, app.now)}</span>{/if}</button>
           {/each}
@@ -155,6 +198,14 @@
   }
 
   .choices,
+  .note {
+    margin: 4px 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--mod-soft);
+    color: var(--text);
+  }
+
   .buttons {
     display: flex;
     flex-wrap: wrap;

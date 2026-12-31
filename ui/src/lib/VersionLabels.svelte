@@ -1,6 +1,8 @@
 <script lang="ts">
-  // A version's milestone tags and note, in History's details (and the song's
-  // tasks ticked while on it).
+  // A version's milestones and tags and its note, in History's details (and
+  // the song's tasks ticked while on it). A milestone is a step in the song's
+  // life, from the shared list (⋯ → Milestones…); a tag is any word to find
+  // the version by, kept with the song.
   // They're kept beside the history, so adding them changes no version.
   import { api } from './api'
   import { app } from './state.svelte'
@@ -10,27 +12,29 @@
   // note and the tasks ticked on it (below it).
   let { version, part = 'tags' }: { version: Version; part?: 'tags' | 'notes' } = $props()
 
-  let tags = $derived(version.tags ?? [])
-  // Your milestones (⋯ → Milestones…), less those this version has.
-  let offered = $derived(app.milestones.map(m => m.name).filter(s => !tags.some(t => t.toLowerCase() === s.toLowerCase())))
-  let keep = $state(false) // an own tag joins your milestones only when asked (they're shared by every song)
+  let all = $derived(version.tags ?? [])
+  let marks = $derived(all.filter(t => app.isMilestone(t)))
+  let tags = $derived(all.filter(t => !app.isMilestone(t)))
+  const has = (s: string) => all.some(t => t.toLowerCase() === s.toLowerCase())
+  // The milestones (⋯ → Milestones…), less those this version has.
+  let offered = $derived(app.milestones.map(m => m.name).filter(s => !has(s)))
+  // The song's own tags already used, less this version's: one click to use again.
+  let used = $derived(app.songTags.filter(s => !has(s)))
   let renaming = $state('') // the tag being renamed on this version
   let renamed = $state('')
   let newTag = $state('')
   let note = $state('')
   let editing = $state(false)
-  let adding = $state(false) // the tag choices are open
+  let adding = $state<'' | 'milestone' | 'tag'>('') // which choice is open
   let busy = $state(false)
 
   $effect(() => {
     void version.id // (another version picked: its note, not the half-typed one)
     note = version.note ?? ''
     editing = false
-    adding = false
+    adding = ''
     renaming = ''
   })
-
-  const mine = (t: string) => app.milestones.some(m => m.name.toLowerCase() === t.toLowerCase())
 
   async function rename(e: Event, old: string) {
     e.preventDefault()
@@ -55,11 +59,11 @@
     if (!t || busy) return
     busy = true
     try {
-      await app.act(remove ? 'Removing the tag' : 'Adding the tag', () => api.tag(app.project, version.id, t, remove))
+      const what = app.isMilestone(t) ? 'milestone' : 'tag'
+      await app.act(remove ? `Removing the ${what}` : `Adding the ${what}`, () => api.tag(app.project, version.id, t, remove))
       if (!remove) {
-        if (t === newTag.trim() && keep && !mine(t)) void app.changeList('milestones', { op: 'add', name: t }, true)
         newTag = ''
-        adding = false
+        adding = ''
       }
     } catch {
       /* (said in a toast) */
@@ -84,7 +88,11 @@
 
 {#if part === 'tags'}
 <div class="labels">
-  <div class="chips" role="group" aria-label="Milestones">
+  <div class="chips" role="group" aria-label="Milestones and tags">
+    {#each marks as t (t)}
+      <span class="milestone" style:--c={app.colorOf('milestones', t) || null}><span class="name">⚑ {t}</span><button class="x"
+        aria-label="Remove the milestone {t}" disabled={busy || !!app.working} onclick={() => tag(t, true)}>×</button></span>
+    {/each}
     {#each tags as t (t)}
       {#if renaming === t}
         <form class="rename" onsubmit={e => rename(e, t)}>
@@ -94,30 +102,41 @@
           <button type="submit" class="primary tiny" disabled={busy || !renamed.trim()}>Rename</button>
         </form>
       {:else}
-        <span class="milestone" style:--c={app.colorOf('milestones', t) || null}><button class="name"
-          title="Rename it on this version" aria-label="{t}: rename it on this version" disabled={busy || !!app.working}
-          onclick={() => { renaming = t; renamed = t }}>{t}</button><button class="x" aria-label="Remove the tag {t}"
-          disabled={busy || !!app.working} onclick={() => tag(t, true)}>×</button></span>
+        <span class="tag"><button class="name" title="Rename it on this version" aria-label="{t}: rename it on this version"
+          disabled={busy || !!app.working} onclick={() => { renaming = t; renamed = t }}>{t}</button><button class="x"
+          aria-label="Remove the tag {t}" disabled={busy || !!app.working} onclick={() => tag(t, true)}>×</button></span>
       {/if}
     {/each}
-    <button class="ghost tiny" aria-expanded={adding} disabled={!!app.working} onclick={() => (adding = !adding)}
-      title="Mark this version as a milestone: Demo, Mix, Master…">{adding ? 'Close' : '+ Tag'}</button>
+    <button class="ghost tiny" aria-expanded={adding === 'milestone'} disabled={!!app.working || !offered.length}
+      onclick={() => (adding = adding === 'milestone' ? '' : 'milestone')}
+      title="Mark a step in the song's life: Demo, Mix, Master…">{adding === 'milestone' ? 'Close' : '+ Milestone'}</button>
+    <button class="ghost tiny" aria-expanded={adding === 'tag'} disabled={!!app.working}
+      onclick={() => (adding = adding === 'tag' ? '' : 'tag')}
+      title="Any word to find this version by, like “mix v3”">{adding === 'tag' ? 'Close' : '+ Tag'}</button>
   </div>
-  {#if adding}
+  {#if adding === 'milestone'}
     <div class="picker">
-      <div class="chips" role="group" aria-label="Suggested tags">
+      <div class="chips" role="group" aria-label="Milestones">
         {#each offered as s (s)}
-          <button class="ghost tiny" disabled={busy || !!app.working} onclick={() => tag(s)}
-            title="Tag this version “{s}”">+ {s}</button>
+          <button class="ghost tiny" style:--c={app.colorOf('milestones', s) || null} disabled={busy || !!app.working}
+            onclick={() => tag(s)} title="Mark this version “{s}”">⚑ {s}</button>
         {/each}
       </div>
+      <p class="faint small">To add, rename or colour milestones: ⋯ → Milestones…</p>
+    </div>
+  {:else if adding === 'tag'}
+    <div class="picker">
       <form class="row" onsubmit={e => { e.preventDefault(); void tag(newTag) }}>
-        <input aria-label="Your own tag" placeholder="Your own tag, e.g. “mix v3”" maxlength="40" bind:value={newTag}
+        <input aria-label="A tag" placeholder="A tag, e.g. “mix v3”" maxlength="40" bind:value={newTag}
           disabled={busy || !!app.working} />
         <button type="submit" disabled={busy || !!app.working || !newTag.trim()}>Tag</button>
       </form>
-      {#if newTag.trim() && !mine(newTag.trim())}
-        <label class="small keep"><input type="checkbox" bind:checked={keep} /> Add to my milestones</label>
+      {#if used.length}
+        <div class="chips" role="group" aria-label="This song's tags">
+          {#each used.slice(0, 8) as s (s)}
+            <button class="ghost tiny" disabled={busy || !!app.working} onclick={() => tag(s)} title="Tag this version “{s}”">+ {s}</button>
+          {/each}
+        </div>
       {/if}
     </div>
   {/if}
@@ -195,14 +214,6 @@
     color: var(--text);
   }
 
-  .milestone .name {
-    border: 0;
-    background: transparent;
-    padding: 0 4px 0 6px;
-    min-height: 24px;
-    color: var(--text);
-    cursor: text;
-  }
 
   .rename {
     display: inline-flex;
@@ -213,12 +224,37 @@
     width: 14ch;
   }
 
-  .keep {
+  .milestone .name {
+    cursor: default;
+    padding: 2px 4px 2px 8px;
+  }
+
+  .tag {
     display: inline-flex;
-    gap: 6px;
     align-items: center;
-    margin-top: 6px;
-    color: var(--muted);
+    gap: 2px;
+    padding: 0 2px;
+    border-radius: 8px;
+    background: var(--panel-3);
+    border: 1px solid var(--line);
+    color: var(--text);
+  }
+
+  .tag .name {
+    border: 0;
+    background: transparent;
+    padding: 0 4px 0 6px;
+    min-height: 24px;
+    color: var(--text);
+    cursor: text;
+  }
+
+  .picker .small {
+    margin: 0;
+  }
+
+  .picker .row + .chips {
+    margin: 8px 0 0;
   }
 
   .x {

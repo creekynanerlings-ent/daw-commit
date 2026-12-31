@@ -1,6 +1,8 @@
 <script lang="ts">
-  // Saving a version: a title, and details if you like, and what to try
-  // next (it becomes one of the song's tasks).
+  // Saving a version: a title, and details if you like, what to try next
+  // (it becomes one of the song's tasks), and a milestone if this is one.
+  import { app } from './state.svelte'
+
   let {
     disabled = false,
     compact = false,
@@ -8,12 +10,13 @@
   }: {
     disabled?: boolean
     compact?: boolean
-    oncommit: (title: string, details: string, next: string) => Promise<unknown>
+    oncommit: (title: string, details: string, next: string, milestone?: string) => Promise<unknown>
   } = $props()
 
   let title = $state('')
   let details = $state('')
   let next = $state('')
+  let milestone = $state('') // the milestone this version is, if any
   let busy = $state(false)
 
   async function submit(e: Event) {
@@ -21,10 +24,11 @@
     if (!title.trim() || busy || disabled) return
     busy = true
     try {
-      await oncommit(title.trim(), details.trim(), next.trim())
+      await oncommit(title.trim(), details.trim(), next.trim(), milestone)
       title = ''
       details = ''
       next = ''
+      milestone = ''
     } catch {
       /* (said in a toast; the text stays for another try) */
     } finally {
@@ -43,6 +47,16 @@
     <textarea aria-label="Details" placeholder="Details (optional)" rows="2" bind:value={details} disabled={disabled || busy}></textarea>
     <input aria-label="What to try next" placeholder="What to try next? (optional: it becomes a task)" bind:value={next}
       disabled={disabled || busy} />
+    {#if app.milestones.length}
+      <div class="milestones" role="group" aria-label="Milestone (optional)">
+        <span class="faint small">Milestone:</span>
+        {#each app.milestones as m (m.name)}
+          <button type="button" class="ghost tiny pick" class:on={milestone === m.name} aria-pressed={milestone === m.name}
+            style:--c={app.colorOf('milestones', m.name) || null} disabled={disabled || busy}
+            onclick={() => (milestone = milestone === m.name ? '' : m.name)}>⚑ {m.name}</button>
+        {/each}
+      </div>
+    {/if}
   {/if}
   <button class="primary" type="submit" disabled={disabled || busy || !title.trim()}>
     {busy ? 'Saving…' : 'Save version'}
@@ -62,6 +76,24 @@
 
   textarea {
     resize: vertical;
+  }
+
+  .milestones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .commit .milestones button {
+    justify-self: auto;
+    min-width: 0;
+  }
+
+  .pick.on {
+    background: color-mix(in srgb, var(--c, var(--accent)) 22%, transparent);
+    border-color: var(--c, var(--accent-line));
+    color: var(--text);
   }
 
   .compact {

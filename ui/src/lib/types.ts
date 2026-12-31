@@ -62,7 +62,10 @@ export interface Settings {
   milestones: ListItem[]
   stages: ListItem[]
   check_updates: boolean
+  tab_order?: TabName[]
 }
+
+export type TabName = 'changes' | 'tasks' | 'branches' | 'history'
 
 /** GET /api/update: the latest release, when the check is on. */
 export interface UpdateInfo {
@@ -174,6 +177,13 @@ export interface Progress {
   files_done: number
   files: number
   seconds: number // since it began
+}
+
+/** The song Live has open (GET /api/current). */
+export interface LiveSong {
+  project: string // a listed project whose set is open ("" when none)
+  found?: { set: string; project: string } | null // a song not listed yet, from Live's log
+  untitled?: boolean // Live's open song was never saved
 }
 
 /** What changed in one file, in plain words (the engine's project/details.py). */
