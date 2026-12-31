@@ -29,7 +29,7 @@ def stamps(root: str) -> list[tuple[str, int, int]]:
     for folder, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP)
         for name in files:
-            if not name.lower().endswith(".als"):
+            if not name.lower().endswith(".als") or name.startswith("._"):  # (._: macOS's, not a set)
                 continue
             p = os.path.join(folder, name)
             try:

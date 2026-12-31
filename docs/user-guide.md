@@ -1119,7 +1119,10 @@ Task Type. To fix it, rename the stage without the comma.
   DAW Commit adds the new name in Notion; the old option stays there until
   you delete it in Notion.
 - **What isn't kept in versions:** Live's analysis files (`.asd`), Live's
-  own **Backup** folder, and the **vc-backups** folder.
+  own **Backup** folder, the **vc-backups** folder, and the hidden files
+  your computer adds on its own (`.DS_Store`, and the `._` files a Mac
+  writes beside every file on an external drive formatted for both Mac and
+  Windows, called exFAT).
 - **Frozen tracks:** Live writes a frozen track's audio into the project
   folder (**Samples/Processed/Freeze**), so the next version keeps it. It
   can be large; freezing again makes it again.

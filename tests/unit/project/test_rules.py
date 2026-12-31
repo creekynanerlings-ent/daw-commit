@@ -48,6 +48,9 @@ def test_core():
     assert core(".DS_Store", False) and core("Thumbs.db", False) and core(".r3v-123", False)
     assert core("Icon\r", False) and core("Samples/Icon\r", False)  # macOS custom folder icon
     assert not core("Icon", False) and not core("Icon.png", False)
+    # macOS's AppleDouble files (exFAT drives), at any depth; a dot file isn't one
+    assert core("._Song.als", False) and core("Samples/Recorded/._take 1.wav", False) and core("._Samples", False)
+    assert not core(".hidden", False) and not core("a._b.wav", False)
     assert core("x~lock~", False) and not core("Song.als", False) and not core(".gitignore", False)
 
 
