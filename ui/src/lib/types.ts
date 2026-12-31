@@ -196,9 +196,17 @@ export interface Progress {
 }
 
 /** The song Live has open (GET /api/current). */
+/** A song not in the list yet, where Live's log says it is. */
+export interface FoundSong {
+  set: string
+  project: string
+  name?: string // the name its versions were given, else its folder's
+  versions?: boolean // it has versions already (a .r3v folder)
+}
+
 export interface LiveSong {
   project: string // a listed project whose set is open ("" when none)
-  found?: { set: string; project: string } | null // a song not listed yet, from Live's log
+  found?: FoundSong | null // a song not listed yet, from Live's log
   untitled?: boolean // Live's open song was never saved
 }
 

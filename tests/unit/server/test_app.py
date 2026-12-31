@@ -307,7 +307,13 @@ def test_current_finds_a_new_song_from_lives_log(client, tmp_path, monkeypatch):
     monkeypatch.setattr(livecheck, "running", lambda: True)
     monkeypatch.setattr(livecheck, "open_names", lambda: ["DAW Commit/Main", "Night Bus"])
     r = client.get("/api/current")[1]["result"]
-    assert r == {"project": "", "found": {"set": str(song / "Night Bus.als"), "project": str(song)}, "untitled": False}
+    found = {"set": str(song / "Night Bus.als"), "project": str(song), "name": "Night Bus", "versions": False}
+    assert r == {"project": "", "found": found, "untitled": False}
+    # A song with versions already, whose folder was renamed: the name its versions were given.
+    (song / ".r3v").mkdir()
+    (song / ".r3v" / "config.json").write_text('{"name": "Late Bus"}', encoding="utf-8")
+    r = client.get("/api/current")[1]["result"]
+    assert r["found"] == {**found, "name": "Late Bus", "versions": True}
     monkeypatch.setattr(livecheck, "open_names", lambda: ["Untitled"])
     assert client.get("/api/current")[1]["result"] == {"project": "", "found": None, "untitled": True}
 

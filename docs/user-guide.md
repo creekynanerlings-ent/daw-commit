@@ -177,6 +177,11 @@ You do this once for each song.
 
    [Screenshot: the new "Turn on versions for Night Bus?" question, with the folder and the two buttons]
 
+   **If the song has versions already** (it was used with DAW Commit on
+   another computer, or its folder was moved), the window asks **"Show the
+   versions of"** your song's name instead. Click **Show versions**: they're
+   all there, and nothing new is added to the folder.
+
    **If it shows the wrong song**, click **Not this song…**, then **Choose
    folder…**, and pick your song's project folder (the one with "Ableton
    Project Info" in it).

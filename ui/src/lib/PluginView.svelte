@@ -8,11 +8,12 @@
   import { bridge } from './bridge'
   import { ago } from './format'
   import { app } from './state.svelte'
+  import type { FoundSong } from './types'
 
   type Step = 'loading' | 'found' | 'choose' | 'track' | 'ready'
   let step = $state<Step>('loading')
   let suggested = $state('') // the project whose set Live has open
-  let found = $state<{ set: string; project: string } | null>(null) // a new song, where Live's log says it is
+  let found = $state<FoundSong | null>(null) // a song not listed yet, where Live's log says it is
   let untitled = $state(false) // Live's song was never saved
   let pending = $state('') // a folder picked, not tracked yet
   let error = $state('')
@@ -119,12 +120,18 @@
     <div class="first">
       <span class="logo" aria-hidden="true"></span>
       {#if step === 'found' && found}
-        <h1>Turn on versions for {name(found.project)}?</h1>
-        <p class="muted">{found.project}</p>
-        <p class="muted">This is the song open in Live. DAW Commit adds a hidden <code>.r3v</code> folder there, where your versions are kept. The plugin remembers it in the song.</p>
+        {#if found.versions}
+          <h1>Show the versions of {found.name || name(found.project)}?</h1>
+          <p class="muted">{found.project}</p>
+          <p class="muted">This is the song open in Live, and it has versions already. The plugin remembers it in the song.</p>
+        {:else}
+          <h1>Turn on versions for {found.name || name(found.project)}?</h1>
+          <p class="muted">{found.project}</p>
+          <p class="muted">This is the song open in Live. DAW Commit adds a hidden <code>.r3v</code> folder there, where your versions are kept. The plugin remembers it in the song.</p>
+        {/if}
         <div class="buttons">
           <button onclick={() => { found = null; step = 'choose' }}>Not this song…</button>
-          <button class="primary" disabled={busy} onclick={() => found && turnOn(found.project)}>{busy ? 'Starting…' : 'Turn on versions'}</button>
+          <button class="primary" disabled={busy} onclick={() => found && turnOn(found.project)}>{busy ? (found.versions ? 'Opening…' : 'Starting…') : (found.versions ? 'Show versions' : 'Turn on versions')}</button>
         </div>
       {:else if step === 'track'}
         <h1>Turn on versions for {name(pending)}?</h1>

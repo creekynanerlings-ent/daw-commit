@@ -476,8 +476,8 @@ def create_app(api: API) -> FastAPI:
     def current() -> Response:
         """The listed project whose set Live has open ("" when none, or when
         Live's windows can't be read), and for a song not listed yet where
-        Live's log says it is (``found``: its set and project folder, or
-        None), and ``untitled`` when Live's open set was never saved."""
+        Live's log says it is (``found``: its set, project folder, name, and
+        whether it has versions already, or None), and ``untitled`` when Live's open set was never saved."""
         listed = ""
         found = None
         untitled = False
@@ -491,6 +491,7 @@ def create_app(api: API) -> FastAPI:
                 for n in names:
                     found = livelog.find(n)
                     if found:
+                        found["name"], found["versions"] = registry.song_name(found["project"])
                         break
         return _ok({"project": listed, "found": found, "untitled": untitled and not found})
 

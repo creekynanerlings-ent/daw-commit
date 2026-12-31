@@ -137,6 +137,23 @@ describe('finding the song Live has open', () => {
     expect(calls.some(c => c.body?.init === true && c.body?.path === '/Music/Night Bus Project')).toBe(true)
   })
 
+  it('offers to show the versions of a song that has them, by the name they were given', async () => {
+    window.dcmPluginGetProject = async () => ''
+    window.dcmPluginSetProject = vi.fn(async () => true)
+    window.dcmPluginChooseFolder = async () => ''
+    const calls = serve({
+      ...common,
+      '/api/current': () => [200, { project: '', found: { set: '/Music/Moved/Song.als', project: '/Music/Moved', name: 'Song', versions: true } }],
+      '/api/projects': (u, b) => [200, { projects: b ? [{ path: b.path, name: 'Song', missing: false }] : [] }],
+    })
+    render(PluginView)
+    expect(await screen.findByText('Show the versions of Song?')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Turn on versions' })).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'Show versions' }))
+    await waitFor(() => expect(window.dcmPluginSetProject).toHaveBeenCalledWith('/Music/Moved'))
+    expect(calls.some(c => c.body?.init === true)).toBe(false)
+  })
+
   it('does nothing until asked, and Not this song… goes to the picker', async () => {
     window.dcmPluginGetProject = async () => ''
     window.dcmPluginSetProject = vi.fn(async () => true)
