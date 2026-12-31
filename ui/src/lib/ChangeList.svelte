@@ -1,12 +1,15 @@
 <script lang="ts">
-  // The files changed since the version the project is on: sets unfold into
-  // what changed in them.
+  // The files changed since the version the project is on, each with one
+  // line saying what changed; a row unfolds into the details.
+  import FileDetails from './FileDetails.svelte'
   import FileHistory from './FileHistory.svelte'
   import SetChanges from './SetChanges.svelte'
   import { STATUS_WORD, WEIGHT_LABEL } from './format'
-  import type { Change } from './types'
+  import type { Change, FileDetails as Details } from './types'
 
-  let { changes, ondiscard }: { changes: Change[]; ondiscard?: (c: Change) => void } = $props()
+  let { changes, details = {}, ondiscard }: {
+    changes: Change[]; details?: Record<string, Details>; ondiscard?: (c: Change) => void
+  } = $props()
   let open = $state<Record<string, boolean>>({})
   let historyOf = $state('') // the file whose earlier versions show
 
@@ -14,20 +17,24 @@
 
 <ul class="changes">
   {#each changes as c (c.path)}
-    {@const isSet = !!c.set_changes?.length}
+    {@const d = details[c.path]}
+    {@const more = d ? !!(d.set?.length || d.lines?.length) : !!c.set_changes?.length}
     <li>
       <div class="row">
         <button
           class="ghost toggle"
-          disabled={!isSet}
-          aria-expanded={isSet ? !!open[c.path] : undefined}
+          disabled={!more}
+          aria-expanded={more ? !!open[c.path] : undefined}
           onclick={() => (open[c.path] = !open[c.path])}
-          title={isSet ? 'What changed in the set' : ''}>
-          <span class="chev" class:on={open[c.path]}>{isSet ? '›' : ''}</span>
+          title={more ? 'What changed in it' : ''}>
+          <span class="chev" class:on={open[c.path]}>{more ? '›' : ''}</span>
           <span class="letter {c.status}">{STATUS_WORD[c.status] ?? c.status}</span>
-          <span class="path">
-            {#if c.from}<span class="faint">{c.from} → </span>{/if}{c.path}
-            {#if c.live}<span class="faint live" title="The Live that last saved it">· saved with {c.live.replace(/^Ableton /, '')}</span>{/if}
+          <span class="what">
+            <span class="path">
+              {#if c.from}<span class="faint">{c.from} → </span>{/if}{c.path}
+              {#if c.live}<span class="faint live" title="The Live that last saved it">· saved with {c.live.replace(/^Ableton /, '')}</span>{/if}
+            </span>
+            {#if d?.summary}<span class="summary muted">{d.summary}</span>{/if}
           </span>
         </button>
         {#if c.weight}
@@ -41,8 +48,10 @@
           <button class="ghost discard" title="Throw this change away" onclick={() => ondiscard(c)}>Discard</button>
         {/if}
       </div>
-      {#if isSet && open[c.path]}
-        <div class="detail"><SetChanges lines={c.set_changes} /></div>
+      {#if more && open[c.path]}
+        <div class="detail">
+          {#if d}<FileDetails details={d} />{:else}<SetChanges lines={c.set_changes} />{/if}
+        </div>
       {/if}
       {#if historyOf === c.path}
         <FileHistory path={c.from || c.path} />
@@ -117,10 +126,22 @@
   .modified, .renamed { color: var(--mod); background: var(--mod-soft); }
   .untracked { color: var(--faint); background: var(--panel-3); }
 
-  .path {
+  .what {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .path,
+  .summary {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .summary {
+    font-size: var(--fs-xs);
   }
 
   .weight {

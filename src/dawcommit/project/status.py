@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from ..als.als import UNREADABLE, LiveSet
 from ..diff.diff import SetDiff
 from ..diff.diff import diff as set_diff
+from ..diff.explain import explain
 from ..diff.textdiff import diff as text_diff
 from ..diff.textdiff import split as text_split
 from ..store.manifest import FileEntry, Manifest
@@ -84,7 +85,7 @@ class StatusMixin:
             elif old.hash != f.hash:
                 c = Change(f.path, "modified")
                 if is_set(f.path):
-                    c.set_diff = self.working_set_diff(old.hash, f.hash, f.path)
+                    c.set_diff, c.explained = self.working_set_diffs(old.hash, f.path)
                 out.append(c)
         rules = self.rules()
         for path in head:
@@ -174,12 +175,28 @@ class StatusMixin:
 
     def working_set_diff(self: Repo, old_hash: str, new_hash: str, rel: str) -> SetDiff | None:
         """A set in the project folder compared with a stored version of it."""
+        return self.working_set_diffs(old_hash, rel)[0]
+
+    def working_set_diffs(self: Repo, old_hash: str, rel: str) -> tuple[SetDiff | None, SetDiff | None]:
+        """A set in the project folder compared with a stored version of it:
+        as R3V says it, and said exactly (diff.explain); (None, None) when
+        either can't be read."""
         try:
             old = LiveSet.from_gzip(self.read_object(old_hash))
             cur = LiveSet.load(self.abs(rel))
         except (*UNREADABLE, R3VError):  # e.g. Live is writing the file right now
-            return None
-        return set_diff(old, cur)
+            return None, None
+        d = set_diff(old, cur)
+        return d, explain(old, cur, d)
+
+    def stored_set_diffs(self: Repo, old_hash: str, new_hash: str) -> tuple[SetDiff | None, SetDiff | None]:
+        """Two stored sets compared: as R3V says it, and said exactly."""
+        try:
+            old, new = LiveSet.from_gzip(self.read_object(old_hash)), LiveSet.from_gzip(self.read_object(new_hash))
+        except (*UNREADABLE, R3VError):
+            return None, None
+        d = set_diff(old, new)
+        return d, explain(old, new, d)
 
     def stored_set_diff(self: Repo, old_hash: str, new_hash: str) -> SetDiff | None:
         """What changed between two stored Live Sets.

@@ -423,7 +423,8 @@ class Change:
             but the rules now leave it out) or ``renamed``.
         from_: For ``renamed``: the path it was moved from.
         edited: For ``renamed``: its content changed too.
-        set_diff: For a modified Live Set: what changed in it.
+        set_diff: For a modified Live Set: what changed in it, as R3V says it.
+        explained: The same, said exactly (diff.explain).
     """
     path: str
     # "added" | "modified" | "deleted" | "untracked" (still on disk, but the
@@ -433,6 +434,7 @@ class Change:
     from_: str = ""
     edited: bool = False
     set_diff: SetDiff | None = None  # for a modified Live Set
+    explained: SetDiff | None = None  # the same, said exactly (diff.explain): what the window shows
 
 
 # --- the repository ---

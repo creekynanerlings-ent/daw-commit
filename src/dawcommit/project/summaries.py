@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING
 from ..als.als import UNREADABLE, LiveSet
 from ..diff.diff import SetDiff
 from ..diff.diff import diff as set_diff
+from ..diff.explain import explain
 from ..diff.summary import device_name, summarize
 from ..store.manifest import Manifest
 from ..store.store import write_atomic
@@ -237,7 +238,7 @@ class SummariesMixin:
             elif is_set(c.path) and (c.from_ or c.path) in af:
                 old, new = load_set(af[c.from_ or c.path].hash), load_set(b.file_map()[c.path].hash)
                 if old is not None and new is not None:
-                    sets.append(set_diff(old, new))
+                    sets.append(explain(old, new, set_diff(old, new)))  # (said exactly: no sample bookkeeping)
             else:
                 other += 1
         return summarize(sets, added, deleted, other)

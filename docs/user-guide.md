@@ -37,42 +37,43 @@ This guide has four parts:
 
 6. [Save a version](#save-a-version)
 7. [Throw away changes](#throw-away-changes)
-8. [Keep a to-do list for the song](#keep-a-to-do-list-for-the-song)
-9. [Find an old version](#find-an-old-version)
-10. [Go back to an old version, and come back](#go-back-to-an-old-version-and-come-back)
-11. [Bring back one file](#bring-back-one-file)
-12. [Tag milestones and write notes](#tag-milestones-and-write-notes)
-13. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
-14. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
-15. [Take back one version (undo)](#take-back-one-version-undo)
-16. [Try an idea on a branch](#try-an-idea-on-a-branch)
-17. [Keep the idea (merge)](#keep-the-idea-merge)
-18. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
-19. [Export your song's information](#export-your-songs-information)
-20. [Connect Notion](#connect-notion)
-21. [Use your own Notion template](#use-your-own-notion-template)
-22. [Switch between dark and light](#switch-between-dark-and-light)
-23. [Get help and report a problem](#get-help-and-report-a-problem)
-24. [Remove DAW Commit](#remove-daw-commit)
+8. [See a plug-in's settings in Changes](#see-a-plug-ins-settings-in-changes)
+9. [Keep a to-do list for the song](#keep-a-to-do-list-for-the-song)
+10. [Find an old version](#find-an-old-version)
+11. [Go back to an old version, and come back](#go-back-to-an-old-version-and-come-back)
+12. [Bring back one file](#bring-back-one-file)
+13. [Tag milestones and write notes](#tag-milestones-and-write-notes)
+14. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
+15. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
+16. [Take back one version (undo)](#take-back-one-version-undo)
+17. [Try an idea on a branch](#try-an-idea-on-a-branch)
+18. [Keep the idea (merge)](#keep-the-idea-merge)
+19. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
+20. [Export your song's information](#export-your-songs-information)
+21. [Connect Notion](#connect-notion)
+22. [Use your own Notion template](#use-your-own-notion-template)
+23. [Switch between dark and light](#switch-between-dark-and-light)
+24. [Get help and report a problem](#get-help-and-report-a-problem)
+25. [Remove DAW Commit](#remove-daw-commit)
 
 **Part 3: Reference**
 
-25. [Words](#words)
-26. [The window](#the-window)
-27. [Settings](#settings)
-28. [Problems and messages](#problems-and-messages)
-29. [Limits](#limits)
-30. [Where things are kept](#where-things-are-kept)
+26. [Words](#words)
+27. [The window](#the-window)
+28. [Settings](#settings)
+29. [Problems and messages](#problems-and-messages)
+30. [Limits](#limits)
+31. [Where things are kept](#where-things-are-kept)
 
 **Part 4: How it works**
 
-31. [Versions, in studio terms](#versions-in-studio-terms)
-32. [Live's Save and a version](#lives-save-and-a-version)
-33. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
-34. [Branches and merges](#branches-and-merges)
-35. [Milestones and stages](#milestones-and-stages)
-36. [Privacy: what it sends where](#privacy-what-it-sends-where)
-37. [Good habits](#good-habits)
+32. [Versions, in studio terms](#versions-in-studio-terms)
+33. [Live's Save and a version](#lives-save-and-a-version)
+34. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
+35. [Branches and merges](#branches-and-merges)
+36. [Milestones and stages](#milestones-and-stages)
+37. [Privacy: what it sends where](#privacy-what-it-sends-where)
+38. [Good habits](#good-habits)
 
 ---
 
@@ -257,9 +258,13 @@ you try something risky.
 2. Open the plugin window (wrench icon), and click the **Changes** tab.
 
    You should see, within a few seconds, what changed since your last
-   version. Click a file to see the details, in Live's words: for example
-   *"Tempo 124 → 126 BPM"*, *"Bass (MIDI track): Volume 0 dB → −6 dB"* or
-   *"Reverb added"*.
+   version. Under each file's name, one line says what changed in it.
+   Click a file to see everything, in Live's words, with the values
+   before and after: for example *"Tempo 124 → 126 BPM"*, *"Bass (MIDI
+   track): Volume 0 dB → −6 dB"*, *"Compressor: Threshold −12 → −18"* or
+   *"Reverb added"*. A sample says how long it is and which tracks play
+   it, and a text file (your lyrics, say) shows the lines you added and
+   removed.
 
    ![Changes lists Midnight Drive.als; clicked open it shows Tempo 124 → 126 BPM](images/changes-detail.png)
 
@@ -311,6 +316,44 @@ until you save a version, switch, or change those files again.
 changes come back.
 
 **You can now** tidy up before you save a version.
+
+## See a plug-in's settings in Changes
+
+Do this for the few settings of a plug-in you want to follow, like a
+synth's filter cutoff or a reverb's mix. Live's own devices need nothing:
+Changes shows their settings with values already.
+
+A plug-in (VST or AU) keeps most of its settings sealed inside it, where
+DAW Commit can't read them. Then Changes says *"Vital (VST3): changed
+inside the plug-in"*. Live's **Configure** button lets you pick settings to
+show in Live itself; Live then saves them in the song by name, and Changes
+can show them with values, for example *"Vital (VST3): Filter Cutoff
+42% → 61%"*. Configure doesn't change the sound.
+
+**Before you start:** the plug-in is on a track in your song.
+
+1. In Live, click the track's title, so its devices show at the bottom of
+   the window.
+2. On the plug-in's device, click the small triangle in its title bar to
+   show its parameters, then click **Configure**. It lights up.
+3. Open the plug-in's own window (the wrench icon on the device) and move
+   each knob you want to follow a little.
+
+   You should see a slider for each one appear in the device in Live.
+
+4. Click **Configure** again to finish.
+5. Save in Live (**⌘S** or **Ctrl+S**), and
+   [save a version](#save-a-version).
+
+**If a knob doesn't show up** in step 3, the plug-in doesn't let Live see
+that setting: move another one, or follow it with automation instead.
+
+[CHECK: the triangle's and Configure's names in Live 12's device title bar]
+
+**You can now** see those settings change, with values, in **Changes**
+and in **History**. The rest of the plug-in's settings are still saved
+and come back with every version: only their names and values aren't
+shown.
 
 ## Keep a to-do list for the song
 
@@ -990,6 +1033,28 @@ a sample you recorded), **Changed** (usually your song's `.als`),
 **Removed** (deleted), or **Moved** (moved or renamed). Each track inside a
 song says **New**, **Changed** or **Removed** the same way. Next to each
 changed song, *saved with Live 12.4.17* says which Live saved it last.
+
+Under each file, one line says what changed: for a song, the biggest
+changes first (*"Tempo 120 → 124 BPM, Drums: Compressor tweaked"*); for a
+sample, its length, sound and size, each with what it was before; for a
+text file, how many lines were added and removed; for any other file, its
+size before and after. Click the file for the details. What they say
+about samples inside a song:
+
+- *"Kick.wav was edited"*: the sample file itself changed, so the clip
+  sounds different.
+- *"sample swapped, Kick.wav → Kick 2.wav"*: the clip plays another
+  sample.
+- *"Kick.wav moved, Desktop → Samples/Imported (same sound)"*: Live finds
+  the same sample in another folder (for example after **Collect All and
+  Save**). Renamed samples say so the same way.
+- *"Kick.wav now plays DAW Commit's kept copy (same sound)"*: DAW Commit
+  pointed the song at its own copy of a sample from outside the project.
+- *"Only Live's view changed"*: you zoomed, scrolled or selected
+  something and saved. The music is the same.
+
+Live also keeps notes of its own about each sample (when it last looked
+at it, where you found it in the browser). DAW Commit doesn't show those.
 
 ## Settings
 

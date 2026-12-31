@@ -1,6 +1,7 @@
 <script lang="ts">
   import BackupDialog from './BackupDialog.svelte'
   import FileHistory from './FileHistory.svelte'
+  import FileDetails from './FileDetails.svelte'
   import SetChanges from './SetChanges.svelte'
   import UndoDialog from './UndoDialog.svelte'
   import VersionLabels from './VersionLabels.svelte'
@@ -342,8 +343,13 @@
             {#if fileOpen === f.path}
               <FileHistory path={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
             {/if}
-            {#if f.set_changes?.length}<SetChanges lines={f.set_changes} />{/if}
-            {#if f.added || f.removed}<div class="faint small">+{f.added ?? 0} −{f.removed ?? 0} lines</div>{/if}
+            {#if f.details}
+              <p class="fsummary muted small">{f.details.summary}</p>
+              <FileDetails details={f.details} />
+            {:else}
+              {#if f.set_changes?.length}<SetChanges lines={f.set_changes} />{/if}
+              {#if f.added || f.removed}<div class="faint small">+{f.added ?? 0} −{f.removed ?? 0} lines</div>{/if}
+            {/if}
           </div>
         {/each}
       {:else}
@@ -472,6 +478,10 @@
   .versions li:hover .star,
   .star:focus-visible {
     opacity: 1;
+  }
+
+  .fsummary {
+    margin: 2px 0 4px;
   }
 
   .summary {

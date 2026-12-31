@@ -51,7 +51,7 @@
       <span class="faint">since {lastSaved ? `“${lastSaved}”` : 'the start'}</span>
     </div>
     {#if changes.length}
-      <ChangeList {changes} ondiscard={discard} />
+      <ChangeList {changes} details={app.status?.details} ondiscard={discard} />
     {:else}
       <p class="empty muted">Save your set in Live (⌘S / Ctrl+S) and your changes show up here.</p>
     {/if}

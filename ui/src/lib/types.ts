@@ -176,6 +176,14 @@ export interface Progress {
   seconds: number // since it began
 }
 
+/** What changed in one file, in plain words (the engine's project/details.py). */
+export interface FileDetails {
+  summary: string // one line: what a glance should tell
+  lines?: string[] // the details, for any file but a set
+  set?: string[] // a Live Set's changes, said exactly, one line each (as set_changes)
+  view_only?: boolean // a set whose only change is Live's view
+}
+
 export interface Status {
   project: string
   branch: string
@@ -183,6 +191,7 @@ export interface Status {
   on_older_version: boolean
   latest?: string
   changes: Change[]
+  details?: Record<string, FileDetails> // by path
   parked?: Parked[]
   in_use?: string[]
   busy?: boolean
@@ -270,6 +279,7 @@ export interface DiffFile {
   added?: number
   removed?: number
   hunks?: { lines: { kind: 'same' | 'add' | 'del'; old: number; new: number; text: string }[] }[]
+  details?: FileDetails
 }
 
 export interface Project {

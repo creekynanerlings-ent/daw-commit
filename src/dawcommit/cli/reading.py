@@ -33,6 +33,11 @@ def _status_result(r: Repo, changes) -> dict:
     if r.on_older_version():
         res["latest"] = r.config.tip
     res.update({"team": None, "connected": False, "changes": [_with_live(r, c) for c in changes]})
+    if changes:
+        from ..project.details import for_repo
+
+        head = r.load(r.head()).file_map() if r.head() else {}
+        res["details"] = for_repo(r, changes, head)  # (what changed in each file, said exactly: DAW Commit's own)
     if r.in_use:
         res["in_use"] = list(r.in_use)
     parked = [o.parked_json(p) for p in r.parked_sets()]
@@ -130,9 +135,9 @@ def cmd_diff(args, out: o.Out) -> int:
                 d = c.set_diff
                 if d is None and old_hash and c.status != "deleted":  # status gave no set diff (two versions): made here
                     if c.path in new:
-                        d = r.stored_set_diff(old_hash, new[c.path].hash)
+                        d, c.explained = r.stored_set_diffs(old_hash, new[c.path].hash)
                     else:
-                        d = r.working_set_diff(old_hash, "", c.path)
+                        d, c.explained = r.working_set_diffs(old_hash, c.path)
                 if d is not None:
                     f["set_changes"] = [l for l in d.render().split("\n") if l.strip()]
             else:
@@ -145,6 +150,14 @@ def cmd_diff(args, out: o.Out) -> int:
                     f["removed"] = sum(1 for h in hs for l in h.lines if l.kind == "del")
                     f["hunks"] = [h.to_json() for h in hs]
             files.append(f)
+        if files:
+            from ..project.details import for_repo
+
+            shown = {f["path"] for f in files}
+            told = for_repo(r, [c for c in changes if c.path in shown], old, new if args.frm and args.to else None)
+            for f in files:
+                if f["path"] in told:
+                    f["details"] = told[f["path"]]
 
         def text():
             for f in files:
