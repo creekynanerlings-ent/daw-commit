@@ -23,8 +23,18 @@ def is_live(exe: str) -> bool:
     return "ableton live" in exe.lower()
 
 
+FAKE_LIVE = "DCM_FAKE_LIVE"  # (set to "closed" by the browser tests: Live looks closed, whatever is open)
+
+
+def faked_closed() -> bool:
+    """Whether the browser tests asked for Live to look closed (DCM_FAKE_LIVE=closed)."""
+    return os.environ.get(FAKE_LIVE) == "closed"
+
+
 def live_pids() -> list[int]:
-    """The ids of the Live processes running."""
+    """The ids of the Live processes running (none when DCM_FAKE_LIVE is "closed")."""
+    if faked_closed():
+        return []
     pids = []
     for p in psutil.process_iter(["name", "exe"]):
         try:

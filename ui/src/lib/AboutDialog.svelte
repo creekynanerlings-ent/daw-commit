@@ -10,6 +10,7 @@
   let { onclose }: { onclose: () => void } = $props()
 
   let version = $state('')
+  let build = $state('') // (a test build: "test e22eecc")
   let report = $state('')
   let making = $state(false)
   let copied = $state(false)
@@ -17,7 +18,7 @@
   let box: HTMLTextAreaElement | undefined = $state()
 
   $effect(() => {
-    void api.version().then(v => (version = v.version), () => {})
+    void api.version().then(v => { version = v.version; build = v.build ?? '' }, () => {})
   })
 
   async function makeReport() {
@@ -48,6 +49,7 @@
 
 <Modal label="About DAW Commit" {onclose} width={600}>
   <h2>DAW Commit {version}</h2>
+  {#if build}<p class="small warn">This is a test build ({build}), made to try out changes. It isn’t a release.</p>{/if}
   <p class="muted small">Version control for Ableton Live: save versions of your song, try ideas on branches, and
     merge them back.</p>
 

@@ -386,7 +386,9 @@ def create_app(api: API) -> FastAPI:
     @app.get("/api/version")
     def version() -> Response:
         """This program's version and platform."""
-        return _ok({"version": __version__, "platform": sys.platform})
+        from ..buildinfo import test_build
+
+        return _ok({"version": __version__, "platform": sys.platform, "build": test_build()})
 
     @app.get("/api/report")
     def problem_report() -> Response:

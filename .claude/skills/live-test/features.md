@@ -1,0 +1,102 @@
+# Features to try in Live
+
+One line per feature: **what** — the steps — what you should see. Areas are
+the `##` headings (`/live-test <area>`). A new feature gets a line here in
+the change that adds it.
+
+## install
+- **Plug-in shows in Live** — Settings › Plug-Ins › Rescan; Plug-Ins ›
+  VST3 › DAW Commit — DAW Commit is listed and loads on a track.
+- **Test build in About** — ⋯ › About and help — "This is a test build
+  (test <commit>)".
+- **Engine starts** — open the plug-in window — the song list or the song
+  shows, no "Starting DAW Commit again…" for more than a few seconds.
+
+## first-run
+- **Finds the song** — add DAW Commit to a new, saved song — "Turn on
+  versions for <song>?", with its folder; Turn on versions makes the first
+  version.
+- **Not this song** — on the question, Not this song… — the folder picker.
+
+## save
+- **Save a version** — change something, save in Live, describe it, Save
+  version — the version is first in History, and Changes is empty.
+- **Throw away changes** — change something, Discard, then Undo — the change
+  is gone, then back.
+
+## changes
+- **Plug-in value** — change a device's parameter, save in Live — Changes
+  names the track, device, parameter, old and new value.
+- **Sample repointed or moved** — replace a clip's sample / move a clip,
+  save — Changes says which sample changed to which, or where the clip moved.
+
+## history
+- **Go to a version and back** — History › a version › Go to this version;
+  answer Live — Live reopens the song as it was; Back to latest.
+- **Search** — type a word from a version's description — only matching
+  versions show.
+
+## tracks
+- **Bring back one track** — History › an older version › Tracks › Bring
+  back… on a track › Bring back; answer Live — the track is as it was, the
+  others as today; Undo puts it back.
+- **Keep both** — same, Keep both — a copy "(from <version>)" beside it.
+- **Last changed in** — a version's Tracks list — each track says "last
+  changed in …"; clicking opens that version.
+
+## listen
+- **Listen to a bounce** — History › a version with a bounce › ▶ Listen —
+  it plays in the window (not through Live), the time moves, the waveform
+  shows.
+- **AIFF** — ▶ Listen on an .aif — it plays.
+- **A/B** — open a second version's bounce, switch A/B while playing — the
+  other plays from the same point.
+
+## bisect
+- **Find when it broke** — ⋯ › Find when it broke…, pick fine and wrong,
+  Start; answer each step — Live reopens each version; ends on "It broke
+  in …"; Back to latest.
+
+## labels
+- **Milestone** — + Milestone on a version — ⚑ chip, shown in the header.
+- **Tag** — + Tag, type a word — a grey chip; Milestones only hides it.
+- **Note** — write a note on a version — kept after reopening the window.
+- **Own milestones and stages** — ⋯ › Milestones… add, recolour, rename —
+  the chips change everywhere.
+
+## tasks
+- **Tasks** — add, tick, reorder (Alt+↑/↓), set a stage — kept for the song,
+  the same on every branch.
+
+## branches
+- **Start with a kind** — Branches: kind Idea, name, Start branch — "It will
+  be called idea/…"; the header says on idea/….
+- **Milestone kind** — kind Milestone, Mix — mix/….
+- **Clash** — with a branch "idea", try kind Idea — the message, Start
+  branch greyed out.
+- **Grouped** — the tab — main first, then Ideas, the milestones, Edits;
+  fold a heading.
+- **Switch with Live open** — Switch; answer Live — Live reopens the song as
+  it is on that branch; unsaved changes parked, back on return.
+- **Merge** — Merge into main — the dialog; after it, main has the idea's
+  change.
+
+## window
+- **Tab order** — drag a tab; ⋯ › Reset tab order — kept after reopening;
+  back to Changes, Tasks, Branches, History.
+- **Dark and light** — ⋯ › Appearance — the window follows.
+- **Small window / large text** — make the plug-in window small — nothing
+  cut off.
+
+## drives
+- **External drive** — a copy of the demo song on an exFAT drive (ask
+  first): save a version, switch a branch — no `._` files in Changes, it
+  works as on the Mac's own disk.
+
+## backup
+- **Back up a version** — History › Back up… — a Live Set folder that opens
+  in Live, with its samples.
+
+## notion (only if the user says so)
+- **Connect and sync** — ⋯ › Notion… — tasks and versions show in the
+  Music Projects template.

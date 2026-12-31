@@ -459,8 +459,11 @@ def cmd_version(args, out: o.Out) -> int:
     Returns:
         The exit status (0).
     """
-    out.result("version", {"version": VERSION, "format": mf.FORMAT, "platform": sys.platform},
-               lambda: out.text(f"dcm {VERSION} (R3V format {mf.FORMAT}, {sys.platform})"))
+    from ..buildinfo import test_build
+
+    build = test_build()
+    out.result("version", {"version": VERSION, "format": mf.FORMAT, "platform": sys.platform, "build": build},
+               lambda: out.text(f"dcm {VERSION}{f' ({build})' if build else ''} (R3V format {mf.FORMAT}, {sys.platform})"))
     return 0
 
 

@@ -153,4 +153,9 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
 - **Skills:** `/release` (`.claude/skills/release`) cuts a release. It
   covers the changelog, the guide, the README and this file, the tag, the draft release,
   publishing and the wiki, and asks before each outward step. `/tech-debt`
-  audits and fixes debt.
+  audits and fixes debt. `/live-test` builds a test installer
+  (`build_engine.py --test-build`: About says "test <commit>") and tries
+  the features in Live 12 with computer use: all, `new` (since the last
+  release), or one area.
+- **A new feature gets a line in `.claude/skills/live-test/features.md`**
+  (its steps in Live and what you should see), in the same change.

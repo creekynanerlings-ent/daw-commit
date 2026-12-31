@@ -5,6 +5,7 @@ PyInstaller.
     uv run python scripts/build_engine.py                  # this computer's chip
     uv run python scripts/build_engine.py --arch x86_64    # a Mac: the Intel engine
     uv run python scripts/build_engine.py --check          # and run it, and its server, once
+    uv run python scripts/build_engine.py --test-build     # marked as a test build (About shows the commit)
 
 On a Mac it goes to build/engine/<arm64|x86_64>/dcm: the plug-in is
 Universal and carries both, running the one for the Mac's chip. numpy,
@@ -48,10 +49,25 @@ def out_dir(arch: str) -> str:
     return os.path.join(ENGINES, arch) if sys.platform == "darwin" else ENGINES
 
 
-def build(arch: str) -> str:
+def test_label() -> str:
+    """A test build's label: "test <commit>" (with "+" when the files differ from it)."""
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True,
+                           cwd=ROOT).stdout.strip()
+    return f"test {commit or 'unknown'}{'+' if dirty else ''}"
+
+
+def build(arch: str, test: bool = False) -> str:
     out = out_dir(arch)
     work = os.path.join(ROOT, "build", "pyinstaller", arch)
     shutil.rmtree(os.path.join(out, "dcm"), ignore_errors=True)
+    extra = []
+    if test:  # (the engine says it's a test build: dawcommit/test-build.txt, read by buildinfo.py)
+        os.makedirs(work, exist_ok=True)
+        label = os.path.join(work, "test-build.txt")
+        with open(label, "w", encoding="utf-8") as f:
+            f.write(test_label() + "\n")
+        extra = ["--add-data", f"{label}{os.pathsep}dawcommit"]
     subprocess.run([
         sys.executable, "-m", "PyInstaller", os.path.join(ROOT, "scripts", "dcm_entry.py"),
         "--name", "dcm", "--onedir", "--noconfirm", "--clean", "--console", "--log-level", "WARN",
@@ -62,6 +78,7 @@ def build(arch: str) -> str:
         "--exclude-module", "tkinter", "--exclude-module", "PyInstaller",
         # Dev tools Pydantic can plug into (pydantic.mypy, hypothesis): not for the engine.
         "--exclude-module", "mypy", "--exclude-module", "hypothesis", "--exclude-module", "ast_serialize",
+        *extra,
     ], check=True, cwd=ROOT)
     exe = os.path.join(out, "dcm", "dcm.exe" if sys.platform == "win32" else "dcm")
     if not os.path.isfile(exe):
@@ -134,7 +151,7 @@ def check_server(exe: str) -> None:
     print("engine's server ok")
 
 
-def build_with_intel_python(check_too: bool) -> None:
+def build_with_intel_python(check_too: bool, test: bool = False) -> None:
     """Runs this script again with an Intel Python (under Rosetta on an
     Apple Silicon Mac), its packages in .venv-x86_64, to build the Intel
     engine. uv fetches that Python and the Intel wheels."""
@@ -143,13 +160,15 @@ def build_with_intel_python(check_too: bool) -> None:
     env = dict(os.environ, UV_PROJECT_ENVIRONMENT=os.path.join(ROOT, ".venv-x86_64"))
     env.pop("VIRTUAL_ENV", None)
     cmd = ["uv", "run", "--python", INTEL_PYTHON, "python", os.path.abspath(__file__), "--arch", "x86_64"]
-    subprocess.run(cmd + (["--check"] if check_too else []), check=True, cwd=ROOT, env=env)
+    cmd += ["--check"] if check_too else []
+    subprocess.run(cmd + (["--test-build"] if test else []), check=True, cwd=ROOT, env=env)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--arch", choices=MAC_ARCHS, help="a Mac: which chip's engine (default: this one's)")
+    ap.add_argument("--test-build", action="store_true", help="mark it as a test build (About shows the commit)")
     a = ap.parse_args()
     arch = a.arch or machine()
     if a.arch and sys.platform != "darwin":
@@ -157,8 +176,8 @@ if __name__ == "__main__":
     if arch != machine():
         if arch != "x86_64":
             raise SystemExit(f"this {machine()} Python can't build the {arch} engine: run it on an Apple Silicon Mac")
-        build_with_intel_python(a.check)
+        build_with_intel_python(a.check, a.test_build)
     else:
-        exe = build(arch)
+        exe = build(arch, a.test_build)
         if a.check:
             check(exe, arch)

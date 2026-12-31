@@ -192,7 +192,7 @@ export const api = {
   task: (project: string, op: TaskOp, arg: string, text = '', stage = '') =>
     call<{ tasks: Task[]; task: Task | null }>('POST', 'task', { project, op, arg, text, ...(stage ? { stage } : {}) }),
   /** This engine's version. */
-  version: () => call<{ version: string; platform: string }>('GET', 'version'),
+  version: () => call<{ version: string; platform: string; build?: string }>('GET', 'version'),
   /** A problem report to paste into a bug report: scrubbed, shown, never sent. */
   report: () => call<{ text: string }>('GET', 'report'),
   /** Whether a newer release is out (only when the check is turned on). */
