@@ -50,6 +50,21 @@ def _own_settings(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _offline():
+    """Tests never ask GitHub for the latest release (the update check):
+    they'd go online, and hang when the network is slow. A test of the
+    check gives its own fetch."""
+    from dawcommit.server import updates
+
+    def nowhere() -> dict:
+        raise OSError("tests don't go online")
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(updates, "_fetch", nowhere)
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _live_not_running():
     """Tests never see the Live on the computer running them: with Live open
     (on a developer's Mac, which is also the CI runner), switching refused

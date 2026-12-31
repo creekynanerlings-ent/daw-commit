@@ -61,11 +61,13 @@ def _fetch() -> dict:
     return {"latest": tag.removeprefix("v"), "url": url}
 
 
-def check(now: float | None = None, fetch=_fetch) -> dict:
+def check(now: float | None = None, fetch=None) -> dict:
     """{"enabled", "current", and when on: "latest", "url", "newer"}.
 
     ``latest`` is "" when GitHub couldn't be asked (and no earlier answer is kept).
+    fetch asks GitHub (_fetch, looked up when called, so tests can stand in for it).
     """
+    fetch = fetch or _fetch
     out: dict = {"enabled": settings.load()["check_updates"], "current": __version__}
     if not out["enabled"]:
         return out
