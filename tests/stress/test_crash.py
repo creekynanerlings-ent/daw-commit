@@ -26,6 +26,7 @@ ACTIONS = {
     "star": ["star", "HEAD"],
     "hide": ["hide", "HEAD~1"],
     "restore": ["restore", "HEAD", "notes.txt"],
+    "bring": ["bring", "idea", "Song.als", "16"],  # (a track only the idea branch's set has)
     "summaries": ["summaries"],
     "task": ["task", "add", "new bridge"],
     "task-move": ["task", "move", "3", "1"],
@@ -82,6 +83,14 @@ def _after(p, action):
         assert project.read(p, "notes.txt") != project.UNSAVED
         must(p, "discard", "--undo")
         assert project.read(p, "notes.txt") == project.UNSAVED
+    elif action == "bring":  # (the set as it was or with the track: whole either way, and Live can open it)
+        from dawcommit.als.als import LiveSet
+        from dawcommit.als.validate import validate
+
+        s = LiveSet.load(os.path.join(p, "Song.als"))
+        assert validate(s) == []
+        must(p, *ACTIONS[action])
+        assert "16" in LiveSet.load(os.path.join(p, "Song.als")).track_by_id()
     elif action == "task":  # (added once, or not at all; and the list is whole)
         texts = [t["text"] for t in must(p, "task")["result"]["tasks"]]
         assert texts in ([], ["new bridge"]), texts

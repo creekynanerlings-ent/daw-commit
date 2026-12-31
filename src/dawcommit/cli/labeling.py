@@ -4,6 +4,7 @@ tasks (.r3v/tasks.json; see project/tasks.py)."""
 
 from __future__ import annotations
 
+from ..project import bring as bringing
 from ..project.labels import clean_tag
 from ..server import settings
 from ..store.manifest import short
@@ -209,4 +210,42 @@ def cmd_restore(args, out: o.Out) -> int:
         id, paths = r.restore_from(args.ref, args.paths)
         out.result("restore", {"version": id, "restored": paths, "can_undo": True},
                    lambda: out.lines([f"restored {p} from {short(id)}" for p in paths], "nothing restored"))
+    return 0
+
+
+def cmd_tracks(args, out: o.Out) -> int:
+    """``dcm tracks VERSION SET``: a set's tracks in a version, and whether today's set has each.
+
+    Args:
+        args: The parsed command line.
+        out: Where the result goes (text, or one JSON object with --json).
+
+    Returns:
+        The exit status (0).
+    """
+    with Session(args, out, False, "tracks", lock=False) as r:
+        res = bringing.tracks(r, args.ref, args.set)
+        out.result("tracks", res, lambda: out.lines(
+            [f"{t['id']:>4}  {t['name']}{'' if t['here'] else '  (not in the set now)'}" for t in res["tracks"]],
+            "no tracks"))
+    return 0
+
+
+def cmd_bring(args, out: o.Out) -> int:
+    """``dcm bring VERSION SET TRACK``: puts one track (a group with its tracks) back as it was in a version.
+    The other tracks stay as they are; ``dcm discard --undo`` takes it back.
+
+    Args:
+        args: The parsed command line.
+        out: Where the result goes (text, or one JSON object with --json).
+
+    Returns:
+        The exit status (0).
+    """
+    with Session(args, out, True, "bring") as r:
+        guard_live(r, args.force, "bringing a track back rewrites the set")
+        res = bringing.bring(r, args.ref, args.set, args.track, args.keep_both)
+        out.result("bring", res, lambda: out.lines(
+            [f"brought back {n} from {short(res['version'])}" for n in res["tracks"]]
+            + [f"put back {p}" for p in res["samples"]], "nothing brought back"))
     return 0

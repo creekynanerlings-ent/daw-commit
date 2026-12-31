@@ -22,6 +22,7 @@ ACTIONS = {
     "tag": ["tag", "HEAD", "Master"],
     "star": ["star", "HEAD"],
     "restore": ["restore", "HEAD", "notes.txt"],
+    "bring": ["bring", "idea", "Song.als", "16"],
     "task": ["task", "add", "new bridge"],
     "task-move": ["task", "move", "3", "1"],
     "task-stage": ["task", "stage", "2", "Mixing"],

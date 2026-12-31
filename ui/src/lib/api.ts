@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version, LiveSong } from './types'
+import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version, LiveSong, VersionTrack } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -158,6 +158,11 @@ export const api = {
   /** Files put back as they were in a version; Undo (undoDiscard) brings back what they were. */
   restore: (project: string, ref: string, paths: string[], force = false) =>
     call<{ version: string; restored: string[]; can_undo: boolean }>('POST', 'restore', { project, ref, paths, force }),
+  tracks: (project: string, ref: string, set: string) =>
+    call<{ version: string; set: string; tracks: VersionTrack[] }>('GET', 'tracks', { project, ref, set }),
+  bring: (project: string, ref: string, set: string, track: string, keep_both = false, force = false) =>
+    call<{ version: string; set: string; tracks: string[]; copy: boolean; samples: string[]; can_undo: boolean }>(
+      'POST', 'bring', { project, ref, set, track, keep_both, force }),
   setNote: (project: string, ref: string, text: string) => call<Labels>('POST', 'note', { project, ref, text }),
   /** The song's tasks, the same on every branch and version. */
   tasks: (project: string) => call<{ tasks?: Task[] }>('GET', 'tasks', { project }).then(r => r?.tasks ?? []),

@@ -65,6 +65,15 @@ export interface Settings {
   tab_order?: TabName[]
 }
 
+/** GET /api/tracks: one track of a set in a version. */
+export interface VersionTrack {
+  id: string
+  name: string
+  kind: string // MidiTrack, AudioTrack, GroupTrack, ReturnTrack
+  group: string // the group track it's in ("" when none)
+  here: boolean // today's set has a track with this id
+}
+
 export type TabName = 'changes' | 'tasks' | 'branches' | 'history'
 
 /** GET /api/update: the latest release, when the check is on. */

@@ -44,38 +44,39 @@ This guide has four parts:
 10. [Find an old version](#find-an-old-version)
 11. [Go back to an old version, and come back](#go-back-to-an-old-version-and-come-back)
 12. [Bring back one file](#bring-back-one-file)
-13. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
-14. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
-15. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
-16. [Take back one version (undo)](#take-back-one-version-undo)
-17. [Try an idea on a branch](#try-an-idea-on-a-branch)
-18. [Keep the idea (merge)](#keep-the-idea-merge)
-19. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
-20. [Export your song's information](#export-your-songs-information)
-21. [Connect Notion](#connect-notion)
-22. [Use your own Notion template](#use-your-own-notion-template)
-23. [Switch between dark and light](#switch-between-dark-and-light)
-24. [Get help and report a problem](#get-help-and-report-a-problem)
-25. [Remove DAW Commit](#remove-daw-commit)
+13. [Bring back one track from an old version](#bring-back-one-track-from-an-old-version)
+14. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
+15. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
+16. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
+17. [Take back one version (undo)](#take-back-one-version-undo)
+18. [Try an idea on a branch](#try-an-idea-on-a-branch)
+19. [Keep the idea (merge)](#keep-the-idea-merge)
+20. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
+21. [Export your song's information](#export-your-songs-information)
+22. [Connect Notion](#connect-notion)
+23. [Use your own Notion template](#use-your-own-notion-template)
+24. [Switch between dark and light](#switch-between-dark-and-light)
+25. [Get help and report a problem](#get-help-and-report-a-problem)
+26. [Remove DAW Commit](#remove-daw-commit)
 
 **Part 3: Reference**
 
-26. [Words](#words)
-27. [The window](#the-window)
-28. [Settings](#settings)
-29. [Problems and messages](#problems-and-messages)
-30. [Limits](#limits)
-31. [Where things are kept](#where-things-are-kept)
+27. [Words](#words)
+28. [The window](#the-window)
+29. [Settings](#settings)
+30. [Problems and messages](#problems-and-messages)
+31. [Limits](#limits)
+32. [Where things are kept](#where-things-are-kept)
 
 **Part 4: How it works**
 
-32. [Versions, in studio terms](#versions-in-studio-terms)
-33. [Live's Save and a version](#lives-save-and-a-version)
-34. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
-35. [Branches and merges](#branches-and-merges)
-36. [Milestones and stages](#milestones-and-stages)
-37. [Privacy: what it sends where](#privacy-what-it-sends-where)
-38. [Good habits](#good-habits)
+33. [Versions, in studio terms](#versions-in-studio-terms)
+34. [Live's Save and a version](#lives-save-and-a-version)
+35. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
+36. [Branches and merges](#branches-and-merges)
+37. [Milestones and stages](#milestones-and-stages)
+38. [Privacy: what it sends where](#privacy-what-it-sends-where)
+39. [Good habits](#good-habits)
 
 ---
 
@@ -508,6 +509,45 @@ going back to the whole version.
 it: see [Answer Live when it closes your song](#answer-live-when-it-closes-your-song).
 
 **You can now** mix and match: today's song with yesterday's take.
+
+## Bring back one track from an old version
+
+Bring back one track as it was in an old version, like the drums from the
+day the drop finally hit, and keep everything else in the song as it is
+now. A group track brings the tracks in it.
+
+Before you start, save in Live (**⌘S** or **Ctrl+S**).
+
+1. In **History**, click the version that has the track as you want it.
+2. Under **What it changed**, click **Tracks** next to your song's set.
+   The set's tracks as they were then are listed. **not in your song now**
+   marks a track you've deleted since.
+
+   [Screenshot: a version's Tracks list, with Bring back… open on Drums]
+
+3. Click **Bring back…** next to the track.
+4. Click **Bring back** to put the track in place of today's, or
+   **Keep both** to add it as a copy, like *Drums (from drop finally
+   hits)*, next to today's.
+
+   You should see a message saying the track is back. The other tracks, the
+   tempo and the rest of the song stay as they are now. Samples the track
+   plays that you've deleted since come back too.
+
+5. Listen, then [save a version](#save-a-version) if you want to keep it.
+
+**If it's the wrong track**, click **Undo** in the message: the song goes
+back to how it was before.
+
+**If the set is open in Live**, Live closes and reopens it: see
+[Answer Live when it closes your song](#answer-live-when-it-closes-your-song).
+
+**If it says the track couldn't be brought back cleanly**, nothing was
+changed. Use [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
+instead, and drag the track from that set in Live's browser.
+
+**You can now** take the best part of any version without giving up
+today's work.
 
 ## Mark milestones, add tags and write notes
 

@@ -672,6 +672,17 @@ def create_app(api: API) -> FastAPI:
         """dcm restore: files put back as they were in a version (dcm discard --undo brings them back)."""
         return _cli(_project(body.project), "restore", *_force(body.model_dump()), "--", body.ref, *body.paths)
 
+    @app.get("/api/tracks")
+    def tracks(project: str = "", ref: str = Query(min_length=1), set: str = Query(min_length=1)) -> Response:
+        """dcm tracks: a set's tracks in a version, and which today's set still has."""
+        return _cli(_project(project), "tracks", "--", ref, set)
+
+    @app.post("/api/bring")
+    def bring(body: m.Bring) -> Response:
+        """dcm bring: one track put back as it was in a version (dcm discard --undo takes it back)."""
+        return _cli(_project(body.project), "bring", *_force(body.model_dump()),
+                    *(["--keep-both"] if body.keep_both else []), "--", body.ref, body.set, body.track)
+
     @app.post("/api/note")
     def note(body: m.Note) -> Response:
         """dcm note: sets a version's note (or removes it)."""

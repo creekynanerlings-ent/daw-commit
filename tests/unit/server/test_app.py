@@ -734,6 +734,26 @@ def test_stars_hiding_search_restore_and_project_state(client, proj):
     assert status == 200 and r["result"]["version"]["summary"] == "1 file changed"
 
 
+def test_a_versions_tracks_and_bringing_one_back(client, proj):
+    from dawcommit.als.als import LiveSet
+
+    cli("-C", proj, "commit", "-m", "First")
+    song = os.path.join(proj, "Song.als")
+    s = LiveSet.load(song)
+    s.tracks_elem().remove(s.track_by_id()["8"].elem)
+    s.save(song)
+    status, r = client.get("/api/tracks", project=proj, ref="HEAD", set="Song.als")
+    assert status == 200, r
+    assert {t["id"]: t["here"] for t in r["result"]["tracks"]}["8"] is False
+    status, r = client.post("/api/bring", {"project": proj, "ref": "HEAD", "set": "Song.als", "track": "8"})
+    assert status == 200, r
+    assert r["result"]["tracks"] == ["4-80s Beat 90 bpm"] and r["result"]["can_undo"]
+    assert "8" in LiveSet.load(song).track_by_id()
+    status, r = client.post("/api/bring", {"project": proj, "ref": "HEAD", "set": "Song.als", "track": "nope"})
+    assert status == 400 and "no track" in r["error"]["message"]
+    assert client.get("/api/tracks", project=proj, ref="HEAD")[0] != 200  # (which set: asked)
+
+
 def test_history_starts_the_summaries_filling(client, proj):
     client.post("/api/commit", {"project": proj, "message": "two"})
     write(proj, "notes.txt", "more")

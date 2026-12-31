@@ -5,6 +5,7 @@
   import SetChanges from './SetChanges.svelte'
   import UndoDialog from './UndoDialog.svelte'
   import VersionLabels from './VersionLabels.svelte'
+  import VersionTracks from './VersionTracks.svelte'
   import { api } from './api'
   import { branchColors, layout } from './graph'
   import { STATUS_WORD, ago, dateTime, details, formats, isMerge, short, title } from './format'
@@ -24,6 +25,7 @@
   // lines' details from the diff.
   let files = $state<(Change & Partial<DiffFile>)[] | null>(null)
   let fileOpen = $state('') // the file whose history shows
+  let tracksOpen = $state('') // the set whose tracks show
   let loadingDiff = $state(false)
   let undoing = $state<Version | null>(null)
   let backingUp = $state<Version | null>(null)
@@ -32,6 +34,7 @@
     selected = v
     files = null
     fileOpen = ''
+    tracksOpen = ''
     loadingDiff = true
     try {
       // (the first version has nothing before it: it added everything)
@@ -340,9 +343,17 @@
               {/if}
               <button class="ghost tiny" aria-expanded={fileOpen === f.path}
                 onclick={() => (fileOpen = fileOpen === f.path ? '' : f.path)}>History of this file</button>
+              {#if f.status !== 'deleted' && /\.als$/i.test(f.path)}
+                <button class="ghost tiny" aria-expanded={tracksOpen === f.path}
+                  onclick={() => (tracksOpen = tracksOpen === f.path ? '' : f.path)}
+                  title="This set's tracks as they were here: bring one back into your song">Tracks</button>
+              {/if}
             </div>
             {#if fileOpen === f.path}
               <FileHistory path={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
+            {/if}
+            {#if tracksOpen === f.path && selected}
+              <VersionTracks version={selected} set={f.path} />
             {/if}
             {#if f.details}
               <p class="fsummary muted small">{f.details.summary}</p>

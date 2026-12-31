@@ -68,6 +68,8 @@ dcm log --search "reese bass"     # words, notes, tags, tasks ticked in it, summ
 dcm summaries                     # work out every version's summary now (what search reads)
 dcm log --since 2026-12-01 --until 2026-12-24   # saved between those days
 dcm restore HEAD~3 Samples/take2.wav   # one file back as it was (dcm discard --undo: back again)
+dcm tracks HEAD~3 Song.als             # a set's tracks as they were in a version
+dcm bring HEAD~3 Song.als Drums        # one track back as it was (--keep-both: as a copy)
 
 dcm branch new chorus-idea        # try something on a branch (changes come along)
 dcm switch main                   # back to main: changes on the branch are parked

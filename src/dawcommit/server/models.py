@@ -167,6 +167,16 @@ class Restore(ProjectBody):
     force: bool = False
 
 
+class Bring(ProjectBody):
+    """POST /api/bring: one track (a group with its tracks) to put back as it was in a version."""
+
+    ref: str = required()
+    set: str = required()
+    track: str = required()
+    keep_both: bool = False
+    force: bool = False
+
+
 class Note(ProjectBody):
     """POST /api/note: a version's note ("" removes it)."""
 
