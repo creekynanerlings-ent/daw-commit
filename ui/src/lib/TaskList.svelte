@@ -253,6 +253,7 @@
 
   .tasks {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* (not wider than the window: long lines wrap or cut) */
     gap: 8px;
     align-content: start;
   }

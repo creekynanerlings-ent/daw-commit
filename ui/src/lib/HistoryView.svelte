@@ -22,7 +22,14 @@
   // Narrow (the plug-in's window made small): the list, then a version's
   // details in its place, with Back.
   let width = $state(900)
-  let narrow = $derived(width > 0 && width < 640) // (0: not measured yet)
+  // One column below 640 px, back to two only above 664 px (0: not measured yet).
+  // The gap is wider than a scrollbar: the two-column layout can show one, and
+  // the width it takes would otherwise flip the layout back and forth for ever.
+  let narrow = $state(false)
+  $effect(() => {
+    if (width > 0 && width < 640) narrow = true
+    else if (width > 664) narrow = false
+  })
   // What it changed (dcm show: moves paired), each with the set's and
   // lines' details from the diff.
   let files = $state<(Change & Partial<DiffFile>)[] | null>(null)
@@ -725,6 +732,7 @@
 
   .mono {
     user-select: all;
+    overflow-wrap: anywhere; /* (a version id has no spaces to break at) */
   }
 
   .st.added { color: var(--add); }

@@ -17,6 +17,10 @@ the change that adds it.
   versions for <song>?", with its folder; Turn on versions makes the first
   version.
 - **Not this song** — on the question, Not this song… — the folder picker.
+- **A song with versions** — add DAW Commit to a song that has versions but
+  isn't in the window's list (copied from another computer, or moved) —
+  "Show the versions of <song>?", by the name its versions were given; Show
+  versions opens them, no "Turn on versions".
 
 ## save
 - **Save a version** — change something, save in Live, describe it, Save
@@ -29,6 +33,13 @@ the change that adds it.
   names the track, device, parameter, old and new value.
 - **Sample repointed or moved** — replace a clip's sample / move a clip,
   save — Changes says which sample changed to which, or where the clip moved.
+- **An older set saved by a newer Live** — open a set made in an older Live,
+  change one thing, save (Live asks to Save As: replace it) — Changes says
+  that one thing; Live's own additions (empty automation lists, freeze
+  notes, new device settings, its library found where it's installed) say
+  nothing, or "new settings from Live …".
+- **Fits the plug-in window** — a long change line, at the plug-in's own
+  size — nothing is cut off on the right, and History doesn't jump.
 
 ## history
 - **Go to a version and back** — History › a version › Go to this version;
