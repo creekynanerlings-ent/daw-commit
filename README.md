@@ -68,11 +68,14 @@ dcm log --search "reese bass"     # words, notes, tags, tasks ticked in it, summ
 dcm summaries                     # work out every version's summary now (what search reads)
 dcm log --since 2026-12-01 --until 2026-12-24   # saved between those days
 dcm restore HEAD~3 Samples/take2.wav   # one file back as it was (dcm discard --undo: back again)
+dcm tracks HEAD~3 Song.als             # a set's tracks as they were in a version
+dcm bring HEAD~3 Song.als Drums        # one track back as it was (--keep-both: as a copy)
+dcm blame HEAD Song.als                # the version that last changed each track
 
-dcm branch new chorus-idea        # try something on a branch (changes come along)
+dcm branch new idea/chorus        # try something on a branch (changes come along); a kind in front is optional
 dcm switch main                   # back to main: changes on the branch are parked
-dcm merge chorus-idea             # merge it in: sets merged setting by setting
-dcm merge chorus-idea --strategy both   # keep both where you both changed a track
+dcm merge idea/chorus             # merge it in: sets merged setting by setting
+dcm merge idea/chorus --strategy both   # keep both where you both changed a track
 dcm undo HEAD~1                   # a new version taking back what one version changed
 dcm goto HEAD~2                   # the project as it was two versions ago
 dcm goto latest                   # and back

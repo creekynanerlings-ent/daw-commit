@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { ListKind, ListResult, Settings, TaskOp, Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, UpdateInfo, Version } from './types'
+import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version, LiveSong, TrackChange, VersionTrack } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -109,16 +109,37 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, params: Rec
   return body.result as T
 }
 
+/** A version's audio file, as a blob the window can play (AIFF comes as WAV). */
+async function audioBlob(project: string, ref: string, file: string, signal?: AbortSignal): Promise<Blob> {
+  const q = new URLSearchParams({ project, ref, file })
+  let res: Response
+  try {
+    res = await fetcher('/api/audio?' + q.toString(), { headers: { 'X-DCM-Token': token }, ...(signal ? { signal } : {}) })
+  } catch (e) {
+    if (signal?.aborted) throw e
+    throw new ApiError(0, { code: 'unreachable', message: 'Can’t reach DAW Commit’s engine.' })
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new ApiError(res.status, body?.error || {})
+  }
+  return res.blob()
+}
+
 export const api = {
+  audio: audioBlob,
   projects: () => call<{ projects: Project[] }>('GET', 'projects').then(r => r.projects),
   addProject: (path: string, init = false) =>
     call<{ projects: Project[] }>('POST', 'projects', { path, init }).then(r => r.projects),
   removeProject: (path: string) => call<{ projects: Project[] }>('POST', 'projects/remove', { path }).then(r => r.projects),
   live: (project: string) => call<Live>('GET', 'live', { project }),
   current: () => call<{ project: string }>('GET', 'current').then(r => r.project),
+  /** The song Live has open: a listed project, or where Live's log says a new one is. */
+  liveSong: () => call<LiveSong>('GET', 'current'),
   openApp: (tab = '') => call('POST', 'open-app', { tab }),
 
   status: (project: string) => call<Status>('GET', 'status', { project }),
+  progress: (project: string) => call<Progress | null>('GET', 'progress', { project }),
   log: (project: string, opts: { n?: number; all?: boolean; branch?: string; tag?: string; search?: string;
     since?: string; until?: string; starred?: boolean } = {}) =>
     call<{ versions: Version[] }>('GET', 'log', { project, ...opts }).then(r => r.versions),
@@ -155,6 +176,13 @@ export const api = {
   /** Files put back as they were in a version; Undo (undoDiscard) brings back what they were. */
   restore: (project: string, ref: string, paths: string[], force = false) =>
     call<{ version: string; restored: string[]; can_undo: boolean }>('POST', 'restore', { project, ref, paths, force }),
+  tracks: (project: string, ref: string, set: string) =>
+    call<{ version: string; set: string; tracks: VersionTrack[] }>('GET', 'tracks', { project, ref, set }),
+  blame: (project: string, ref: string, set: string) =>
+    call<{ version: string; set: string; tracks: TrackChange[] }>('GET', 'blame', { project, ref, set }).then(r => r.tracks),
+  bring: (project: string, ref: string, set: string, track: string, keep_both = false, force = false) =>
+    call<{ version: string; set: string; tracks: string[]; copy: boolean; samples: string[]; can_undo: boolean }>(
+      'POST', 'bring', { project, ref, set, track, keep_both, force }),
   setNote: (project: string, ref: string, text: string) => call<Labels>('POST', 'note', { project, ref, text }),
   /** The song's tasks, the same on every branch and version. */
   tasks: (project: string) => call<{ tasks?: Task[] }>('GET', 'tasks', { project }).then(r => r?.tasks ?? []),
@@ -164,7 +192,7 @@ export const api = {
   task: (project: string, op: TaskOp, arg: string, text = '', stage = '') =>
     call<{ tasks: Task[]; task: Task | null }>('POST', 'task', { project, op, arg, text, ...(stage ? { stage } : {}) }),
   /** This engine's version. */
-  version: () => call<{ version: string; platform: string }>('GET', 'version'),
+  version: () => call<{ version: string; platform: string; build?: string }>('GET', 'version'),
   /** A problem report to paste into a bug report: scrubbed, shown, never sent. */
   report: () => call<{ text: string }>('GET', 'report'),
   /** Whether a newer release is out (only when the check is turned on). */

@@ -1,13 +1,17 @@
 <script lang="ts">
+  import AudioPlayer from './AudioPlayer.svelte'
   import BackupDialog from './BackupDialog.svelte'
   import FileHistory from './FileHistory.svelte'
+  import FileDetails from './FileDetails.svelte'
   import SetChanges from './SetChanges.svelte'
   import UndoDialog from './UndoDialog.svelte'
   import VersionLabels from './VersionLabels.svelte'
+  import VersionTracks from './VersionTracks.svelte'
   import { api } from './api'
   import { branchColors, layout } from './graph'
   import { STATUS_WORD, ago, dateTime, details, formats, isMerge, short, title } from './format'
   import { AppState, app } from './state.svelte'
+  import { listening } from './listen.svelte'
   import type { Change, DiffFile, Version } from './types'
 
   const SEARCH_WAIT_MS = 300 // after typing stops
@@ -18,11 +22,20 @@
   // Narrow (the plug-in's window made small): the list, then a version's
   // details in its place, with Back.
   let width = $state(900)
-  let narrow = $derived(width > 0 && width < 640) // (0: not measured yet)
+  // One column below 640 px, back to two only above 664 px (0: not measured yet).
+  // The gap is wider than a scrollbar: the two-column layout can show one, and
+  // the width it takes would otherwise flip the layout back and forth for ever.
+  let narrow = $state(false)
+  $effect(() => {
+    if (width > 0 && width < 640) narrow = true
+    else if (width > 664) narrow = false
+  })
   // What it changed (dcm show: moves paired), each with the set's and
   // lines' details from the diff.
   let files = $state<(Change & Partial<DiffFile>)[] | null>(null)
   let fileOpen = $state('') // the file whose history shows
+  let tracksOpen = $state('') // the set whose tracks show
+  const AUDIO = /\.(wav|wave|aif|aiff|aifc|mp3|flac|ogg|m4a)$/i
   let loadingDiff = $state(false)
   let undoing = $state<Version | null>(null)
   let backingUp = $state<Version | null>(null)
@@ -31,6 +44,7 @@
     selected = v
     files = null
     fileOpen = ''
+    tracksOpen = ''
     loadingDiff = true
     try {
       // (the first version has nothing before it: it added everything)
@@ -77,7 +91,7 @@
   let starredOnly = $state(false)
   let showHidden = $state(false) // hidden versions too (dimmed)
   let scoped = $derived(every && app.allVersions.length ? app.allVersions : app.versions)
-  let anyTagged = $derived(scoped.some(v => v.tags?.length))
+  let anyTagged = $derived(scoped.some(v => v.tags?.some(t => app.isMilestone(t))))
   let anyStarred = $derived(scoped.some(v => v.star))
   let hiddenCount = $derived(scoped.filter(v => v.hidden).length)
   $effect(() => {
@@ -144,7 +158,7 @@
   }
   let filtering = $derived(milestones || starredOnly || when !== 'any' || !!query.trim())
   let shown = $derived(scoped.filter(v =>
-    (showHidden || !v.hidden || v.id === here) && (!milestones || v.tags?.length) && (!starredOnly || v.star)
+    (showHidden || !v.hidden || v.id === here) && (!milestones || v.tags?.some(t => app.isMilestone(t))) && (!starredOnly || v.star)
     && (matched === null || !query.trim() || matched.has(v.id)) && inTime(v)))
   let summaries = $state<Record<string, string>>({}) // worked out since the history was read
   const summaryOf = (v: Version) => formats(v.summary ?? summaries[v.id] ?? '')
@@ -278,7 +292,8 @@
                 {#each v.branches as b}<span class="tag" style:--c="var(--lane-{colorOf(b)})">{b}</span>{/each}
               {/if}
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
-              {#each v.tags ?? [] as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}>{t}</span>{/each}
+              {#each (v.tags ?? []).filter(t => app.isMilestone(t)) as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}><span aria-hidden="true">⚑ </span>{t}</span>{/each}
+              {#each (v.tags ?? []).filter(t => !app.isMilestone(t)) as t}<span class="word">{t}</span>{/each}
               {#if v.tasks_done?.length}<span class="todo-count" title="Tasks ticked off in this version">✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
               {#if v.hidden}<span class="faint"> · hidden</span>{/if}
             </span>
@@ -323,6 +338,7 @@
         {/if}
       </div>
       <VersionLabels version={current} part="tags" />
+      <AudioPlayer />
       <h3>What it changed</h3>
       {#if loadingDiff}
         <p class="muted">Reading…</p>
@@ -338,12 +354,30 @@
               {/if}
               <button class="ghost tiny" aria-expanded={fileOpen === f.path}
                 onclick={() => (fileOpen = fileOpen === f.path ? '' : f.path)}>History of this file</button>
+              {#if f.status !== 'deleted' && AUDIO.test(f.path)}
+                <button class="ghost tiny" disabled={listening.loading === `${selected?.id}:${f.path}`}
+                  onclick={() => selected && listening.add(selected.id, title(selected.message) || dateTime(selected.time), f.path, app.project)}
+                  title={listening.clips.length ? 'Listen to it here; with one already open, A/B compares them' : 'Listen to it here, without opening Live'}>▶ Listen</button>
+              {/if}
+              {#if f.status !== 'deleted' && /\.als$/i.test(f.path)}
+                <button class="ghost tiny" aria-expanded={tracksOpen === f.path}
+                  onclick={() => (tracksOpen = tracksOpen === f.path ? '' : f.path)}
+                  title="This set's tracks as they were here: bring one back into your song">Tracks</button>
+              {/if}
             </div>
             {#if fileOpen === f.path}
               <FileHistory path={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
             {/if}
-            {#if f.set_changes?.length}<SetChanges lines={f.set_changes} />{/if}
-            {#if f.added || f.removed}<div class="faint small">+{f.added ?? 0} −{f.removed ?? 0} lines</div>{/if}
+            {#if tracksOpen === f.path && selected}
+              <VersionTracks version={selected} set={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
+            {/if}
+            {#if f.details}
+              <p class="fsummary muted small">{f.details.summary}</p>
+              <FileDetails details={f.details} />
+            {:else}
+              {#if f.set_changes?.length}<SetChanges lines={f.set_changes} />{/if}
+              {#if f.added || f.removed}<div class="faint small">+{f.added ?? 0} −{f.removed ?? 0} lines</div>{/if}
+            {/if}
           </div>
         {/each}
       {:else}
@@ -474,6 +508,10 @@
     opacity: 1;
   }
 
+  .fsummary {
+    margin: 2px 0 4px;
+  }
+
   .summary {
     font-size: var(--fs-xs);
     overflow: hidden;
@@ -592,6 +630,17 @@
     color: var(--text);
   }
 
+  .word {
+    display: inline-block;
+    white-space: nowrap;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--panel-3);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+
   .todo-count {
     margin-left: 6px;
     white-space: nowrap;
@@ -683,6 +732,7 @@
 
   .mono {
     user-select: all;
+    overflow-wrap: anywhere; /* (a version id has no spaces to break at) */
   }
 
   .st.added { color: var(--add); }

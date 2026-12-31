@@ -23,7 +23,7 @@ describe('Sidebar', () => {
     render(Sidebar)
     await fireEvent.click(screen.getByRole('button', { name: '+ Add project' }))
     await fireEvent.input(screen.getByRole('textbox', { name: 'Project folder' }), { target: { value: ' /m/Song Project ' } })
-    expect((screen.getByRole('checkbox', { name: 'Start tracking it' }) as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByRole('checkbox', { name: 'Turn on versions' }) as HTMLInputElement).checked).toBe(true)
     await fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     await tick()
     expect(add).toHaveBeenCalledWith('/m/Song Project', true)

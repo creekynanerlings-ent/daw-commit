@@ -71,11 +71,60 @@ def test_archive_unarchive_delete(repo):
     assert repo.archived_branches() == [] and "idea" not in repo.branch_heads()
 
 
-@pytest.mark.parametrize("bad", ["", "a/b", "a\\b", "x:y", "what?", ".", "..", "trailing.", "a\x01b"])
+@pytest.mark.parametrize("bad", ["", "a\\b", "x:y", "what?", ".", "..", "trailing.", "a\x01b", "/a", "a/", "a//b",
+                                 "a/../b", "a/./b", "idea./x", "idea /x", "idea/ x", "x" * 101])
 def test_bad_branch_names(bad):
     with pytest.raises(R3VError):
         check_branch_name(bad)
 
+
+@pytest.mark.parametrize("good", ["idea/louder chorus", "feat/new_bass", "feat/bass/sub", "mix/warmer", "Sam/verse 2"])
+def test_branch_names_with_a_kind(good):
+    assert check_branch_name(f"  {good} ") == good
+
+
+def test_a_branch_with_a_kind_in_front(repo):
+    """Like Git's feat/...: "idea/louder chorus" is a file in a folder "idea"."""
+    a = snap(repo, "a")
+    repo.create_branch("idea/louder chorus", switch=False)
+    repo.create_branch("feat/bass/sub", switch=False)
+    assert os.path.isfile(os.path.join(repo.dir, "branches", "idea", "louder chorus"))
+    assert os.path.isfile(os.path.join(repo.dir, "branches", "feat", "bass", "sub"))
+    assert repo.branch_heads() == {"main": a.id, "idea/louder chorus": a.id, "feat/bass/sub": a.id}
+    with pytest.raises(R3VError, match="already exists"):
+        repo.create_branch("IDEA/Louder Chorus", switch=False)
+    for clashing in ("idea", "IDEA", "idea/louder chorus/more", "feat/bass", "feat"):  # (as in Git)
+        with pytest.raises(R3VError, match="can't be a branch: there's a branch"):
+            repo.create_branch(clashing, switch=False)
+    repo.switch_branch("idea/louder chorus")
+    write(repo.root, "chorus.txt", "louder")
+    assert snap(repo, "louder").branch == "idea/louder chorus"
+    assert Repo.open(repo.root).branch_name() == "idea/louder chorus"
+    write(repo.root, "draft.txt", "half done")
+    repo.switch_branch("main")  # (parked at idea/louder chorus)
+    assert [p["branch"] for p in repo.parked_sets()] == ["idea/louder chorus"]
+    out = repo.switch_branch("idea/louder chorus")
+    assert out["park"]["restored"] and read(repo.root, "draft.txt") == "half done"
+    assert repo.parked_sets() == [] and not os.path.exists(os.path.join(repo.dir, "parked", "idea"))
+    os.remove(os.path.join(repo.root, "draft.txt"))
+    repo.switch_branch("main")
+    repo.merge_branch("idea/louder chorus", "louder chorus", MergeOptions())
+    assert read(repo.root, "chorus.txt") == "louder"
+    repo.archive_branch("idea/louder chorus")
+    assert not os.path.exists(os.path.join(repo.dir, "branches", "idea"))  # (its kind's folder went with it)
+    assert [x["name"] for x in repo.archived_branches()] == ["idea/louder chorus"]
+    repo.create_branch("idea", switch=False)  # (no branch "idea/..." now: allowed)
+    with pytest.raises(R3VError, match="can't come back"):
+        repo.unarchive_branch("idea/louder chorus")
+    with pytest.raises(R3VError, match="can't be archived"):
+        repo.archive_branch("idea")
+    repo.delete_branch("idea/louder chorus")
+    assert os.listdir(os.path.join(repo.dir, "branches-archived")) == []
+    repo.archive_branch("idea")
+    repo.delete_branch("idea")
+    for sneaky in ("../config.json", "a/../../x"):
+        with pytest.raises(R3VError, match="no archived"):
+            repo.delete_branch(sneaky)
 
 def test_unicode_branch_name(repo):
     snap(repo, "a")

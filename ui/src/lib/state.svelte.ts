@@ -4,11 +4,11 @@
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
 import { ink } from './colors'
-import type { Appearance, BackupJob, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
+import type { Appearance, TabName, BackupJob, Progress, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
-  action: 'switch' | 'goto' | 'merge' | 'undo' | 'parked' | 'discard' | 'restore' | 'branch'
+  action: 'switch' | 'goto' | 'merge' | 'undo' | 'parked' | 'discard' | 'restore' | 'bring' | 'branch'
   body: Record<string, unknown>
 }
 
@@ -27,6 +27,7 @@ export function saveAdvice(action: Handover['action'] | string): { pick: 'save' 
     case 'discard':
       return { pick: 'dont', why: 'You’re throwing those changes away, so there’s nothing to keep.' }
     case 'restore':
+    case 'bring':
       return { pick: 'save', why: 'What the set is now is kept: Undo in the message brings it back. Nothing is lost.' }
     case 'merge':
       return { pick: 'save', why: 'Anything you changed since your last save is combined with the merge. Nothing is lost.' }
@@ -83,6 +84,9 @@ function remember(path: string): void {
   }
 }
 
+/** The tabs' usual order: saving first. */
+export const TAB_ORDER: readonly TabName[] = ['changes', 'tasks', 'branches', 'history']
+
 export class AppState {
   projects = $state<Project[]>([])
   project = $state('') // its folder
@@ -96,6 +100,8 @@ export class AppState {
   live = $state<Live>({ running: false })
   loading = $state(false)
   working = $state('') // what an action is doing ("" when idle)
+  progress = $state<Progress | null>(null) // how far reading the song's files has got, while it takes a while
+  private reads = 0 // the waits that follow progress (watchProgress)
   error = $state<ApiError | null>(null) // reaching the server, or the project
   reviving = $state(false) // the plugin is starting its engine again
   now = $state(new Date()) // (times like "5 min ago" are counted from this)
@@ -118,7 +124,8 @@ export class AppState {
   saidLeftOut = new Set<string>() // (project + stage: Notion left it out, already said)
   /** The tab shown, and a version History should open at (from a task's
    * "added in" link). */
-  tab = $state<'tasks' | 'changes' | 'history' | 'branches'>('changes')
+  tab = $state<TabName>('changes')
+  tabOrder = $state<TabName[]>([...TAB_ORDER]) // the tabs, as you dragged them (kept for the computer)
   showVersion = $state('')
   checkUpdates = $state(false) // (look for a newer version: off unless turned on)
   update = $state<UpdateInfo | null>(null)
@@ -169,16 +176,33 @@ export class AppState {
     if (bridge.present) await this.followHandOff() // (how an action that reopened the set went)
   }
 
+  /** Waits for p, and meanwhile asks every second how far reading the
+   * song's files has got (saving the first version of a big song, or seeing
+   * its changes, can take minutes), so the window can say. */
+  private async watchProgress<T>(p: Promise<T>): Promise<T> {
+    const project = this.project
+    this.reads++
+    const timer = setInterval(() => {
+      api.progress(project).then(r => { if (project === this.project) this.progress = r }, () => {})
+    }, 1000)
+    try {
+      return await p
+    } finally {
+      clearInterval(timer)
+      if (--this.reads === 0) this.progress = null
+    }
+  }
+
   /** Reads the project again: status, history, branches, Live. */
   async refresh(): Promise<void> {
     if (!this.project) return
     const p = this.project
     this.loading = true
     try {
-      const [status, versions, all, branches, live, tasks] = await Promise.all([
+      const [status, versions, all, branches, live, tasks] = await this.watchProgress(Promise.all([
         api.status(p), api.log(p, { n: 200 }), api.log(p, { n: 300, all: true }).catch(() => [] as Version[]),
         api.branches(p), api.live(p).catch(() => ({ running: false })), api.tasks(p).catch(() => [] as Task[]),
-      ])
+      ]))
       if (p !== this.project) return // (another was opened meanwhile)
       this.status = status
       this.versions = versions
@@ -332,7 +356,7 @@ export class AppState {
   async act<T>(what: string, fn: () => Promise<T>, done?: (r: T) => string, handover?: Handover): Promise<T | undefined> {
     this.working = what
     try {
-      const r = await fn()
+      const r = await this.watchProgress(fn())
       if (done) this.toast('ok', done(r))
       return r
     } catch (e) {
@@ -387,6 +411,7 @@ export class AppState {
     await api.liveActionState(this.project, true).catch(() => null)
     if (h.state === 'done' && h.action === 'discard' && h.result?.result?.can_undo) this.discarded('Discarded')
     else if (h.state === 'done' && h.action === 'restore') this.discarded('Restored from that version')
+    else if (h.state === 'done' && h.action === 'bring') this.discarded('Brought the track back from that version')
     else if (h.state === 'done') this.toast('ok', AppState.handOffNote(h))
     else if (h.state === 'cancelled') this.toast('info', h.message)
     else this.toast('error', h.message || 'That didn’t work')
@@ -404,6 +429,33 @@ export class AppState {
     return 'Done'
   }
 
+  /** A saved tab order as the window uses it: known tabs once each, then the rest in the usual order. */
+  static tabsIn(order: unknown): TabName[] {
+    const seen: TabName[] = []
+    for (const t of Array.isArray(order) ? order : [])
+      if ((TAB_ORDER as readonly string[]).includes(t) && !seen.includes(t)) seen.push(t)
+    return [...seen, ...TAB_ORDER.filter(t => !seen.includes(t))]
+  }
+
+  /** Puts the tabs in a new order and keeps it (back as it was if it can't be kept). */
+  async setTabOrder(order: TabName[]): Promise<void> {
+    const was = this.tabOrder
+    this.tabOrder = AppState.tabsIn(order)
+    try {
+      await api.saveSettings({ tab_order: this.tabOrder })
+    } catch (e) {
+      this.tabOrder = was
+      this.toast('error', (e as ApiError).message ?? 'The tab order couldn’t be kept')
+    }
+  }
+
+  /** Moves a tab to place i (0 is first). */
+  moveTab(t: TabName, i: number): Promise<void> {
+    const rest = this.tabOrder.filter(x => x !== t)
+    rest.splice(Math.max(0, Math.min(i, rest.length)), 0, t)
+    return this.setTabOrder(rest)
+  }
+
   static systemDarkNow(): boolean {
     return typeof window !== 'undefined' && !!window.matchMedia && !window.matchMedia('(prefers-color-scheme: light)').matches
   }
@@ -416,6 +468,7 @@ export class AppState {
       if (s.milestones) this.milestones = s.milestones
       if (s.stages) this.stages = s.stages
       this.checkUpdates = s.check_updates === true
+      if (s.tab_order) this.tabOrder = AppState.tabsIn(s.tab_order)
       if (this.checkUpdates) void this.lookForUpdate()
     } catch {
       /* (the usual ones meanwhile) */
@@ -443,6 +496,29 @@ export class AppState {
     } catch {
       /* (no note: the check is never in the way) */
     }
+  }
+
+  /** Whether a tag is a milestone: a name on the milestones list (⋯ → Milestones…). */
+  isMilestone(name: string): boolean {
+    return this.milestones.some(m => m.name.toLowerCase() === name.toLowerCase())
+  }
+
+  /** The song's own tags (not milestones), the newest used first. */
+  get songTags(): string[] {
+    const out: string[] = []
+    for (const v of this.allVersions.length ? this.allVersions : this.versions)
+      for (const t of v.tags ?? [])
+        if (!this.isMilestone(t) && !out.some(x => x.toLowerCase() === t.toLowerCase())) out.push(t)
+    return out
+  }
+
+  /** The latest milestone on the way to where you are, and when that version was saved. */
+  get latestMilestone(): { name: string; time: string } | null {
+    for (const v of this.versions) {
+      const m = (v.tags ?? []).find(t => this.isMilestone(t))
+      if (m) return { name: m, time: v.time }
+    }
+    return null
   }
 
   /** A stage's or milestone's colour as drawn in this window ("" when it isn't in the list: grey). */

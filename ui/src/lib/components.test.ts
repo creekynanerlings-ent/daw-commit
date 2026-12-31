@@ -44,9 +44,21 @@ describe('CommitBox', () => {
     await fireEvent.input(screen.getByLabelText('What to try next'), { target: { value: ' a new bridge ' } })
     expect(button.disabled).toBe(false)
     await fireEvent.click(button)
-    expect(oncommit).toHaveBeenCalledWith('New groove', 'Swing 58%', 'a new bridge')
+    expect(oncommit).toHaveBeenCalledWith('New groove', 'Swing 58%', 'a new bridge', '')
     expect((screen.getByLabelText('What changed') as HTMLInputElement).value).toBe('')
     expect((screen.getByLabelText('What to try next') as HTMLInputElement).value).toBe('')
+  })
+
+  it('marks the version with a milestone when one is picked, then clears it', async () => {
+    const oncommit = vi.fn(async () => {})
+    render(CommitBox, { oncommit })
+    await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: 'Sent it' } })
+    const demo = screen.getByRole('button', { name: /Demo/ })
+    await fireEvent.click(demo)
+    expect(demo.getAttribute('aria-pressed')).toBe('true')
+    await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
+    expect(oncommit).toHaveBeenCalledWith('Sent it', '', '', 'Demo')
+    expect(screen.getByRole('button', { name: /Demo/ }).getAttribute('aria-pressed')).toBe('false')
   })
 
   it('keeps the text when the commit fails', async () => {

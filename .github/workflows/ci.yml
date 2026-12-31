@@ -69,6 +69,54 @@ jobs:
       - name: the committed build is current
         run: git diff --exit-code -- ../src/dawcommit/server/web
 
+  e2e:
+    # The built page against a real engine in a real browser (Playwright,
+    # ui/e2e): WebKit on the Mac (the plug-in's web view there), Chromium on
+    # Windows (the engine behind WebView2). Headless: no window opens on the
+    # Mac's screen. The browsers go in the job's temp folder, deleted after
+    # (the Mac is short of disk). Forks get Windows only, as above.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event.pull_request.head.repo.fork && '[{"name":"windows","runs-on":"windows-latest","browser":"chromium"}]' || '[{"name":"windows","runs-on":"windows-latest","browser":"chromium"},{"name":"macos","runs-on":["self-hosted","macOS","ARM64"],"browser":"webkit"}]') }}
+    name: e2e (${{ matrix.name }}, ${{ matrix.browser }})
+    runs-on: ${{ matrix.runs-on }}
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      # (set here: a job's env can't use the runner context)
+      - name: where the browsers go
+        shell: bash
+        working-directory: .
+        run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          submodules: true # (the demo song is made from upstream/r3v's sample set)
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync
+        working-directory: .
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.browser == 'chromium' && '--only-shell chromium' || 'webkit' }}
+      - run: npm run e2e -- --project=${{ matrix.browser }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report-${{ matrix.name }}
+          path: |
+            ui/playwright-report
+            ui/test-results
+          retention-days: 7
+      - name: delete the browsers
+        if: always()
+        shell: bash
+        run: rm -rf "$PLAYWRIGHT_BROWSERS_PATH"
+
   plugin:
     # The VST3 and its installers (see installers.yml, which release.yml
     # uses too).

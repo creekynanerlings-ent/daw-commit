@@ -25,6 +25,8 @@ cd ui && npm install
 npm test                                  # vitest; one file: npx vitest run src/lib/help.svelte.test.ts
 npm run check                             # svelte-check
 npm run build                             # writes src/dawcommit/server/web: commit it with UI changes
+npm run e2e                               # Playwright: builds, then WebKit + Chromium (--project=webkit for one)
+npx playwright install webkit chromium    # once, for npm run e2e
 
 uv run python scripts/build_engine.py [--arch arm64|x86_64] [--check]   # frozen engine (PyInstaller)
 cmake -S plugin -B build/plugin -DCMAKE_BUILD_TYPE=Release && cmake --build build/plugin --config Release
@@ -90,6 +92,22 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
   `upstream/`. Never hand-edit `tests/golden/formats.json`: it's generated
   by `cd upstream/r3v && go run ./tools/pyport`. Modules ported from R3V
   name their Go source files in the module docstring.
+- **Git's way, where R3V doesn't decide.** DAW Commit is a version-control
+  tool, and follows Git's well-tried behaviour unless R3V's format or a
+  musician-facing rule says otherwise:
+  - History is never rewritten: a saved version doesn't change. Undo, Keep
+    and bringing a track back make a new version; hiding only hides.
+  - Branch names work like Git's refs: a kind in front with "/"
+    (`idea/louder chorus`) is a file in a folder, and as in Git a name
+    can't be a branch and a kind at once (`idea` and `idea/x`).
+  - Nothing the user hasn't saved is lost without asking: switching parks
+    changes, discarding can be undone, and every write is atomic
+    (`write_atomic`), surviving a crash or a full disk.
+  - Merges are three-way from the common ancestor, and a conflict is shown,
+    never guessed.
+  - When adding something Git already has (blame, bisect, cherry-picking a
+    part), match how Git behaves, then put it in musicians' words: the UI
+    still says version, branch and park, never commit or ref.
 - **The version** is written only in `__version__` in
   `src/dawcommit/__init__.py`. pyproject, CMake and both installers read it
   from there.
@@ -98,6 +116,12 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
 - **Tests:**
   - An autouse fixture in `tests/conftest.py` makes Live look not running,
     so tests on a machine with Live open behave like CI.
+  - The browser tests (`ui/e2e`) run the built page against a real engine
+    started by `tests/e2e/serve.py`: a demo song in a scratch
+    `DCM_CONFIG_DIR`, and `DCM_FAKE_LIVE=closed` so Live looks closed. Each
+    test copies the song. Settings such as dark/light and the tab order are
+    the computer's, so a test that changes one puts it back. axe there checks
+    colour contrast too, which jsdom can't.
   - The fake Notion is `tests/unit/notion/fake.py`. It refuses what real
     Notion refuses, so keep it in step when a live test finds a difference.
   - Stress tests (`tests/stress`) cover crashes, power cuts, a full disk
@@ -137,4 +161,9 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
 - **Skills:** `/release` (`.claude/skills/release`) cuts a release. It
   covers the changelog, the guide, the README and this file, the tag, the draft release,
   publishing and the wiki, and asks before each outward step. `/tech-debt`
-  audits and fixes debt.
+  audits and fixes debt. `/live-test` builds a test installer
+  (`build_engine.py --test-build`: About says "test <commit>") and tries
+  the features in Live 12 with computer use: all, `new` (since the last
+  release), or one area.
+- **A new feature gets a line in `.claude/skills/live-test/features.md`**
+  (its steps in Live and what you should see), in the same change.

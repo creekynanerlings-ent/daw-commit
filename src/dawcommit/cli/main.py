@@ -46,13 +46,13 @@ from . import notioncmd
 from . import output as o
 from . import sharing as ev
 from .branching import cmd_branch, cmd_discard, cmd_goto, cmd_merge, cmd_parked, cmd_switch, cmd_undo
-from .labeling import cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_task, cmd_todo, task_json
+from .labeling import cmd_blame, cmd_bring, cmd_hide, cmd_note, cmd_restore, cmd_star, cmd_tag, cmd_task, cmd_todo, cmd_tracks, task_json
 from .listscmd import cmd_lists
 from .reading import cmd_check, cmd_diff, cmd_log, cmd_show, cmd_status, cmd_summaries, cmd_verify, not_connected
 from .session import Session
 from .sharing import cmd_action, cmd_data, cmd_deliver
 
-JSON_COMMANDS = {"status", "log", "commit", "init", "switch", "goto", "parked", "discard", "verify", "branch",
+JSON_COMMANDS = {"tracks", "bring", "blame", "status", "log", "commit", "init", "switch", "goto", "parked", "discard", "verify", "branch",
                  "merge", "undo", "diff", "version", "export", "backup", "keep", "show",
                  "check", "tag", "note", "task", "todo", "star", "hide", "restore", "summaries", "data", "action",
                  "deliver", "notion", "milestones", "stages"}
@@ -144,6 +144,18 @@ def build_parser() -> Parser:
     s = sub.add_parser("restore", help="put files back as they were in a version (the rest stays)")
     s.add_argument("ref")
     s.add_argument("paths", nargs="+", metavar="PATH")
+    s.add_argument("--force", action="store_true", help="even if Live has the set open")
+    s = sub.add_parser("tracks", help="a set's tracks in a version")
+    s.add_argument("ref")
+    s.add_argument("set", metavar="SET")
+    s = sub.add_parser("blame", help="the version that last changed each track of a set")
+    s.add_argument("ref", nargs="?", default="HEAD")
+    s.add_argument("set", metavar="SET")
+    s = sub.add_parser("bring", help="put one track back as it was in a version (the other tracks stay)")
+    s.add_argument("ref")
+    s.add_argument("set", metavar="SET")
+    s.add_argument("track", help="its id, or its name")
+    s.add_argument("--keep-both", action="store_true", help="add it as a copy, keeping today's track")
     s.add_argument("--force", action="store_true", help="even if Live has the set open")
     s = sub.add_parser("note", help="a version's note: show, or set it")
     s.add_argument("ref", nargs="?", default="HEAD")
@@ -447,8 +459,11 @@ def cmd_version(args, out: o.Out) -> int:
     Returns:
         The exit status (0).
     """
-    out.result("version", {"version": VERSION, "format": mf.FORMAT, "platform": sys.platform},
-               lambda: out.text(f"dcm {VERSION} (R3V format {mf.FORMAT}, {sys.platform})"))
+    from ..buildinfo import test_build
+
+    build = test_build()
+    out.result("version", {"version": VERSION, "format": mf.FORMAT, "platform": sys.platform, "build": build},
+               lambda: out.text(f"dcm {VERSION}{f' ({build})' if build else ''} (R3V format {mf.FORMAT}, {sys.platform})"))
     return 0
 
 
@@ -476,7 +491,7 @@ COMMANDS = {
     "version": cmd_version, "serve": cmd_serve, "tag": cmd_tag, "note": cmd_note, "task": cmd_task, "todo": cmd_todo,
     "data": cmd_data, "action": cmd_action, "deliver": cmd_deliver,
     "notion": notioncmd.cmd_notion,
-    "star": cmd_star, "hide": cmd_hide, "restore": cmd_restore,
+    "star": cmd_star, "hide": cmd_hide, "restore": cmd_restore, "tracks": cmd_tracks, "bring": cmd_bring, "blame": cmd_blame,
     "milestones": cmd_lists, "stages": cmd_lists,
 }
 

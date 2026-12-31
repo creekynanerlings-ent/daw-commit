@@ -33,6 +33,8 @@ def detail_weight(d: str) -> str:
     if d.startswith(("+ device ", "- device ")):
         return SOUND
     if d.startswith("~ device "):
+        if d.endswith(", at their defaults") and ": new settings from Live " in d:
+            return TIDY  # (settings a newer Live added: DAW Commit's line, never R3V's)
         return NOISE if d.endswith(": plugin state changed (opaque)") else SOUND
     if d.startswith(("+ clip ", "- clip ")):
         return ARRANGEMENT

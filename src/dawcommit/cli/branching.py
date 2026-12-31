@@ -53,10 +53,18 @@ def cmd_branch(args, out: o.Out) -> int:
             bs = _branch_list(r)
 
             def text():
+                # Branches without a kind first, then each kind ("idea/...") under its own heading.
+                kinds: dict[str, list[dict]] = {}
                 for b in bs:
-                    latest = b.get("latest")
-                    title = mf.title(latest["message"]) if latest else ""
-                    out.text(f"{'*' if b['current'] else ' '} {b['name']:20} {short(b['head'])}  {title}")
+                    kinds.setdefault(b["name"].rpartition("/")[0], []).append(b)
+                for kind in sorted(kinds, key=lambda k: (k != "", k.lower())):
+                    if kind:
+                        out.text(f"{kind}/")
+                    for b in kinds[kind]:
+                        latest = b.get("latest")
+                        title = mf.title(latest["message"]) if latest else ""
+                        name = ("  " + b["name"][len(kind) + 1:]) if kind else b["name"]
+                        out.text(f"{'*' if b['current'] else ' '} {name:20} {short(b['head'])}  {title}")
 
             out.result("branch", {"branches": bs}, text)
         return 0

@@ -78,6 +78,7 @@ def _track_parts(tc: TrackChange) -> list[_Part]:
     resaved_clips = 0  # changed only in Live's own elements
     devices_changed: list[str] = []
     devices_resaved: list[str] = []  # only unnamed values changed
+    devices_newer: dict[str, str] = {}  # only settings a newer Live added: the Live
     for d in tc.details:
         w = detail_weight(d)
         if w == NOISE:
@@ -96,6 +97,10 @@ def _track_parts(tc: TrackChange) -> list[_Part]:
             parts.append(_Part(f"{device_name(d[len('- device '):])} off {name}", SOUND))
         elif d.startswith("~ device "):
             dev = device_name(d[len("~ device "):].partition(": ")[0])
+            newer = re.search(r": new settings from Live (\S+), at their defaults$", d)
+            if newer:
+                devices_newer.setdefault(dev, newer.group(1))
+                continue
             into = devices_resaved if d.endswith(" internal value(s) changed") else devices_changed
             if dev not in into:
                 into.append(dev)
@@ -112,6 +117,9 @@ def _track_parts(tc: TrackChange) -> list[_Part]:
     for dev in devices_resaved:
         if dev not in devices_changed:
             parts.append(_Part(f"{dev} on {name} tweaked", TIDY))
+    for dev, live in devices_newer.items():
+        if dev not in devices_changed and dev not in devices_resaved:
+            parts.append(_Part(f"new {dev} settings from Live {live} on {name}", TIDY))
     n_clips = sum(clips.values())
     if n_clips:
         if clips["+"] == n_clips:

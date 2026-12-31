@@ -48,6 +48,20 @@ def test_r3v_reads_this_ports_project(repo, r3v):
     assert [c["path"] for c in st["changes"]] in ([], [".r3v.yaml"])  # (R3V writes the presets it found)
 
 
+def test_r3v_reads_a_project_on_a_branch_with_a_kind(repo, r3v):
+    """A branch "idea/louder chorus" (DAW Commit's own, a file in a folder): R3V reads its versions and the project."""
+    shutil.copy(LIVE / "Split-A.als", os.path.join(repo.root, "Song.als"))
+    a = repo.snapshot("First version")
+    repo.create_branch("idea/louder chorus")
+    write(repo.root, "chorus.txt", "louder")
+    b = repo.snapshot("Louder chorus")
+    log = r3v(repo.root, "log")
+    assert [v["id"] for v in log["versions"]] == [b.id, a.id] and log["versions"][0]["made_on"] == "idea/louder chorus"
+    assert r3v(repo.root, "verify")["problems"] == []
+    st = r3v(repo.root, "status")
+    assert st["version"] == b.id and st["branch"] == "idea/louder chorus"
+
+
 def test_this_port_reads_r3vs_commits(repo, r3v):
     repo.snapshot("python first")
     shutil.copy(LIVE / "Split-B.als", os.path.join(repo.root, "Song.als"))

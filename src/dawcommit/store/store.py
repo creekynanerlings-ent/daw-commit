@@ -185,6 +185,29 @@ def sync_dir(folder: str) -> None:
         os.close(fd)
 
 
+def copy_file(src: str, dst: str) -> None:
+    """Copies a file's content, then its times and details where the drive
+    can keep them.
+
+    shutil.copy2 fails with EINVAL on exFAT and FAT drives, which can't
+    hold some of a Mac file's details (flags, extended attributes): the
+    content is what matters, so those are best effort.
+
+    Args:
+        src: The file to copy.
+        dst: Where to write the copy (overwritten).
+    """
+    shutil.copyfile(src, dst)
+    try:
+        shutil.copystat(src, dst)
+    except OSError:
+        try:
+            st = os.stat(src)
+            os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
+        except OSError:
+            pass
+
+
 def write_atomic(path: str, r: BinaryIO | bytes) -> None:
     """Writes r to path via a temp file in the same folder, synced before
     it's put in place: after a crash or a power cut, path is either as it was

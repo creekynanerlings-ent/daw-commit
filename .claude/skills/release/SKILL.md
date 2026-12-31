@@ -48,6 +48,11 @@ If the guide check fails, the wiki couldn't be made after publishing: fix
 `docs/user-guide.md` first (a link to a heading that isn't there, a missing
 picture, a picture without alt text).
 
+Offer a live test before going on: "Run /live-test new first, to try
+what's changed since the last release in Live?" (it builds a test
+installer and needs Live and the user). On a yes, run it, and come back
+here when it passes; on a no, say in the notes' draft that it wasn't run.
+
 The slow stress tests (marked `release`: a big song and a big Notion) run
 only before a release: here, and again in the release workflow before it
 builds the installers. Say how long they took. If one fails, stop: show the

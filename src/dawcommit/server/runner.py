@@ -186,18 +186,47 @@ def _stop_when_idle(server: EngineServer, idle: float, busy: Callable[[], bool] 
             return
 
 
+def _take_over() -> Callable[[], None] | None:
+    """When the engine that holds the lock has stopped answering (busy for
+    good, or hung), stops it and takes the lock, so the plug-in's next
+    engine can start: an engine that answers is left alone.
+
+    Returns:
+        The function that lets the lock go, or None (it answers, it's
+        starting up, or it couldn't be stopped).
+    """
+    card = enginefile.read()
+    if card is None or enginefile.answers(card):
+        return None
+    pid = enginefile.stuck_engine(card)
+    if pid is None or enginefile.answers(card, tries=1):
+        return None
+    print(f"The engine that was running (process {pid}) didn't answer for a while: "
+          "it was stopped, and this one takes over.", flush=True)
+    if not enginefile.stop_stuck(pid):
+        return None
+    for _ in range(50):
+        release = enginefile.hold()
+        if release is not None:
+            return release
+        time.sleep(0.2)
+    return None
+
+
 def serve(port: int = 8765, open_browser: bool = False, idle_exit: float = 0) -> None:  # pragma: no cover
     """Runs the app's server (``dcm serve``) until Ctrl+C, a kill, or idle.
 
     One engine runs per user (enginefile.hold): when one already does, this
     says where (and opens it, with open_browser) instead of starting another.
+    One that no longer answers is stopped, and this one takes over
+    (_take_over).
 
     Args:
         port: The port to listen on, on 127.0.0.1 (0: any free one).
         open_browser: Open the page in the browser once it's up.
         idle_exit: Stop after this many seconds without a request (0: never).
     """
-    release = enginefile.hold()
+    release = enginefile.hold() or _take_over()
     if release is None:
         card = enginefile.read()
         if card is None:

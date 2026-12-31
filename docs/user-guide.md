@@ -9,6 +9,8 @@ in Live, you can use DAW Commit.
 
 ![The DAW Commit plugin window open in Ableton Live, on the Tasks tab, with the tabs Tasks, Changes, Branches and History](images/live-plugin-window.png)
 
+[Screenshot: the window with the tabs in their new order, Changes, Tasks, Branches, History]
+
 This guide has four parts:
 
 - **[Part 1: Start here](#part-1-start-here)**: install the plugin, then
@@ -37,42 +39,47 @@ This guide has four parts:
 
 6. [Save a version](#save-a-version)
 7. [Throw away changes](#throw-away-changes)
-8. [Keep a to-do list for the song](#keep-a-to-do-list-for-the-song)
-9. [Find an old version](#find-an-old-version)
-10. [Go back to an old version, and come back](#go-back-to-an-old-version-and-come-back)
-11. [Bring back one file](#bring-back-one-file)
-12. [Tag milestones and write notes](#tag-milestones-and-write-notes)
-13. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
-14. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
-15. [Take back one version (undo)](#take-back-one-version-undo)
-16. [Try an idea on a branch](#try-an-idea-on-a-branch)
-17. [Keep the idea (merge)](#keep-the-idea-merge)
-18. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
-19. [Export your song's information](#export-your-songs-information)
-20. [Connect Notion](#connect-notion)
-21. [Use your own Notion template](#use-your-own-notion-template)
-22. [Switch between dark and light](#switch-between-dark-and-light)
-23. [Get help and report a problem](#get-help-and-report-a-problem)
-24. [Remove DAW Commit](#remove-daw-commit)
+8. [See a plug-in's settings in Changes](#see-a-plug-ins-settings-in-changes)
+9. [Keep a to-do list for the song](#keep-a-to-do-list-for-the-song)
+10. [Find an old version](#find-an-old-version)
+11. [Go back to an old version, and come back](#go-back-to-an-old-version-and-come-back)
+12. [Bring back one file](#bring-back-one-file)
+13. [Bring back one track from an old version](#bring-back-one-track-from-an-old-version)
+14. [Listen to a version](#listen-to-a-version)
+15. [See when a track last changed](#see-when-a-track-last-changed)
+16. [Find the version that broke it](#find-the-version-that-broke-it)
+17. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
+18. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
+19. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
+20. [Take back one version (undo)](#take-back-one-version-undo)
+21. [Try an idea on a branch](#try-an-idea-on-a-branch)
+22. [Keep the idea (merge)](#keep-the-idea-merge)
+23. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
+24. [Export your song's information](#export-your-songs-information)
+25. [Connect Notion](#connect-notion)
+26. [Use your own Notion template](#use-your-own-notion-template)
+27. [Switch between dark and light](#switch-between-dark-and-light)
+28. [Get help and report a problem](#get-help-and-report-a-problem)
+29. [Remove DAW Commit](#remove-daw-commit)
 
 **Part 3: Reference**
 
-25. [Words](#words)
-26. [The window](#the-window)
-27. [Settings](#settings)
-28. [Problems and messages](#problems-and-messages)
-29. [Limits](#limits)
-30. [Where things are kept](#where-things-are-kept)
+30. [Words](#words)
+31. [The window](#the-window)
+32. [Settings](#settings)
+33. [Problems and messages](#problems-and-messages)
+34. [Limits](#limits)
+35. [Where things are kept](#where-things-are-kept)
 
 **Part 4: How it works**
 
-31. [Versions, in studio terms](#versions-in-studio-terms)
-32. [Live's Save and a version](#lives-save-and-a-version)
-33. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
-34. [Branches and merges](#branches-and-merges)
-35. [Milestones and stages](#milestones-and-stages)
-36. [Privacy: what it sends where](#privacy-what-it-sends-where)
-37. [Good habits](#good-habits)
+36. [Versions, in studio terms](#versions-in-studio-terms)
+37. [Live's Save and a version](#lives-save-and-a-version)
+38. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
+39. [Branches and merges](#branches-and-merges)
+40. [Milestones and stages](#milestones-and-stages)
+41. [Privacy: what it sends where](#privacy-what-it-sends-where)
+42. [Good habits](#good-habits)
 
 ---
 
@@ -162,18 +169,25 @@ You do this once for each song.
 
    ![The wrench icon in the DAW Commit device's title bar](images/live-wrench.png)
 
-4. The window asks **"Which project is this?"**. Click **Use** followed by
-   your song's name.
+4. The window finds the song Live has open and asks **"Turn on versions
+   for"** your song's name, with its folder under it. Check it's the right
+   song, and click **Turn on versions**.
 
    ![The plugin asks which project this is, with a Use Night Bus button](images/first-which-project.png)
 
-   **If it suggests the wrong song**, click **Choose folder…** and pick
-   your song's project folder (the one with "Ableton Project Info" in it).
+   [Screenshot: the new "Turn on versions for Night Bus?" question, with the folder and the two buttons]
 
-5. The window asks **"Start keeping versions of"** your song. Click
-   **Start tracking it**.
+   **If the song has versions already** (it was used with DAW Commit on
+   another computer, or its folder was moved), the window asks **"Show the
+   versions of"** your song's name instead. Click **Show versions**: they're
+   all there, and nothing new is added to the folder.
 
-   ![The plugin asks whether to start keeping versions, with Start tracking it](images/first-start-tracking.png)
+   **If it shows the wrong song**, click **Not this song…**, then **Choose
+   folder…**, and pick your song's project folder (the one with "Ableton
+   Project Info" in it).
+
+   **If it says the song isn't saved yet**, save it in Live (**⌘S** on a
+   Mac, **Ctrl+S** on Windows), then click **Look again**.
 
    You should see the **Changes** tab, listing the files in your project.
 
@@ -181,43 +195,43 @@ You do this once for each song.
 
 ### Save your first version
 
-6. Click the **"What changed?"** box, type *First version*, and press
+5. Click the **"What changed?"** box, type *First version*, and press
    **Enter**.
 
    You should see a message saying the version is saved, and the Changes
    list is empty.
 
-7. Save your song in Live: press **⌘S** (Mac) or **Ctrl+S** (Windows). This
+6. Save your song in Live: press **⌘S** (Mac) or **Ctrl+S** (Windows). This
    lets the plugin find its project again next time.
 
 ### Change something, and save a second version
 
-8. In Live, change something you'll hear: raise the tempo, mute a track, or
+7. In Live, change something you'll hear: raise the tempo, mute a track, or
    turn a fader down.
-9. Save in Live (**⌘S** or **Ctrl+S**). The plugin only sees what Live has
+8. Save in Live (**⌘S** or **Ctrl+S**). The plugin only sees what Live has
    saved.
 
    You should see your song's `.als` file in **Changes** within a few
    seconds. Click it: it says what you changed, for example
    *"Tempo 120 → 124 BPM"*.
 
-10. Type *faster* in **"What changed?"** and press **Enter**.
+9. Type *faster* in **"What changed?"** and press **Enter**.
 
 ### Go back, and come back
 
-11. Click the **History** tab. You should see both versions, newest at the
+10. Click the **History** tab. You should see both versions, newest at the
     top, with **you are here** on *faster*.
-12. Click *First version*, then click **Go to this version**, then
+11. Click *First version*, then click **Go to this version**, then
     **Continue**.
-13. Live asks **"Save changes … before closing?"** Click the button the
+12. Live asks **"Save changes … before closing?"** Click the button the
     plugin highlights (here, **Save**). Live closes the song and opens it
     again a few seconds later.
-14. Click the wrench icon to open the plugin window again. Press play in
+13. Click the wrench icon to open the plugin window again. Press play in
     Live: you hear the old tempo.
 
     You should see an amber bar at the top: you're on an older version.
 
-15. Click **Back to latest** in the amber bar, then **Continue**, and
+14. Click **Back to latest** in the amber bar, then **Continue**, and
     answer Live as before.
 
 You're back on *faster*. That's the whole idea of DAW Commit: everything
@@ -233,10 +247,12 @@ A **branch** is a separate path for your song. Versions you save on a
 branch don't touch your main song, which is called **main**. Try this on
 your tutorial song, using what you learned above:
 
-1. In the **Branches** tab, start a branch called *slower*.
+1. In the **Branches** tab, start a branch called *slower*. With the kind
+   **Idea**, it's called *idea/slower*.
 2. In Live, lower the tempo, save, and save a version on the branch.
 3. Switch back to **main**, and listen: main still has the faster tempo.
-4. Switch to *slower* again. If you like it better, merge it into main.
+4. Switch to *idea/slower* again. If you like it better, merge it into
+   main.
 
 If you get stuck, [Try an idea on a branch](#try-an-idea-on-a-branch) and
 [Keep the idea (merge)](#keep-the-idea-merge) have every step.
@@ -257,9 +273,13 @@ you try something risky.
 2. Open the plugin window (wrench icon), and click the **Changes** tab.
 
    You should see, within a few seconds, what changed since your last
-   version. Click a file to see the details, in Live's words: for example
-   *"Tempo 124 → 126 BPM"*, *"Bass (MIDI track): Volume 0 dB → −6 dB"* or
-   *"Reverb added"*.
+   version. Under each file's name, one line says what changed in it.
+   Click a file to see everything, in Live's words, with the values
+   before and after: for example *"Tempo 124 → 126 BPM"*, *"Bass (MIDI
+   track): Volume 0 dB → −6 dB"*, *"Compressor: Threshold −12 → −18"* or
+   *"Reverb added"*. A sample says how long it is and which tracks play
+   it, and a text file (your lyrics, say) shows the lines you added and
+   removed.
 
    ![Changes lists Midnight Drive.als; clicked open it shows Tempo 124 → 126 BPM](images/changes-detail.png)
 
@@ -287,7 +307,7 @@ Short, clear notes help you find old versions. *Louder chorus, new
 hi-hats* is better than *stuff*.
 
 **You can now** [find any version later](#find-an-old-version). Next, try
-[tagging the versions that matter](#tag-milestones-and-write-notes).
+[marking the versions that matter](#mark-milestones-add-tags-and-write-notes).
 
 ## Throw away changes
 
@@ -312,6 +332,44 @@ changes come back.
 
 **You can now** tidy up before you save a version.
 
+## See a plug-in's settings in Changes
+
+Do this for the few settings of a plug-in you want to follow, like a
+synth's filter cutoff or a reverb's mix. Live's own devices need nothing:
+Changes shows their settings with values already.
+
+A plug-in (VST or AU) keeps most of its settings sealed inside it, where
+DAW Commit can't read them. Then Changes says *"Vital (VST3): changed
+inside the plug-in"*. Live's **Configure** button lets you pick settings to
+show in Live itself; Live then saves them in the song by name, and Changes
+can show them with values, for example *"Vital (VST3): Filter Cutoff
+42% → 61%"*. Configure doesn't change the sound.
+
+**Before you start:** the plug-in is on a track in your song.
+
+1. In Live, click the track's title, so its devices show at the bottom of
+   the window.
+2. On the plug-in's device, click the small triangle in its title bar to
+   show its parameters, then click **Configure**. It lights up.
+3. Open the plug-in's own window (the wrench icon on the device) and move
+   each knob you want to follow a little.
+
+   You should see a slider for each one appear in the device in Live.
+
+4. Click **Configure** again to finish.
+5. Save in Live (**⌘S** or **Ctrl+S**), and
+   [save a version](#save-a-version).
+
+**If a knob doesn't show up** in step 3, the plug-in doesn't let Live see
+that setting: move another one, or follow it with automation instead.
+
+[CHECK: the triangle's and Configure's names in Live 12's device title bar]
+
+**You can now** see those settings change, with values, in **Changes**
+and in **History**. The rest of the plug-in's settings are still saved
+and come back with every version: only their names and values aren't
+shown.
+
 ## Keep a to-do list for the song
 
 Use **tasks** to remember what to try or fix, like *record the bridge
@@ -321,7 +379,7 @@ A song has one task list. It's the same on every branch and every version,
 so switching or going back never hides a task. The number on the **Tasks**
 tab is how many are left.
 
-1. Click the **Tasks** tab (the first tab).
+1. Click the **Tasks** tab.
 2. Type the task in the box at the top, and press **Enter** (or click
    **Add**).
 3. To say what kind of work it is, pick a **stage** from the box next to
@@ -347,8 +405,9 @@ More things you can do:
 - **See where it came from:** **from "…"** under a task names the version
   it was added on. Click it to open that version in History.
 
-When you open a song that has tasks to do and nothing changed, the plugin
-opens on **Tasks**, so you see where you left off.
+The **Tasks** tab shows how many tasks are left, so you see them when you
+come back to the song. To have the plugin open on Tasks, drag the tab to
+the front (see [The window](#the-window)).
 
 **You can now** keep track of what's left. Next, try
 [connecting Notion](#connect-notion) if you plan your songs there.
@@ -461,39 +520,200 @@ it: see [Answer Live when it closes your song](#answer-live-when-it-closes-your-
 
 **You can now** mix and match: today's song with yesterday's take.
 
-## Tag milestones and write notes
+## Bring back one track from an old version
 
-Tag the versions that matter, like the demo you sent out or the master, so
-you can find them in a long history. Write notes to keep your thinking with
-a version.
+Bring back one track as it was in an old version, like the drums from the
+day the drop finally hit, and keep everything else in the song as it is
+now. A group track brings the tracks in it.
 
-Tags, notes and tasks can be changed any time. Changing them doesn't change
-any version.
+Before you start, save in Live (**⌘S** or **Ctrl+S**).
 
-### Tag a version
+1. In **History**, click the version that has the track as you want it.
+2. Under **What it changed**, click **Tracks** next to your song's set.
+   The set's tracks as they were then are listed. **not in your song now**
+   marks a track you've deleted since.
+
+   [Screenshot: a version's Tracks list, with Bring back… open on Drums]
+
+3. Click **Bring back…** next to the track.
+4. Click **Bring back** to put the track in place of today's, or
+   **Keep both** to add it as a copy, like *Drums (from drop finally
+   hits)*, next to today's.
+
+   You should see a message saying the track is back. The other tracks, the
+   tempo and the rest of the song stay as they are now. Samples the track
+   plays that you've deleted since come back too.
+
+5. Listen, then [save a version](#save-a-version) if you want to keep it.
+
+**If it's the wrong track**, click **Undo** in the message: the song goes
+back to how it was before.
+
+**If the set is open in Live**, Live closes and reopens it: see
+[Answer Live when it closes your song](#answer-live-when-it-closes-your-song).
+
+**If it says the track couldn't be brought back cleanly**, nothing was
+changed. Use [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
+instead, and drag the track from that set in Live's browser.
+
+**You can now** take the best part of any version without giving up
+today's work.
+
+## Listen to a version
+
+Play a bounce or any audio file as it was in a version, right in the
+plugin window, without opening it in Live. With two open, compare them at
+the same point.
+
+Before you start, save your bounce or export inside the song's project
+folder (for example in a *Bounces* folder), and save a version, so it's
+kept with that version.
 
 1. In **History**, click the version.
-2. Click **+ Tag**, then pick a **milestone**: **Demo**,
-   **Arrangement locked**, **Mix**, **Sent to label**, **Master** or
-   **Released** (or [your own](#make-your-own-milestones-and-stages)).
+2. Under **What it changed**, click **▶ Listen** next to the audio file.
 
-   ![A version's tags: Mix, with + Tag open showing Demo, Arrangement locked, Sent to label, Master, Released and a box for your own](images/tags-version.png)
+   You should see the player, with **▶** (play), the position and the
+   waveform.
 
-   To use a tag of your own, like *mix v3*, type it and click **Tag**. To
-   offer it on every version in every song from then on, tick
-   **Add to my milestones** first.
+   [Screenshot: the player in History, with A and B open and the waveform]
 
-   You should see the tag next to the version in the list.
+3. To compare, click another version and click **▶ Listen** next to its
+   file. The first is now **A** and the second **B**. Click **A** or **B**
+   to switch: the other one plays from the same point.
+4. Click **×** to close the player.
+
+- The player plays in the window only, not through Live.
+- WAV, AIFF and MP3 play everywhere. FLAC and OGG may not play on an older
+  Mac.
+
+**If it says the file can't be played here**, open it in Live instead, or
+[back up the version](#back-up-a-version-as-a-live-set) and play it from
+there.
+
+**If it says the file is too big to play here**, the file is over 400 MB:
+open it in Live instead.
+
+**You can now** hear what changed between two versions in seconds.
+
+## See when a track last changed
+
+Find the version where a track got the way it is, like when the bass
+started to sound muddy, and who saved it.
+
+1. In **History**, click a version (the latest, to start from today).
+2. Under **What it changed**, click **Tracks** next to your song's set.
+
+   Each track says **last changed in** a version, how long ago, and who
+   saved it. **changed here** means this version changed it.
+
+   [Screenshot: a version's Tracks list with "last changed in" under each track]
+
+3. Click **last changed in…** to open that version and see what it changed.
+
+- It follows the versions that led to the one you picked, as **This
+  branch** does in History. A track changed on another branch shows the
+  version that merged it.
+- Moving a track into a group, changing its sends, or adding a scene
+  doesn't count as changing it.
+
+**You can now** go straight to the version that changed a part, and
+[bring the track back](#bring-back-one-track-from-an-old-version) from
+before it if you like.
+
+## Find the version that broke it
+
+Something sounds wrong now that sounded right before, like a click, a
+muddy mix or a part that's gone, and you don't know which version did it.
+DAW Commit goes to versions in between and asks you about each one, halving
+what's left each time. Ten versions take about four checks.
+
+Before you start, save any changes as a version, or park them. Each check
+goes to a version, so if the song is open in Live, Live closes and reopens
+it, as when you go to a version.
+
+1. Click **⋯**, then **Find when it broke…**.
+2. Under **Where it sounded right**, pick a version where it was fine.
+   **Where it's wrong** starts as the latest: leave it, or pick another.
+3. Click **Start**.
+
+   You should see "Checking *a version*: play the song in Live. Is it fine
+   here?" at the top of the window.
+
+   [Screenshot: the Find when it broke bar, asking about a version]
+
+4. Play the song in Live (or [listen to its bounce](#listen-to-a-version)),
+   then click **It's fine here** or **It's wrong here**. If you can't tell
+   on this one, click **Can't tell (skip)**.
+5. Repeat until you see **It broke in** a version.
+6. Click **See what it changed** to look at that version in History, or
+   **Back to latest** to go back to your song as it is.
+
+**If you want to stop part-way**, click **Stop**. You're back on the
+latest version, and nothing is changed.
+
+**If it says it broke in a version or one you skipped**, any of them could
+be the one: look at what each changed.
+
+**You can now** go to the version that broke it, see what it changed, and
+[bring back the track](#bring-back-one-track-from-an-old-version) from the
+version before.
+
+## Mark milestones, add tags and write notes
+
+Mark the versions that matter, like the demo you sent out or the master, so
+you can find them in a long history. There are two kinds of label:
+
+- A **milestone** (⚑) is a step in the song's life: **Demo**,
+  **Arrangement locked**, **Mix**, **Sent to label**, **Master** or
+  **Released**, or [your own](#make-your-own-milestones-and-stages). Each has
+  its own colour, shows as a flag in History, and every song shares the
+  list.
+- A **tag** is any word you like, to find a version by, like *mix v3* or
+  *for Sam*. Tags are grey and belong to the song.
+
+Milestones, tags, notes and tasks can be changed any time. Changing them
+doesn't change any version.
+
+### Mark a milestone
+
+When you save a version, you can pick a milestone under the note box at the
+same time: click it (it lights up), then click **Save version**.
+
+To mark a version you've already saved:
+
+1. In **History**, click the version.
+2. Click **+ Milestone**, then click one of the milestones offered.
+
+   ![A version's labels: the Mix milestone, with + Milestone open showing Demo, Arrangement locked, Sent to label, Master and Released](images/tags-version.png)
+
+   [Screenshot: the version's labels with + Milestone and + Tag, a ⚑ Mix milestone and a grey tag]
+
+   You should see the milestone, with its ⚑ and colour, next to the version
+   in the list. The top of the window shows the latest milestone on the way
+   to where you are, like **⚑ Mix · 3 days ago**.
+
+- To take a milestone off, click the **×** on it.
+- To add, rename or colour milestones, use ⋯ → **Milestones…** (see
+  [Make your own milestones and stages](#make-your-own-milestones-and-stages)).
+
+To see only the versions with a milestone, click **Milestones only** above
+the list. Click it again to see every version.
+
+![Milestones only: only the versions marked Mix, Arrangement locked and Demo](images/history-milestones.png)
+
+### Add a tag
+
+1. In **History**, click the version.
+2. Click **+ Tag**, type a word, like *mix v3*, and click **Tag**. Tags
+   you've used before in this song are offered under the box: click one to
+   use it again.
+
+   You should see the tag, in grey, next to the version in the list.
 
 - To take a tag off, click the **×** on it.
 - To rename a tag on this version only, click its name.
-- A version can have several tags, and a tag can go on several versions
-  (a **Mix** tag on each mix pass, for example).
-
-To see only tagged versions, click **Milestones only** above the list.
-Click it again to see every version.
-
-![Milestones only: only the versions tagged Mix, Arrangement locked and Demo](images/history-milestones.png)
+- A version can have several tags, and a tag can go on several versions.
+- To find the versions with a tag, type it in History's search box.
 
 ### Write a note
 
@@ -545,9 +765,10 @@ message.
 **If the song is linked to Notion**, a stage can't have a comma in its name
 (like *Vocals, comp*): see [Limits](#limits).
 
-With [Notion](#connect-notion) and **milestones move the card** on, each
-milestone also says where it moves the song's card: **As the template
-says**, **Doesn't move the card**, or a Status like **Mixing**.
+With [Notion](#connect-notion) and **milestones move the card** on, click
+**Advanced: where each milestone moves the song's Notion card** under the
+list. Each milestone then says where it moves the song's card: **As the
+template says**, **Doesn't move the card**, or a Status like **Mixing**.
 
 **You can now** tag and sort with your own words.
 
@@ -638,20 +859,50 @@ drop, without touching your main song.
 ### Start a branch
 
 1. Click the **Branches** tab.
-2. Type a name, like *faster chorus*, in the **New branch** box, and click
+2. Pick what kind of branch it is, in the box before the name:
+   - **Idea**: something to try, like a different drop or a new bass.
+   - **Milestone**: work towards a milestone, like the mix. Pick which one
+     in the box next to it.
+   - **Edit**: a version of the song to keep beside it, like a radio edit,
+     an extended or club mix, an instrumental or a clean version.
+   - **None**: just the name you type.
+3. Type a name, like *faster chorus*, in the **New branch** box, and click
    **Start branch**.
 
    ![A branch name typed into the New branch box, next to Start branch](images/branches-start.png)
 
+   [Screenshot: the Branches tab with the Kind box set to Idea, and "It will be called “idea/faster chorus”" under it]
+
+   The kind goes in front of the name, with a "/": *idea/faster chorus*,
+   *mix/warmer*, *edit/radio*. Under the box, "It will be called…" shows
+   the whole name.
+
    You should see the name at the top of the plugin change to
-   *on faster chorus*. The branch starts from the version you're on, and
-   takes any unsaved changes with it.
+   *on idea/faster chorus*. The branch starts from the version you're on,
+   and takes any unsaved changes with it.
 
 3. Keep working in Live as usual, and save versions. They go on the
    branch.
 
 Each branch shows its latest version. **See its versions** next to it opens
 **History** at that version.
+
+The Branches tab shows main and branches without a kind first, then a
+heading for each kind (**Ideas**, your milestones, **Edits**, then any
+others), with how many branches it has. Click a heading to fold it away
+or open it again.
+
+- You can type your own kind: a name with a "/" in it, like
+  *feat/new_bass* or *vocals/take 2*, is used as you type it, whatever
+  kind is picked. It shows under a heading of its own (**feat**).
+- A name can't use `\ : * ? " < > |`, have an empty part (`a//b`), or be
+  longer than 100 characters.
+- As in Git, a branch can't be named like a kind that's in use: with a
+  branch called *idea*, there can't be an *idea/…* branch, and the other
+  way round. The plugin says so under the box before you start it: pick
+  another kind (or **None**), or another name.
+- If you also share the song through R3V's own team sharing, give a branch
+  you share there a name without a "/": R3V's sharing doesn't take one.
 
 ### Switch between branches
 
@@ -915,17 +1166,19 @@ there.
 |---|---|
 | **Version** | A snapshot of your whole song (the set, samples and all) at one moment, with your note. The command line calls saving one a **commit**. |
 | **Note** | The short description you type for a version, like *new drum groove*. A version can also have a longer note, added in History. |
-| **Tracked** | A song DAW Commit keeps versions of, after **Start tracking it**. |
+| **Tracked** | A song DAW Commit keeps versions of, after **Turn on versions**. |
 | **Changes** | What you've changed and saved in Live since your last version. |
 | **History** | The list of every version, newest at the top. |
 | **You are here** | The version your song is on right now. |
 | **Star** | A mark on a version you like, to find it again. |
 | **Hide** | Leave a version out of History. Nothing is deleted. |
-| **Milestone** | A tag on a version, like **Demo**, **Mix** or **Master**, to find it again. |
+| **Milestone** | A step in a song's life marked on a version (⚑), like **Demo**, **Mix** or **Master**, from a list every song shares. |
+| **Tag** | Any word on a version, like *mix v3*, to find it again. Each song has its own. |
 | **Task** | Something to try or fix in the song. A song has one task list, the same on every branch and version. |
 | **Stage** | What kind of work a task is: Recording, Editing, Mixing, Mastering or Admin. |
 | **main** | Your main song: the everyday path your versions go on. |
 | **Branch** | A separate path for trying an idea. Versions saved there don't touch main. |
+| **Kind (of branch)** | What a branch is for, written in front of its name with a "/": *idea/…*, *mix/…*, *edit/…*, or your own. |
 | **Switch** | Move your song to another branch. |
 | **Merge** | Bring the changes from one branch into another, usually into main. |
 | **Both changed the same setting** | During a merge, both branches set the same knob or fader to different values, so you pick one. |
@@ -940,11 +1193,11 @@ there.
 
 ## The window
 
-**Tabs**, left to right:
+**Tabs**, left to right at first:
 
-- **Tasks**: the song's to-do list. The number is how many are left.
 - **Changes**: what changed since your last version, and the box to save
   one. **Saving on …** · **Switch…** above the note box opens Branches.
+- **Tasks**: the song's to-do list. The number is how many are left.
 - **Branches**: start, switch and merge branches. **See its versions**
   opens History at a branch's latest version.
 - **History**: every version. The colored lines on the left show your
@@ -956,6 +1209,11 @@ there.
 Each tab keeps its place (filter, search, open version, scroll) when you
 leave it and come back.
 
+The plugin opens on the first tab. To put the tabs in your own order, drag
+a tab left or right, or press **Alt+←** or **Alt+→** on it. The order is
+kept for every song on this computer. ⋯ → **Reset tab order** puts it back
+to Changes, Tasks, Branches, History.
+
 **The ⋯ menu** at the top right:
 
 - **Change project…**: pick another song's project folder for this
@@ -963,6 +1221,8 @@ leave it and come back.
 - **Project check**: the songs in the project, the Live that saved them,
   their plugins, and where the samples are. See
   [Check the project](#check-the-project-plugins-samples-which-live).
+- **Find when it broke…** (with three or more versions): see
+  [Find the version that broke it](#find-the-version-that-broke-it).
 - **Export…**: see [Export your song's information](#export-your-songs-information).
 - **Notion…**: see [Connect Notion](#connect-notion).
 - **Milestones…** and **Stages…**: see
@@ -970,11 +1230,14 @@ leave it and come back.
 - **Refresh**: read the project again.
 - **About and help…**: the version, the user guide, the new-version check
   and the problem report.
-- **Appearance**: **Dark**, **Light** or **Match my computer**.
+- **Appearance**: **Dark**, **Light** or **Match my computer**, and
+  **Reset tab order**.
 
 **Labels and bars at the top:**
 
 - **on main** (or a branch's name): the branch you're on.
+- **⚑ Mix · 3 days ago** (for example): the latest milestone on the way to
+  where you are.
 - **Open in Live**: your song is open in Live, so switching, going back or
   merging closes and reopens it. This is information, not an error.
 - **Linked to Notion** or **Notion: needs a look**: the song's Notion link.
@@ -990,6 +1253,28 @@ a sample you recorded), **Changed** (usually your song's `.als`),
 **Removed** (deleted), or **Moved** (moved or renamed). Each track inside a
 song says **New**, **Changed** or **Removed** the same way. Next to each
 changed song, *saved with Live 12.4.17* says which Live saved it last.
+
+Under each file, one line says what changed: for a song, the biggest
+changes first (*"Tempo 120 → 124 BPM, Drums: Compressor tweaked"*); for a
+sample, its length, sound and size, each with what it was before; for a
+text file, how many lines were added and removed; for any other file, its
+size before and after. Click the file for the details. What they say
+about samples inside a song:
+
+- *"Kick.wav was edited"*: the sample file itself changed, so the clip
+  sounds different.
+- *"sample swapped, Kick.wav → Kick 2.wav"*: the clip plays another
+  sample.
+- *"Kick.wav moved, Desktop → Samples/Imported (same sound)"*: Live finds
+  the same sample in another folder (for example after **Collect All and
+  Save**). Renamed samples say so the same way.
+- *"Kick.wav now plays DAW Commit's kept copy (same sound)"*: DAW Commit
+  pointed the song at its own copy of a sample from outside the project.
+- *"Only Live's view changed"*: you zoomed, scrolled or selected
+  something and saved. The music is the same.
+
+Live also keeps notes of its own about each sample (when it last looked
+at it, where you found it in the browser). DAW Commit doesn't show those.
 
 ## Settings
 
@@ -1056,6 +1341,16 @@ versions like that itself, so the project's hidden **.r3v** folder was
 probably changed on purpose, for example in a project someone sent you.
 Nothing was written. Don't go back to that project's versions, and ask the
 person who sent it where it came from.
+
+### "This version has files whose names differ only in upper and lower case"
+
+You went back to a version, switched to it, or backed it up, and it has two
+files whose names this drive treats as one, such as **Kick.wav** and
+**kick.wav**. That can happen when the version was saved on a drive that
+tells them apart (a Mac drive set up as case-sensitive). Writing both here
+would lose one of them, so nothing was written. On the computer where the
+version was saved, rename one of each pair the message lists, save a
+version there, then try again.
 
 ### "A switch that stopped half-way was put back"
 
@@ -1246,7 +1541,7 @@ The details are in [What DAW Commit sends where](privacy.md).
 - **Save a version at the end of every session.**
 - **Save a version before you send the song to anyone**, with a note like
   *sent to Sam for vocals*. Then you know what they heard.
-- **Tag the versions that matter**: the demo, each mix pass, the master.
+- **Mark the versions that matter** with a milestone: the demo, the mix, the master.
 - **Before you stop for the day, add what to try next** as a task. It's on
   the **Tasks** tab when you come back.
 - **Write notes you'll understand in six months**: what you changed and

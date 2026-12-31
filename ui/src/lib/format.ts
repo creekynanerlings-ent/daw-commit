@@ -112,7 +112,7 @@ const SECTION_NAME: Record<string, string> = {
 
 /** A clip's parts R3V names by Live's own element names. */
 const CLIP_PART: Record<string, string> = {
-  AutomationEnvelopesListWrapper: 'automation', SampleRef: 'sample details', content: 'its content',
+  AutomationEnvelopesListWrapper: 'automation', SampleRef: 'sample', content: 'its content',
 }
 
 /** "Modulation_SyncedRate" or "MixDirect" as words: "Modulation synced rate", "Mix direct". */
@@ -169,10 +169,17 @@ export function plainChange(line: string): string {
     const names = m[2].replace(/ \.\.\.$/, '').split(', ').map(words)
     return `${deviceName(m[1])}: ${some(names, more)} changed`
   }
-  if ((m = /^device (.*): plugin state changed \(opaque\)$/.exec(s))) return `${deviceName(m[1])}: its sound changed (plug-in settings)`
+  if ((m = /^device (.*): plugin state changed \(opaque\)$/.exec(s))) return `${deviceName(m[1])}: changed inside the plug-in`
+  if ((m = /^device (.*): values (.*)$/.exec(s))) return `${deviceName(m[1])}: ${m[2]}`
+  if ((m = /^device (.*): preset (.*)$/.exec(s))) return `${deviceName(m[1])}: preset ${m[2]}`
   if ((m = /^device (.*): (\d+) internal value\(s\) changed$/.exec(s))) return `${deviceName(m[1])}: ${m[2]} setting${m[2] === '1' ? '' : 's'} changed`
   if ((m = /^device (.*): (.*)$/.exec(s))) return `${deviceName(m[1])}: ${m[2]}`
   if ((m = /^device (.*)$/.exec(s))) return `${deviceName(m[1])} ${kind === 'add' ? 'added' : kind === 'del' ? 'removed' : 'changed'}`
+  if ((m = /^devices reordered: (.*) → (.*)$/.exec(s))) {
+    const list = (x: string) => x.split(' | ').map(deviceName).join(', ')
+    return `Devices in a new order: ${list(m[1])} → ${list(m[2])}`
+  }
+  if ((m = /^(\d+) samples moved(.*) \(same sound\): (.*)$/.exec(s))) return `${m[1]} samples moved${m[2]} (same sound): ${m[3]}`
   if ((m = /^devices: (.*)$/.exec(s))) return m[1] === '(none)' ? 'No devices' : `Devices: ${formats(m[1])}`
   if ((m = /^clip "(.*)" (\S+) (\S+)-(\S+)$/.exec(s))) return `Clip “${m[1]}” ${kind === 'add' ? 'added' : 'removed'} (${place(m[2])}, beats ${m[3]}–${m[4]})`
   if ((m = /^clip "(.*)" (\S+): (.*) changed$/.exec(s))) {
@@ -180,9 +187,12 @@ export function plainChange(line: string): string {
     return `Clip “${m[1]}” (${place(m[2])}): ${parts.join(', ')} changed`
   }
   if ((m = /^clip "(.*)" (\S+): (.*)$/.exec(s))) return `Clip “${m[1]}” (${place(m[2])}): ${m[3]}`
-  if ((m = /^(main track )?automation (.*)$/.exec(s))) {
-    const what = kind === 'add' ? 'added' : kind === 'del' ? 'removed' : 'changed'
-    return `${m[1] ? 'Main track: ' : ''}${m[1] ? 'automation' : 'Automation'} for ${m[2]} ${what}`
+  if ((m = /^(main track )?(?:([+~-]) )?automation (.*)$/.exec(s))) {
+    // (the main track's lines carry their own mark: "main track ~ automation Mixer: Tempo")
+    const k = m[2] === '+' ? 'add' : m[2] === '-' ? 'del' : m[2] === '~' ? 'mod' : kind
+    const what = k === 'add' ? 'added' : k === 'del' ? 'removed' : 'changed'
+    const target = m[3].replace(/^Mixer: /, '')
+    return `${m[1] ? 'Main track: ' : ''}${m[1] ? 'automation' : 'Automation'} for ${target.toLowerCase() === 'tempo' ? 'tempo' : target} ${what}`
   }
   if ((m = /^renamed: (.*)$/.exec(s))) return `Renamed ${quoted(m[1])}`
   if (/^group: /.test(s)) return 'Moved to another group'

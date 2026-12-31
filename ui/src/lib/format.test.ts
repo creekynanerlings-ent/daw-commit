@@ -39,6 +39,23 @@ describe('format', () => {
   })
 })
 
+describe('plainChange: the exact lines', () => {
+  it('says values, presets, order and samples', () => {
+    expect(plainChange('    ~ device Compressor: values Threshold −12 -> −18, Ratio 2 -> 4')).toBe('Compressor: Threshold −12 → −18, Ratio 2 → 4')
+    expect(plainChange('    ~ device Vital (Vst3): values Filter Cutoff 42% -> 61%')).toBe('Vital (VST3): Filter Cutoff 42% → 61%')
+    expect(plainChange('    ~ device Vital (Vst3): plugin state changed (opaque)')).toBe('Vital (VST3): changed inside the plug-in')
+    expect(plainChange('    ~ device Operator: preset Init -> Bright Keys')).toBe('Operator: preset Init → Bright Keys')
+    expect(plainChange('    ~ device Reverb: turned off')).toBe('Reverb: turned off')
+    expect(plainChange('    ~ devices reordered: EQ Eight | Compressor -> Compressor | EQ Eight'))
+      .toBe('Devices in a new order: EQ Eight, Compressor → Compressor, EQ Eight')
+    expect(plainChange('    ~ clip "Beat" arrangement: Kick.wav was edited')).toBe('Clip “Beat” (Arrangement): Kick.wav was edited')
+    expect(plainChange('    ~ clip "Beat" arrangement: Kick.wav moved, Desktop -> Samples/Imported (same sound)'))
+      .toBe('Clip “Beat” (Arrangement): Kick.wav moved, Desktop → Samples/Imported (same sound)')
+    expect(plainChange('    ~ 5 samples moved, Desktop -> Samples/Imported (same sound): A.wav, B.wav, C.wav and 2 more'))
+      .toBe('5 samples moved, Desktop → Samples/Imported (same sound): A.wav, B.wav, C.wav and 2 more')
+  })
+})
+
 describe('plainChange', () => {
   it('says R3V’s change lines the way Live says them', () => {
     expect(plainChange('~ MidiTrack "Bass" (id 13)')).toBe('Bass (MIDI track)')
@@ -52,6 +69,10 @@ describe('plainChange', () => {
     expect(plainChange('    devices: (none)')).toBe('No devices')
     expect(plainChange('    + clip "Hook" session 0-4')).toBe('Clip “Hook” added (session, beats 0–4)')
     expect(plainChange('    ~ automation Volume')).toBe('Automation for Volume changed')
+    expect(plainChange('~ main track ~ automation Mixer: Tempo')).toBe('Main track: automation for tempo changed')
+    expect(plainChange('~ main track + automation Mixer: Volume')).toBe('Main track: automation for Volume added')
+    expect(plainChange('    ~ device Delay "Delay": new settings from Live 12.4.17, at their defaults'))
+      .toBe('Delay: new settings from Live 12.4.17, at their defaults')
     expect(plainChange('    renamed: "Bass" -> "Sub"')).toBe('Renamed “Bass” → “Sub”')
     expect(plainChange('~ track order changed')).toBe('Track order changed')
   })
@@ -73,7 +94,7 @@ describe('plainChange', () => {
     expect(plainChange('~ clip "Arp Bells C Minor 121 bpm" arrangement: AutomationEnvelopesListWrapper changed'))
       .toBe('Clip “Arp Bells C Minor 121 bpm” (Arrangement): automation changed')
     expect(plainChange('~ clip "80s Beat 90 bpm" session[1]: AutomationEnvelopesListWrapper, SampleRef changed'))
-      .toBe('Clip “80s Beat 90 bpm” (Session slot 2): automation, sample details changed')
+      .toBe('Clip “80s Beat 90 bpm” (Session slot 2): automation, sample changed')
     expect(plainChange('~ clip "Hook" session[0]: notes, warp markers changed')).toBe('Clip “Hook” (Session slot 1): notes, warp markers changed')
     expect(plainChange('~ clip "Hook" arrangement: WarpMarkerList changed')).toBe('Clip “Hook” (Arrangement): warp marker list changed')
     expect(plainChange('+ clip "Hook" session[2] 0-4')).toBe('Clip “Hook” added (Session slot 3, beats 0–4)')

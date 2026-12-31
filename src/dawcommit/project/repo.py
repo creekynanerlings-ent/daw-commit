@@ -30,7 +30,7 @@ import os
 import re
 import secrets
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -42,6 +42,7 @@ from ..store.manifest import FileEntry, Manifest, short
 from ..store.store import Store, copy_atomic, hash_file, write_atomic
 from ..store.store import remove as store_remove
 from ..store.tree import build_trees, flatten, parse_tree
+from . import progress
 from .index import Entry, Index
 from .rules import FILE_NAME as RULES_FILE
 from .rules import Profile, ProfileError, looks_like_project
@@ -165,6 +166,82 @@ def join_inside(base: str, rel: str) -> str:
     if os.path.commonpath([os.path.normcase(root), os.path.normcase(path)]) != os.path.normcase(root) or path == root:
         raise UnsafePath(rel)
     return path
+
+
+class NamesCollide(R3VError):
+    """A version has files whose names this drive takes for one, so writing
+    it here would lose one of them without a word."""
+    code = "names_collide"
+
+    def __init__(self, pairs: list[tuple[str, str]]) -> None:
+        self.pairs = pairs
+        shown = "; ".join(f"{a} and {b}" for a, b in pairs[:5]) + (" …" if len(pairs) > 5 else "")
+        super().__init__(f"this version has files whose names differ only in upper and lower case "
+                         f"(or in how an accent is written), which this drive treats as the same name: "
+                         f"{shown}. Nothing was written. Rename one of each on the computer where the "
+                         "version was saved, save a version there, then try again")
+
+
+def folds_names(folder: str) -> bool:
+    """Whether the drive a folder is on takes names that differ only in
+    upper and lower case for the same name (Windows, and a Mac's drives
+    unless made case-sensitive).
+
+    Found by trying: a file is made with a lower-case name and looked up in
+    upper case. When that can't be tried (a read-only drive), True.
+
+    Args:
+        folder: A folder, or a path whose nearest existing parent is used.
+    """
+    if os.name == "nt":
+        return True
+    p = os.path.abspath(folder)
+    while not os.path.isdir(p):
+        parent = os.path.dirname(p)
+        if parent == p:
+            return True
+        p = parent
+    probe = os.path.join(p, f".r3v-case-{os.getpid()}-{os.urandom(4).hex()}")
+    try:
+        with open(probe, "x"):
+            pass
+    except OSError:
+        return True
+    try:
+        return os.path.exists(os.path.join(p, os.path.basename(probe).upper()))
+    finally:
+        try:
+            os.remove(probe)
+        except OSError:
+            pass
+
+
+def colliding_names(paths: list[str], folds: bool) -> list[tuple[str, str]]:
+    """Pairs of paths a drive would take for the same file.
+
+    Names are compared as a Mac compares them (an accent written either
+    way is one name), and, on a drive that folds case, without upper and
+    lower case.
+
+    Args:
+        paths: Slash-separated project-relative paths.
+        folds: Whether the drive folds case (folds_names).
+
+    Returns:
+        (first, second) for each path that meets one before it.
+    """
+    import unicodedata
+
+    seen: dict[str, str] = {}
+    out = []
+    for p in paths:
+        k = unicodedata.normalize("NFC", p)
+        k = k.casefold() if folds else k
+        if k in seen and seen[k] != p:
+            out.append((seen[k], p))
+        else:
+            seen.setdefault(k, p)
+    return out
 
 
 class FilesInUse(R3VError):
@@ -346,7 +423,8 @@ class Change:
             but the rules now leave it out) or ``renamed``.
         from_: For ``renamed``: the path it was moved from.
         edited: For ``renamed``: its content changed too.
-        set_diff: For a modified Live Set: what changed in it.
+        set_diff: For a modified Live Set: what changed in it, as R3V says it.
+        explained: The same, said exactly (diff.explain).
     """
     path: str
     # "added" | "modified" | "deleted" | "untracked" (still on disk, but the
@@ -356,6 +434,7 @@ class Change:
     from_: str = ""
     edited: bool = False
     set_diff: SetDiff | None = None  # for a modified Live Set
+    explained: SetDiff | None = None  # the same, said exactly (diff.explain): what the window shows
 
 
 # --- the repository ---
@@ -895,28 +974,100 @@ class _Base:
             abs = self.abs(files[i].rel)
             st = os.stat(abs)  # the time before hashing: changed meanwhile, hashed again next time
             h, n = hash_file(abs)
+            progress.add(self.root, files[i].size)
             return st, h, n
 
         if todo:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=min(HASH_WORKERS, len(todo))) as pool:
-                futures = {pool.submit(work, i): i for i in todo}
-                for fut, i in futures.items():
-                    try:
-                        st, h, n = fut.result()
-                    except FileNotFoundError:
-                        continue  # removed meanwhile
-                    except PermissionError as e:
-                        if _in_use(e):
-                            self.in_use.append(files[i].rel)
-                            continue
-                        raise
-                    out[i] = FileEntry(files[i].rel, h, n)
-                    ix.entries[files[i].rel] = Entry(st.st_size, st.st_mtime_ns, h, 0)
-                    ix.dirty = True
+            # (the page shows how far it's got: progress.get)
+            progress.start(self.root, sum(files[i].size for i in todo), len(todo))
+            try:
+                self._hash_todo(ix, files, todo, work, out)
+            finally:
+                progress.finish(self.root)
+            self._relinked_as_saved(ix, [out[i] for i in todo], out)
         result = [f for f in out if f is not None]
         if self.in_use:
             result = self._without_in_use(result)
         return result
+
+    def _hash_todo(self, ix: Index, files: list[Scanned], todo: list[int],
+                   work: Callable[[int], tuple[os.stat_result, str, int]], out: list[FileEntry | None]) -> None:
+        """Hashes the files hash_scanned couldn't take from the index, a few
+        at a time, noting each in out and in the index."""
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(HASH_WORKERS, len(todo))) as pool:
+            futures = {pool.submit(work, i): i for i in todo}
+            for fut, i in futures.items():
+                try:
+                    st, h, n = fut.result()
+                except FileNotFoundError:
+                    continue  # removed meanwhile
+                except PermissionError as e:
+                    if _in_use(e):
+                        self.in_use.append(files[i].rel)
+                        continue
+                    raise
+                out[i] = FileEntry(files[i].rel, h, n)
+                ix.entries[files[i].rel] = Entry(st.st_size, st.st_mtime_ns, h, 0)
+                ix.dirty = True
+
+    def _relinked_as_saved(self, ix: Index, hashed: list[FileEntry | None], out: list[FileEntry | None]) -> None:
+        """A set just hashed that differs from the version you are on only by
+        the sample paths a switch points at this project counts as that
+        version's set, in out and in the index.
+
+        A switch rewrites a set's project-relative sample paths for this
+        computer (relinking, as R3V does), and only the index (by the file's
+        size and time) maps the rewritten file back to its version. When the
+        time changes but not the song (the folder copied or synced, another
+        computer), the file is hashed again and would show as changed with
+        no change in it."""
+        sets = [e for e in hashed if e is not None and is_set(e.path)]
+        if not sets or not self.head():
+            return
+        head = self.load(self.head()).file_map()
+        swap = {}
+        for e in sets:
+            old = head.get(e.path)
+            if old is not None and old.hash != e.hash and self.relinked_copy(old.hash, e.path):
+                swap[e.path] = FileEntry(e.path, old.hash, old.size)
+        for i, cur in enumerate(out):
+            if cur is not None and cur.path in swap:
+                out[i] = new = swap[cur.path]
+                was = ix.entries[cur.path]
+                ix.entries[cur.path] = Entry(was.size, was.mtime, new.hash, new.size)
+                ix.dirty = True
+
+    def relinked_copy(self, saved_hash: str, rel: str) -> bool:
+        """Whether the set at rel is the stored set saved_hash with nothing
+        changed but the absolute paths of its project-relative samples: the
+        routine rewrite checkout.relink_ref makes, for this folder or for the
+        one the song was copied from. (Live finds such a sample by its path
+        in the project; the absolute one only says where the song was.)
+
+        Args:
+            saved_hash: The stored set's hash.
+            rel: The set's path in the project.
+
+        Returns:
+            True when that's all that differs; False when anything else does,
+            or either can't be read.
+        """
+        from ..als.als import UNREADABLE, LiveSet
+
+        try:
+            saved = LiveSet.from_gzip(self.read_object(saved_hash))
+            here = LiveSet.load(self.abs(rel))
+        except (*UNREADABLE, R3VError):
+            return False
+        for s in (saved, here):
+            for sr in s.root.iter("SampleRef"):
+                fr = sr.child("FileRef")
+                if fr is None or fr.val("LivePackName", "") or fr.val("RelativePathType", "") != "3":
+                    continue
+                path = fr.child("Path")
+                if path is not None and fr.val("RelativePath", ""):
+                    path.set("Value", "")
+        return saved.xml() == here.xml()
 
     def _without_in_use(self, files: list[FileEntry]) -> list[FileEntry]:
         """The files in use as they are in the version you are on; left out

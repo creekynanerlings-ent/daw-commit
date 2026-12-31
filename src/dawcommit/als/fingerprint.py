@@ -47,7 +47,7 @@ def keeps_id(tag: str) -> bool:
     return tag in TRACK_TAGS
 
 
-def _feed(root: Node, parts: list[str], skip: frozenset[str]) -> None:
+def _feed(root: Node, parts: list[str], skip: frozenset[str], empty: frozenset[str] = frozenset()) -> None:
     """Adds an element's content, as text pieces, to a fingerprint's parts.
 
     View state (NOISE_ELEMENTS, NOISE_ATTRS) and ids that are only positions
@@ -57,6 +57,9 @@ def _feed(root: Node, parts: list[str], skip: frozenset[str]) -> None:
         root: The element.
         parts: Where the pieces go.
         skip: More element tags to leave out.
+        empty: Element tags to leave out when they're empty (no children, no
+            text): bookkeeping a newer Live adds to an older set as it saves
+            it. (Not in R3V: DAW Commit's plain words only.)
     """
     # Iterative (sets nest deep): ("open", node) and ("close", None) steps.
     stack: list[Node | None] = [root]
@@ -65,7 +68,7 @@ def _feed(root: Node, parts: list[str], skip: frozenset[str]) -> None:
         if e is None:
             parts.append("</>")
             continue
-        if e.tag in NOISE_ELEMENTS or e.tag in skip:
+        if e.tag in NOISE_ELEMENTS or e.tag in skip or (e.tag in empty and not e.children and not trim_space(e.text)):
             continue
         parts.append("<" + e.tag)
         for k in sorted(a[0] for a in e.attrs):  # attributes by name: their order doesn't matter
@@ -84,11 +87,12 @@ def _feed(root: Node, parts: list[str], skip: frozenset[str]) -> None:
             stack.append(c)
 
 
-def fingerprint(e: Node | None, *skip: str) -> str:
-    """Hashes e's musical content, ignoring noise and any subtree whose tag
-    is in skip. None hashes to "<none>"."""
+def fingerprint(e: Node | None, *skip: str, empty: frozenset[str] = frozenset()) -> str:
+    """Hashes e's musical content, ignoring noise, any subtree whose tag is
+    in skip, and any empty element whose tag is in empty. None hashes to
+    "<none>"."""
     if e is None:
         return "<none>"
     parts: list[str] = []
-    _feed(e, parts, frozenset(skip))
+    _feed(e, parts, frozenset(skip), empty)
     return hashlib.sha1("".join(parts).encode("utf-8")).hexdigest()

@@ -56,6 +56,16 @@ class Client:
         except ValueError:
             return r.status, raw
 
+    def raw(self, method: str, url: str, **q):
+        """The status, bytes and headers (lower-cased) of an answer that isn't JSON."""
+        qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.request(method, url + ("?" + qs if qs else ""), headers={"Host": f"127.0.0.1:{self.port}", "X-DCM-Token": self.token})
+        r = c.getresponse()
+        out = r.status, r.read(), {k.lower(): v for k, v in r.getheaders()}
+        c.close()
+        return out
+
     def get(self, path, **q):
         qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
         return self.req("GET", path + ("?" + qs if qs else ""))
@@ -275,12 +285,37 @@ def test_version(client):
 
 def test_current_project_follows_live(client, proj, monkeypatch):
     monkeypatch.setattr(livecheck, "running", lambda: True)
+    monkeypatch.setattr(livecheck, "open_names", lambda: [])
     monkeypatch.setattr(livecheck, "open_set", lambda root: "Song.als" if root == proj else "")
-    assert client.get("/api/current")[1]["result"] == {"project": proj}
+    none = {"found": None, "untitled": False}
+    assert client.get("/api/current")[1]["result"] == {"project": proj, **none}
     monkeypatch.setattr(livecheck, "open_set", lambda root: "?")  # can't tell: none
-    assert client.get("/api/current")[1]["result"] == {"project": ""}
+    assert client.get("/api/current")[1]["result"] == {"project": "", **none}
     monkeypatch.setattr(livecheck, "running", lambda: False)
-    assert client.get("/api/current")[1]["result"] == {"project": ""}
+    assert client.get("/api/current")[1]["result"] == {"project": "", **none}
+
+
+def test_current_finds_a_new_song_from_lives_log(client, tmp_path, monkeypatch):
+    from dawcommit.platform import livelog
+
+    song = tmp_path / "Night Bus Project"
+    (song / "Ableton Project Info").mkdir(parents=True)
+    (song / "Night Bus.als").write_bytes(b"x")
+    log = tmp_path / "Log.txt"
+    log.write_text(f'2026-12-31T10:00:00.1: info: Loading document "{song / "Night Bus.als"}"\n', encoding="utf-8")
+    monkeypatch.setattr(livelog, "newest_log", lambda dirs=None: str(log))
+    monkeypatch.setattr(livecheck, "running", lambda: True)
+    monkeypatch.setattr(livecheck, "open_names", lambda: ["DAW Commit/Main", "Night Bus"])
+    r = client.get("/api/current")[1]["result"]
+    found = {"set": str(song / "Night Bus.als"), "project": str(song), "name": "Night Bus", "versions": False}
+    assert r == {"project": "", "found": found, "untitled": False}
+    # A song with versions already, whose folder was renamed: the name its versions were given.
+    (song / ".r3v").mkdir()
+    (song / ".r3v" / "config.json").write_text('{"name": "Late Bus"}', encoding="utf-8")
+    r = client.get("/api/current")[1]["result"]
+    assert r["found"] == {**found, "name": "Late Bus", "versions": True}
+    monkeypatch.setattr(livecheck, "open_names", lambda: ["Untitled"])
+    assert client.get("/api/current")[1]["result"] == {"project": "", "found": None, "untitled": True}
 
 
 def test_open_app(client, monkeypatch):
@@ -715,6 +750,44 @@ def test_stars_hiding_search_restore_and_project_state(client, proj):
     assert status == 200 and r["result"]["version"]["summary"] == "1 file changed"
 
 
+def test_a_versions_tracks_and_bringing_one_back(client, proj):
+    from dawcommit.als.als import LiveSet
+
+    cli("-C", proj, "commit", "-m", "First")
+    song = os.path.join(proj, "Song.als")
+    s = LiveSet.load(song)
+    s.tracks_elem().remove(s.track_by_id()["8"].elem)
+    s.save(song)
+    status, r = client.get("/api/tracks", project=proj, ref="HEAD", set="Song.als")
+    assert status == 200, r
+    assert {t["id"]: t["here"] for t in r["result"]["tracks"]}["8"] is False
+    status, r = client.post("/api/bring", {"project": proj, "ref": "HEAD", "set": "Song.als", "track": "8"})
+    assert status == 200, r
+    assert r["result"]["tracks"] == ["4-80s Beat 90 bpm"] and r["result"]["can_undo"]
+    assert "8" in LiveSet.load(song).track_by_id()
+    status, r = client.post("/api/bring", {"project": proj, "ref": "HEAD", "set": "Song.als", "track": "nope"})
+    assert status == 400 and "no track" in r["error"]["message"]
+    assert client.get("/api/tracks", project=proj, ref="HEAD")[0] != 200  # (which set: asked)
+    status, r = client.get("/api/blame", project=proj, ref="HEAD", set="Song.als")
+    assert status == 200 and {t["changed"]["title"] for t in r["result"]["tracks"]} == {"First"}
+
+
+def test_a_versions_audio_for_the_window(client, proj):
+    from ..test_audio import aiff
+
+    os.makedirs(os.path.join(proj, "Bounces"))
+    with open(os.path.join(proj, "Bounces", "mix.aif"), "wb") as f:
+        f.write(aiff([1, -2, 300, -32768]))
+    cli("-C", proj, "commit", "-m", "Mix")
+    status, body, headers = client.raw("GET", "/api/audio", project=proj, ref="HEAD", file="Bounces/mix.aif")
+    assert status == 200 and headers["content-type"] == "audio/wav" and body[:4] == b"RIFF"  # (AIFF: as WAV)
+    bounce = "Samples/Processed/Bounce/Bounce 2-Analog [2026-09-28 195449]-2.wav"
+    status, body, _ = client.raw("GET", "/api/audio", project=proj, ref="HEAD", file=bounce)
+    assert status == 200 and body[:4] == b"RIFF"
+    assert client.get("/api/audio", project=proj, ref="HEAD", file="Song.als")[0] == 400  # (not audio)
+    assert client.get("/api/audio", project=proj, ref="HEAD", file="Bounces/none.wav")[0] == 404
+
+
 def test_history_starts_the_summaries_filling(client, proj):
     client.post("/api/commit", {"project": proj, "message": "two"})
     write(proj, "notes.txt", "more")
@@ -768,6 +841,18 @@ def test_appearance_is_kept_for_the_computer(client):
     assert status == 400
 
 
+def test_the_tab_order_is_kept_for_the_computer(client):
+    from dawcommit.server import settings
+
+    assert client.get("/api/settings")[1]["result"]["tab_order"] == ["changes", "tasks", "branches", "history"]
+    status, r = client.req("PUT", "/api/settings", {"tab_order": ["history", "changes"]})
+    assert status == 200 and r["result"]["tab_order"] == ["history", "changes", "tasks", "branches"]  # (the rest after)
+    assert client.get("/api/settings")[1]["result"]["tab_order"][0] == "history"
+    assert client.req("PUT", "/api/settings", {"tab_order": ["mixer"]})[0] == 400
+    assert settings.tab_order(["tasks", "tasks", 3, "nope"]) == ["tasks", "changes", "branches", "history"]
+    assert settings.tab_order("broken") == ["changes", "tasks", "branches", "history"]
+
+
 def test_a_task_can_be_moved_and_given_a_stage(client, proj):
     for t in ("one", "two"):
         client.post("/api/task", {"project": proj, "op": "add", "arg": t})
@@ -785,3 +870,60 @@ def test_the_page_comes_with_its_appearance(client, monkeypatch, tmp_path):
     client.req("PUT", "/api/settings", {"appearance": "light"})
     status, body = client.req("GET", "/")
     assert 'data-theme="light"' in str(body)
+
+
+def test_hello_answers_while_every_worker_is_busy(client, proj, monkeypatch):
+    """A big song's files can keep every worker thread reading for minutes:
+    hello runs on the event loop, so the engine still proves it's alive
+    (and a new engine doesn't take it for stuck)."""
+    import time as _time
+
+    from dawcommit.server import enginefile
+
+    gate = threading.Event()
+    real = appmod.run_cli
+
+    def slow(args):
+        gate.wait(20)
+        return real(args)
+
+    monkeypatch.setattr(appmod, "run_cli", slow)
+    busy = [threading.Thread(target=client.get, args=("/api/status",), kwargs={"project": proj}, daemon=True)
+            for _ in range(60)]  # (more than the thread pool's 40)
+    for t in busy:
+        t.start()
+    try:
+        _time.sleep(0.5)
+        nonce = "0123456789abcdef0123456789abcdef"
+        began = _time.monotonic()
+        status, r = client.req("GET", f"/api/hello?nonce={nonce}", headers={"X-DCM-Token": ""})
+        assert status == 200 and r["result"]["proof"] == enginefile.proof(TOKEN, nonce)
+        assert _time.monotonic() - began < 3
+    finally:
+        gate.set()
+        for t in busy:
+            t.join(30)
+
+
+def test_progress_while_reading_a_songs_files(client, proj, monkeypatch):
+    """While a version is being saved, how far reading the files has got."""
+    from dawcommit.project import progress
+    from dawcommit.store import store as storemod
+
+    assert client.get("/api/progress", project=proj) == (200, {"ok": True, "result": None})
+    write(proj, "Samples/big.wav", "RIFF" + "x" * 5000)
+    write(proj, "Samples/other.wav", "RIFF" + "y" * 3000)
+    seen = []
+    real = storemod.hash_file
+
+    def watched(path):
+        seen.append(progress.get(proj))
+        return real(path)
+
+    import dawcommit.project.repo as repomod
+    monkeypatch.setattr(repomod, "hash_file", watched)
+    assert client.post("/api/commit", {"project": proj, "message": "samples"})[0] == 200
+    got = [s for s in seen if s]
+    assert got and got[0]["total"] >= 8008 and got[0]["files"] >= 2
+    assert progress.get(proj) is None  # (over)
+    assert client.get("/api/progress", project=proj)[1]["result"] is None

@@ -44,7 +44,8 @@ computer's internet address, as with any web page.
 
 **Make a problem report** (⋯ → **About and help…**) shows a short text:
 which DAW Commit, which computer and which Live, whether Notion is
-connected, and the end of the engine's log. Your home folder, user name,
+connected, whether Live's log could be read (to find your song), and the
+end of the engine's log. Your home folder, user name,
 keys, tokens and email addresses are taken out first. Nothing is sent:
 you copy it, read it, and paste it where you choose, such as a GitHub
 issue, which is public.
@@ -55,5 +56,9 @@ issue, which is public.
   `%APPDATA%\DAW Commit` (Windows).
 - The engine's log: `~/Library/Logs/DAW Commit/engine.log` (Mac),
   `%LOCALAPPDATA%\DAW Commit\engine.log` (Windows).
+- To find the song you add the plug-in to, DAW Commit reads the end of
+  Live's own log (`Log.txt` in Live's preferences folder), which says where
+  the songs Live opened are. It's read only on your computer; nothing from
+  it is kept or sent, and the problem report says only whether it was found.
 - The engine answers only on your own computer (`127.0.0.1`), and only to
   the plug-in and windows that have its secret.

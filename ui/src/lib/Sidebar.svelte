@@ -95,7 +95,7 @@
   {#if adding}
     <form class="add" onsubmit={add}>
       <input bind:value={path} placeholder="/Users/you/Music/My Song Project" aria-label="Project folder" />
-      <label class="faint small"><input type="checkbox" bind:checked={init} /> Start tracking it</label>
+      <label class="faint small"><input type="checkbox" bind:checked={init} /> Turn on versions</label>
       {#if error}<div class="error small" role="alert">{error}</div>{/if}
       <div class="row">
         <button type="button" onclick={() => ((adding = false), (error = ''))}>Cancel</button>

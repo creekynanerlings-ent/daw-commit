@@ -62,7 +62,26 @@ export interface Settings {
   milestones: ListItem[]
   stages: ListItem[]
   check_updates: boolean
+  tab_order?: TabName[]
 }
+
+/** GET /api/tracks: one track of a set in a version. */
+export interface VersionTrack {
+  id: string
+  name: string
+  kind: string // MidiTrack, AudioTrack, GroupTrack, ReturnTrack
+  group: string // the group track it's in ("" when none)
+  here: boolean // today's set has a track with this id
+}
+
+/** GET /api/blame: the version that last changed a track, on the way to a version. */
+export interface TrackChange {
+  id: string
+  name: string
+  changed: { version: string; time: string; author: string; title: string }
+}
+
+export type TabName = 'changes' | 'tasks' | 'branches' | 'history'
 
 /** GET /api/update: the latest release, when the check is on. */
 export interface UpdateInfo {
@@ -167,6 +186,38 @@ export interface Parked {
   merged?: boolean
 }
 
+/** How far reading a song's files has got (GET /api/progress). */
+export interface Progress {
+  done: number // bytes read so far
+  total: number // bytes to read
+  files_done: number
+  files: number
+  seconds: number // since it began
+}
+
+/** The song Live has open (GET /api/current). */
+/** A song not in the list yet, where Live's log says it is. */
+export interface FoundSong {
+  set: string
+  project: string
+  name?: string // the name its versions were given, else its folder's
+  versions?: boolean // it has versions already (a .r3v folder)
+}
+
+export interface LiveSong {
+  project: string // a listed project whose set is open ("" when none)
+  found?: FoundSong | null // a song not listed yet, from Live's log
+  untitled?: boolean // Live's open song was never saved
+}
+
+/** What changed in one file, in plain words (the engine's project/details.py). */
+export interface FileDetails {
+  summary: string // one line: what a glance should tell
+  lines?: string[] // the details, for any file but a set
+  set?: string[] // a Live Set's changes, said exactly, one line each (as set_changes)
+  view_only?: boolean // a set whose only change is Live's view
+}
+
 export interface Status {
   project: string
   branch: string
@@ -174,6 +225,7 @@ export interface Status {
   on_older_version: boolean
   latest?: string
   changes: Change[]
+  details?: Record<string, FileDetails> // by path
   parked?: Parked[]
   in_use?: string[]
   busy?: boolean
@@ -261,6 +313,7 @@ export interface DiffFile {
   added?: number
   removed?: number
   hunks?: { lines: { kind: 'same' | 'add' | 'del'; old: number; new: number; text: string }[] }[]
+  details?: FileDetails
 }
 
 export interface Project {

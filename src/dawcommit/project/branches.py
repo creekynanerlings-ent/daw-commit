@@ -2,7 +2,11 @@
 
 Ported from R3V internal/project (branch.go). R3V keeps branches in a team's
 storage; here they are files in .r3v/branches, one per branch, holding its
-latest version's id as R3V's team storage does.
+latest version's id as R3V's team storage does. As in Git, a name can have
+a kind in front ("idea/louder chorus"), and the file is then in a folder for
+each part before the last (.r3v/branches/idea/louder chorus). As in Git, a
+name can't be a branch and a folder at once: "idea" and "idea/x" can't both
+be branches.
 """
 
 from __future__ import annotations
@@ -31,6 +35,56 @@ ARCHIVED_DIR = "branches-archived"
 
 
 _BAD_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+MAX_NAME = 100
+
+
+def branch_files(d: str) -> list[str]:
+    """The branch names kept in a folder of branch files: "a/b" for d/a/b (macOS's litter left out)."""
+    out = []
+    for top, dirs, files in os.walk(d):
+        dirs[:] = sorted(x for x in dirs if not is_macos_litter(x))
+        rel = os.path.relpath(top, d)
+        for f in sorted(files):
+            if not is_macos_litter(f):
+                out.append(f if rel == "." else f"{rel.replace(os.sep, '/')}/{f}")
+    return out
+
+
+def branch_file(d: str, name: str) -> str:
+    """Where a branch's file is in a folder of branch files: one folder per part before the last."""
+    return os.path.join(d, *name.split("/"))
+
+
+def remove_branch_file(d: str, name: str) -> None:
+    """Removes a branch's file from d, then any folders it leaves empty (never d itself)."""
+    os.remove(branch_file(d, name))
+    parts = name.split("/")[:-1]
+    while parts:
+        try:
+            os.rmdir(os.path.join(d, *parts))
+        except OSError:
+            return  # (not empty: other branches of that kind)
+        parts.pop()
+
+
+def clash(name: str, names) -> str:
+    """A name already there that can't be beside name, as in Git: "idea" and
+    "idea/x" (one would be a file and a folder at once). Case aside, as on a Mac."""
+    low = name.lower()
+    for k in names:
+        kl = k.lower()
+        if kl.startswith(low + "/") or low.startswith(kl + "/"):
+            return k
+    return ""
+
+
+def clash_error(name: str, other: str) -> R3VError:
+    """What to say when name clashes with other."""
+    if other.lower().startswith(name.lower() + "/"):
+        why = f'there\'s a branch "{other}", so "{name}" is the name of a kind'
+    else:
+        why = f'there\'s a branch "{other}", so "{other}" can\'t also be a kind'
+    return R3VError(f'"{name}" can\'t be a branch: {why}. Pick another name or kind (as in Git)')
 
 
 _WIP = re.compile(r"(?i)\b(wip|draft|not for merge|do not merge)\b")
@@ -60,12 +114,17 @@ def check_branch_name(name: str) -> str:
         The name without surrounding spaces.
 
     Raises:
-        R3VError: It's empty, too long (over 100), ends in a dot or space, or has
-            a character Windows or a Mac can't take in a file name.
+        R3VError: It's empty, too long (over 100), or a part of it (between
+            "/"s) is empty, "." or "..", ends in a dot or space, or has a
+            character Windows or a Mac can't take in a file name.
     """
     name = name.strip()
-    if not name or name in (".", "..") or _BAD_NAME.search(name) or name.endswith((".", " ")) or len(name) > 100:
-        raise R3VError(f'"{name}" can\'t be a branch name here (no / \\ : * ? " < > |, not ending in a dot)')
+    parts = name.split("/")
+    bad = not name or len(name) > MAX_NAME or any(
+        not p or p in (".", "..") or _BAD_NAME.search(p) or p.endswith((".", " ")) or p.startswith(" ") for p in parts)
+    if bad:
+        raise R3VError(f'"{name}" can\'t be a branch name here (no \\ : * ? " < > |, no empty part between "/"s, '
+                       'no part ending in a dot)')
     return name
 
 
@@ -80,7 +139,7 @@ class BranchMixin:
     """The Repo's branches: their heads, starting, switching, archiving and deleting them."""
     def _branch_path(self: Repo, name: str) -> str:
         """The file that holds a branch's head."""
-        return os.path.join(self.dir, BRANCHES_DIR, name)
+        return branch_file(os.path.join(self.dir, BRANCHES_DIR), name)
 
     def branch_heads(self: Repo) -> dict[str, str]:
         """Every branch here and its latest version (the current one: the
@@ -88,11 +147,9 @@ class BranchMixin:
         heads: dict[str, str] = {}
         d = os.path.join(self.dir, BRANCHES_DIR)
         if os.path.isdir(d):
-            for name in os.listdir(d):
-                if is_macos_litter(name):
-                    continue
+            for name in branch_files(d):
                 try:
-                    with open(os.path.join(d, name)) as f:
+                    with open(branch_file(d, name)) as f:
                         h = f.read().strip()
                 except (OSError, ValueError):  # (ValueError: not text)
                     continue
@@ -138,8 +195,12 @@ class BranchMixin:
         if not self.head():
             raise R3VError("save a first version before creating branches")
         heads = self.branch_heads()
-        if any(k.lower() == name.lower() for k in heads) or os.path.exists(os.path.join(self.dir, ARCHIVED_DIR, name)):
+        archived = [a["name"] for a in self.archived_branches()]
+        if any(k.lower() == name.lower() for k in [*heads, *archived]):  # (case aside, as a Mac's files are)
             raise R3VError(f'branch "{name}" already exists')
+        other = clash(name, heads)  # (archived ones are kept apart: bringing one back is checked then)
+        if other:
+            raise clash_error(name, other)
         head = self.head()
         if from_:
             try:
@@ -226,18 +287,26 @@ class BranchMixin:
         if name == self.branch_name():
             raise R3VError("you are on that branch: switch to another first")
         head = self.branch_heads()[name]
-        os.makedirs(os.path.join(self.dir, ARCHIVED_DIR), exist_ok=True)
+        other = clash(name, [a["name"] for a in self.archived_branches()])
+        if other:
+            raise R3VError(f'"{name}" can\'t be archived while the archived branch "{other}" is there '
+                           f'(a name can\'t be a branch and a kind at once): delete "{other}" or bring it back first')
         rec = {"head": head, "by": self.identity()[1], "time": now_rfc3339()}
-        write_atomic(os.path.join(self.dir, ARCHIVED_DIR, name), (gojson.marshal_indent(rec) + "\n").encode())
-        os.remove(self._branch_path(name))
+        write_atomic(self._archived_path(name), (gojson.marshal_indent(rec) + "\n").encode())
+        remove_branch_file(os.path.join(self.dir, BRANCHES_DIR), name)
+
+    def _archived_path(self: Repo, name: str) -> str:
+        """The record of an archived branch."""
+        check_branch_name(name)  # (it names a file: never outside the folder)
+        return branch_file(os.path.join(self.dir, ARCHIVED_DIR), name)
 
     def archived_branches(self: Repo) -> list[dict]:
         """The archived branches, by name: their head, who archived them and when."""
         d = os.path.join(self.dir, ARCHIVED_DIR)
         out = []
-        for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        for name in branch_files(d) if os.path.isdir(d) else []:
             try:
-                with open(os.path.join(d, name), "rb") as f:
+                with open(branch_file(d, name), "rb") as f:
                     rec = json.loads(f.read())
             except (OSError, ValueError):
                 continue
@@ -255,26 +324,33 @@ class BranchMixin:
             R3VError: There's no archived branch by that name, or a branch by that
                 name exists again.
         """
-        p = os.path.join(self.dir, ARCHIVED_DIR, name)
         try:
-            with open(p, "rb") as f:
+            with open(self._archived_path(name), "rb") as f:
                 rec = json.loads(f.read())
-        except (OSError, ValueError):
+        except (OSError, ValueError, R3VError):
             raise R3VError(f'no archived branch "{name}"') from None
-        if name in self.branch_heads():
+        heads = self.branch_heads()
+        if name in heads:
             raise R3VError(f'branch "{name}" exists again: archive or rename it first')
+        other = clash(name, heads)
+        if other:
+            raise R3VError(f'"{name}" can\'t come back while there\'s a branch "{other}" '
+                           f'(a name can\'t be a branch and a kind at once): archive "{other}" first')
         self.set_branch_head(name, rec["head"])
-        os.remove(p)
+        remove_branch_file(os.path.join(self.dir, ARCHIVED_DIR), name)
 
     def delete_branch(self: Repo, name: str) -> None:
         """Deletes an archived branch for good (its versions others don't
         have stay on this computer until cleaned up)."""
-        p = os.path.join(self.dir, ARCHIVED_DIR, name)
-        if not os.path.exists(p):
+        try:
+            p = self._archived_path(name)
+        except R3VError:
+            raise R3VError(f'no archived branch "{name}"') from None
+        if not os.path.isfile(p):
             if name in self.branch_heads():
                 raise R3VError(f'archive branch "{name}" first (dcm branch archive {name})')
             raise R3VError(f'no archived branch "{name}"')
-        os.remove(p)
+        remove_branch_file(os.path.join(self.dir, ARCHIVED_DIR), name)
 
 
 def closest_name(name: str, names: list[str]) -> str:

@@ -4,13 +4,18 @@
   // it), so say so where those buttons are, with the ways on: back to the
   // latest, this version as the latest again (a new version on top, nothing
   // lost), or a new branch that starts here.
+  import BranchKind from './BranchKind.svelte'
   import { api } from './api'
+  import { clashWith, fullName, type Kind } from './branchkinds'
   import { short, title } from './format'
   import { app } from './state.svelte'
 
   let { what = 'Saving a version, merging, switching branches and undo' }: { what?: string } = $props()
 
   let name = $state('')
+  let kind = $state<Kind>('idea')
+  let milestone = $state('')
+  let clash = $derived(clashWith(fullName(kind, milestone, name), app.branches))
   let keeping = $state(false) // the description box for Make this the latest
   let keepMessage = $state('')
   let here = $derived(app.allVersions.find(v => v.id === app.status?.version) ?? app.versions.find(v => v.id === app.status?.version))
@@ -38,7 +43,7 @@
 
   async function branchHere(e: Event) {
     e.preventDefault()
-    const n = name.trim()
+    const n = fullName(kind, milestone, name)
     if (!n) return
     await app.act('Starting a branch', () => api.newBranch(app.project, n),
       () => `You're on ${n} now, starting from this version: you can save and merge here`)
@@ -60,9 +65,11 @@
       title="Save this version (with any changes) as a new version on top of the latest. Nothing is lost.">Make this the latest</button>
     <span class="or">or</span>
     <form onsubmit={branchHere}>
+      <BranchKind bind:kind bind:milestone {name} />
       <input placeholder="New branch name" bind:value={name} aria-label="Branch to start from this version" />
-      <button type="submit" disabled={!name.trim() || !!app.working}>Start a branch from here</button>
+      <button type="submit" disabled={!name.trim() || !!clash || !!app.working}>Start a branch from here</button>
     </form>
+    {#if clash}<p class="small warn" role="status">{clash}</p>{/if}
   </div>
   {#if keeping}
     <form class="keep" onsubmit={keep}>

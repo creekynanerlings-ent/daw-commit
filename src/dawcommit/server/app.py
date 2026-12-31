@@ -38,7 +38,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__
 from ..cli import main as climain
-from ..platform import livecheck, opening
+from ..platform import livecheck, livelog, opening
 from ..project import R3VError, Repo
 from . import backupjobs, enginefile, livehandoff, registry, report, settings, summaryfill, updates
 from . import models as m
@@ -50,7 +50,8 @@ log = logging.getLogger("dawcommit.server")
 
 HTTP_STATUS = {"usage": 400, "not_a_project": 404, "merge_conflict": 409, "set_open_in_live": 423,
                "project_busy": 503, "notion_refused": 400, "notion_not_found": 404, "notion_signed_out": 409,
-               "notion_offline": 502, "notion_answer": 502, "notion_rate_limited": 503}
+               "notion_offline": 502, "notion_answer": 502, "notion_rate_limited": 503,
+               "names_collide": 409}
 
 MAX_BODY = 1 << 20
 
@@ -282,8 +283,10 @@ def _validation_message(errors: list[dict]) -> str:
 # --- the app ---
 
 
-def engine(request: Request) -> API:
-    """The engine's state, for a route (a FastAPI dependency)."""
+async def engine(request: Request) -> API:
+    """The engine's state, for a route (a FastAPI dependency). Async, so it
+    takes no worker thread (FastAPI runs a plain function in one): hello
+    needs none."""
     return request.app.state.api
 
 
@@ -368,10 +371,14 @@ def create_app(api: API) -> FastAPI:
     # --- the engine, the list of projects, Live ---
 
     @app.get("/api/hello")
-    def hello(api: Engine, nonce: str = "") -> Response:
+    async def hello(api: Engine, nonce: str = "") -> Response:
         """Proves this is the engine engine.json names, without the caller
         sending the token (enginefile.proof). The only route that needs no
-        token. nonce: 16 to 128 lowercase hex digits."""
+        token. nonce: 16 to 128 lowercase hex digits.
+
+        It runs on the event loop, not a worker thread, so it answers even
+        when every thread is busy reading a big song's files: a new engine
+        takes an old one that doesn't answer for stuck (runner.serve)."""
         if not 16 <= len(nonce) <= 128 or any(c not in "0123456789abcdef" for c in nonce):
             return _answer(400, _error("usage", "nonce: 16 to 128 lowercase hex digits"))
         return _ok({"proof": enginefile.proof(api.token, nonce), "version": __version__})
@@ -379,7 +386,9 @@ def create_app(api: API) -> FastAPI:
     @app.get("/api/version")
     def version() -> Response:
         """This program's version and platform."""
-        return _ok({"version": __version__, "platform": sys.platform})
+        from ..buildinfo import test_build
+
+        return _ok({"version": __version__, "platform": sys.platform, "build": test_build()})
 
     @app.get("/api/report")
     def problem_report() -> Response:
@@ -466,13 +475,25 @@ def create_app(api: API) -> FastAPI:
     @app.get("/api/current")
     def current() -> Response:
         """The listed project whose set Live has open ("" when none, or when
-        Live's windows can't be read)."""
-        found = ""
+        Live's windows can't be read), and for a song not listed yet where
+        Live's log says it is (``found``: its set, project folder, name, and
+        whether it has versions already, or None), and ``untitled`` when Live's open set was never saved."""
+        listed = ""
+        found = None
+        untitled = False
         if livecheck.running():
             for p in registry.listed():
                 if not p["missing"] and livecheck.open_set(p["path"]) not in ("", "?"):
-                    found = p["path"]
-        return _ok({"project": found})
+                    listed = p["path"]
+            if not listed:
+                names = [n for n in livecheck.open_names() if not n.startswith("DAW Commit – ")]
+                untitled = any(n.lower().startswith("untitled") for n in names)
+                for n in names:
+                    found = livelog.find(n)
+                    if found:
+                        found["name"], found["versions"] = registry.song_name(found["project"])
+                        break
+        return _ok({"project": listed, "found": found, "untitled": untitled and not found})
 
     @app.post("/api/open-app")
     def open_app(api: Engine, body: m.OpenApp) -> Response:
@@ -530,6 +551,15 @@ def create_app(api: API) -> FastAPI:
     def status(project: str = "") -> Response:
         """dcm status: what changed since the last version."""
         return _cli(_project(project), "status")
+
+    @app.get("/api/progress")
+    def progress_(project: str = "") -> Response:
+        """How far reading a project's files has got (saving a first version,
+        or seeing the changes of a big song): bytes and files read and in
+        all, or null when nothing is being read."""
+        from ..project import progress
+
+        return _ok(progress.get(_project(project)))
 
     @app.get("/api/log")
     def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "", tag: str = "",
@@ -644,6 +674,47 @@ def create_app(api: API) -> FastAPI:
     def restore(body: m.Restore) -> Response:
         """dcm restore: files put back as they were in a version (dcm discard --undo brings them back)."""
         return _cli(_project(body.project), "restore", *_force(body.model_dump()), "--", body.ref, *body.paths)
+
+    @app.get("/api/audio")
+    def audio(project: str = "", ref: str = Query(min_length=1), file: str = Query(min_length=1)) -> Response:
+        """An audio file as it is in a version, for the window to play (AIFF turned into WAV)."""
+        from ..audio import MAX_BYTES, AudioError, aiff_to_wav, is_aiff, kind_of
+
+        kind = kind_of(file)
+        if not kind:
+            return _answer(400, _error("usage", f"{file} isn't an audio file"))
+        try:
+            r = Repo.open(_project(project))
+            id, _ = r.resolve_version_or_branch(ref)
+            f = r.load(id).file_map().get(file)
+            if f is None:
+                return _answer(404, _error("not_found", f"{file} isn't in that version"))
+            if f.size > MAX_BYTES:
+                return _answer(413, _error("too_big", f"{file} is too big to play here ({f.size >> 20} MB)"))
+            data = r.read_object(f.hash)
+            if is_aiff(data):
+                data, kind = aiff_to_wav(data), "audio/wav"
+        except AudioError as e:
+            return _answer(415, _error("cant_play", str(e)))
+        except R3VError as e:
+            return _answer(400, _error(e.code or "error", str(e)))
+        return Response(data, media_type=kind, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/tracks")
+    def tracks(project: str = "", ref: str = Query(min_length=1), set: str = Query(min_length=1)) -> Response:
+        """dcm tracks: a set's tracks in a version, and which today's set still has."""
+        return _cli(_project(project), "tracks", "--", ref, set)
+
+    @app.get("/api/blame")
+    def blame(project: str = "", ref: str = Query(min_length=1), set: str = Query(min_length=1)) -> Response:
+        """dcm blame: the version that last changed each track of a set, on the way to a version."""
+        return _cli(_project(project), "blame", "--", ref, set)
+
+    @app.post("/api/bring")
+    def bring(body: m.Bring) -> Response:
+        """dcm bring: one track put back as it was in a version (dcm discard --undo takes it back)."""
+        return _cli(_project(body.project), "bring", *_force(body.model_dump()),
+                    *(["--keep-both"] if body.keep_both else []), "--", body.ref, body.set, body.track)
 
     @app.post("/api/note")
     def note(body: m.Note) -> Response:

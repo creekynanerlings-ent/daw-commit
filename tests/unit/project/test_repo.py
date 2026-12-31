@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import threading
+import time
 
 import pytest
 
@@ -23,6 +24,7 @@ from dawcommit.project import (
 from dawcommit.project.checkout import SWITCHING_FILE
 from dawcommit.store import manifest as mf
 from dawcommit.store.manifest import Manifest
+from dawcommit.store.store import hash_file
 
 from ...conftest import LIVE, assert_clean, read, write
 
@@ -384,6 +386,31 @@ def test_external_samples_kept_and_exported(new_project, monkeypatch, tmp_path):
     assert_clean(r)  # relinked, the set still stands for v1's
 
 
+def test_a_relinked_set_copied_elsewhere_still_stands_for_its_version(repo, tmp_path):
+    """A switch points a set's samples at this project (relinking), and the
+    index maps the rewritten file to its version. Copied (or synced) to
+    another folder, the file's times change and it's hashed again: it must
+    still count as that version's set, not as changed with nothing in it."""
+    v1 = snap(repo, "v1")
+    shutil.copy(LIVE / "Split-A.als", os.path.join(repo.root, "Song.als"))
+    snap(repo, "v2")
+    repo.goto(v1.id, False)
+    song = os.path.join(repo.root, "Song.als")
+    assert hash_file(song)[0] != v1.file_map()["Song.als"].hash  # (relinked: other bytes)
+    copy = str(tmp_path / "copied" / "Song Project")
+    shutil.copytree(repo.root, copy)  # (new file times)
+    later = time.time() + 5
+    os.utime(os.path.join(copy, "Song.als"), (later, later))
+    r = Repo.open(copy)
+    assert_clean(r)
+    assert r.quick_changes() == 0  # (the index learned it)
+    # A real change still shows.
+    s = LiveSet.load(os.path.join(copy, "Song.als"))
+    s.tracks()[0].elem.need("Name/EffectiveName").set("Value", "Renamed")
+    s.save(os.path.join(copy, "Song.als"))
+    assert [(c.path, c.status) for c in r.status()] == [("Song.als", "modified")]
+
+
 def test_discard(repo):
     snap(repo, "a")
     write(repo.root, "new.txt", "x")
@@ -503,3 +530,71 @@ def test_macos_hidden_files_inside_r3v_are_skipped(new_project):
     assert r.stored_versions() == [m.id]
     assert [v.id for v in r.log()] == [m.id]
     r.tags()  # (reads every branch's head: the error a real exFAT project hit)
+
+
+def test_names_a_drive_would_merge_are_refused_before_writing(new_project, tmp_path, monkeypatch):
+    """A version saved on a case-sensitive drive can hold Kick.wav and
+    kick.wav. Written where they're one name, one would be lost without a
+    word: the version is refused before anything is written."""
+    import copy
+
+    from dawcommit.project import NamesCollide
+    from dawcommit.project import checkout as co
+    from dawcommit.project.repo import colliding_names
+    from dawcommit.store.manifest import FileEntry
+
+    root = new_project()
+    r = Repo.init(root)
+    first = snap(r, "first")
+    m = copy.deepcopy(r.load(first.id))
+    some = (m.files or [])[0]
+    m.files = [*(m.files or []), FileEntry("Samples/Kick.wav", some.hash, some.size),
+               FileEntry("Samples/kick.wav", some.hash, some.size)]
+    m.parents, m.message = [first.id], "two kicks"
+    r.save(m)
+    monkeypatch.setattr(co, "folds_names", lambda folder: True)
+    with pytest.raises(NamesCollide, match="Kick.wav and Samples/kick.wav"):
+        r.export(m.id, str(tmp_path / "copy"))
+    assert not (tmp_path / "copy").exists()
+    with pytest.raises(NamesCollide):
+        r.checkout(m.id, True)
+    assert not os.path.exists(os.path.join(root, "Samples", "kick.wav"))
+    # On a case-sensitive drive both are fine; an accent written two ways never is.
+    assert colliding_names(["Kick.wav", "kick.wav"], False) == []
+    assert colliding_names(["Caf\u00e9.wav", "Cafe\u0301.wav"], False) == [("Caf\u00e9.wav", "Cafe\u0301.wav")]
+
+
+def test_this_drive_folds_names(tmp_path):
+    from dawcommit.project.repo import folds_names
+
+    assert isinstance(folds_names(str(tmp_path)), bool)
+    assert not [n for n in os.listdir(tmp_path) if n.startswith(".r3v-case-")]  # (the probe is gone)
+
+
+def test_quick_changes_reads_no_file(new_project, monkeypatch):
+    """The song list's count of changes comes from sizes and times: no file
+    is read, so a big song in a synced folder lists at once."""
+    import dawcommit.project.repo as repomod
+
+    root = new_project()
+    r = Repo.init(root)
+    files = len(r.scan())
+    read = []
+    real = repomod.hash_file
+    monkeypatch.setattr(repomod, "hash_file", lambda p: read.append(p) or real(p))
+    assert r.quick_changes() == files and read == []  # (no version yet: every file is new)
+    monkeypatch.setattr(repomod, "hash_file", real)
+    snap(r, "first")
+    old = os.stat(os.path.join(root, "Song.als")).st_mtime_ns - 10_000_000_000
+    for d, _, fs in os.walk(root):
+        if ".r3v" not in d:
+            for f in fs:
+                os.utime(os.path.join(d, f), ns=(old, old))  # (older than the index's time window)
+    Repo.open(root).status()  # (the index notes the new times)
+    monkeypatch.setattr(repomod, "hash_file", lambda p: read.append(p) or real(p))
+    r = Repo.open(root)
+    assert r.quick_changes() == 0
+    write(root, "notes.txt", "new")
+    assert r.quick_changes() == 1
+    os.remove(os.path.join(root, "Song.als"))
+    assert r.quick_changes() == 2 and read == []

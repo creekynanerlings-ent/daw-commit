@@ -559,6 +559,17 @@ def test_undo_text(proj):
     assert "nothing to undo" in out
 
 
+def test_branches_listed_by_kind(proj):
+    js("commit", "-m", "first mix", folder=proj)
+    for name in ("idea/louder chorus", "feat/new_bass", "radio"):
+        assert js("branch", "new", name, folder=proj)[0] == 0
+    js("switch", "main", folder=proj)
+    code, out, _ = run("branch", folder=proj)
+    lines = [ln.split()[0] if ln.strip() else "" for ln in out.splitlines()]
+    assert code == 0 and lines == ["*", "radio", "feat/", "new_bass", "idea/", "louder"], out
+    assert js("switch", "idea/louder chorus", folder=proj)[1]["result"]["branch"] == "idea/louder chorus"
+
+
 def test_parked_on_an_older_version_by_branch_at_version(proj):
     js("commit", "-m", "a", folder=proj)
     write(proj, "x.txt", "x")

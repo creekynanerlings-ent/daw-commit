@@ -23,8 +23,18 @@ def is_live(exe: str) -> bool:
     return "ableton live" in exe.lower()
 
 
+FAKE_LIVE = "DCM_FAKE_LIVE"  # (set to "closed" by the browser tests: Live looks closed, whatever is open)
+
+
+def faked_closed() -> bool:
+    """Whether the browser tests asked for Live to look closed (DCM_FAKE_LIVE=closed)."""
+    return os.environ.get(FAKE_LIVE) == "closed"
+
+
 def live_pids() -> list[int]:
-    """The ids of the Live processes running."""
+    """The ids of the Live processes running (none when DCM_FAKE_LIVE is "closed")."""
+    if faked_closed():
+        return []
     pids = []
     for p in psutil.process_iter(["name", "exe"]):
         try:
@@ -148,6 +158,23 @@ def shows(name: str) -> bool:
     except (psutil.Error, OSError, Unsupported):  # pragma: no cover
         return False
     return any(set_name(t).lower() == name.lower() for t in titles)
+
+
+def open_names() -> list[str]:
+    """The names of the sets Live's windows show (other windows' titles
+    too: callers match them against sets); [] when Live isn't running or
+    its windows can't be read."""
+    try:
+        pids = live_pids()
+        titles = window_titles(pids) if pids else []
+    except (psutil.Error, OSError, Unsupported):
+        return []
+    names = []
+    for t in titles:
+        n = set_name(t)
+        if n and n not in names:
+            names.append(n)
+    return names
 
 
 def open_set(root: str) -> str:

@@ -35,6 +35,7 @@ class Settings(Body):
 
     appearance: Literal["dark", "light", "system"] | None = None
     check_updates: bool | None = None
+    tab_order: list[Literal["changes", "tasks", "branches", "history"]] | None = None
 
 
 class AddProject(Body):
@@ -163,6 +164,16 @@ class Restore(ProjectBody):
 
     ref: str = required()
     paths: list[str] = Field(min_length=1)
+    force: bool = False
+
+
+class Bring(ProjectBody):
+    """POST /api/bring: one track (a group with its tracks) to put back as it was in a version."""
+
+    ref: str = required()
+    set: str = required()
+    track: str = required()
+    keep_both: bool = False
     force: bool = False
 
 

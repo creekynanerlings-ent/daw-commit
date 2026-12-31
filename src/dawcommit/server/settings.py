@@ -10,6 +10,9 @@ settings folder's ``settings.json``.
 - ``stages``: the task stages offered, in order, each ``{"name", "color"}``.
 - ``check_updates``: whether the window looks for a newer release on GitHub
   (off unless turned on; see ``updates``).
+- ``tab_order``: the window's tabs in the order you dragged them into, by
+  name ("changes", "tasks", "branches", "history"); a missing or broken one
+  is the usual order, and tabs it leaves out come last.
 
 Every song on the computer shares the lists. Settings files from before the
 lists keep the defaults.
@@ -33,7 +36,9 @@ DEFAULT_MILESTONES = [{"name": n, "color": "#a678ff"}
 DEFAULT_STAGES = [{"name": "Recording", "color": "#ff9a76"}, {"name": "Editing", "color": "#b7adc9"},
                   {"name": "Mixing", "color": "#93b2ff"}, {"name": "Mastering", "color": "#ff7ad9"},
                   {"name": "Admin", "color": "#f2c46d"}]
-DEFAULTS: dict = {"appearance": "dark", "milestones": DEFAULT_MILESTONES, "stages": DEFAULT_STAGES, "check_updates": False}
+TABS = ("changes", "tasks", "branches", "history")
+DEFAULTS: dict = {"appearance": "dark", "milestones": DEFAULT_MILESTONES, "stages": DEFAULT_STAGES, "check_updates": False,
+                  "tab_order": list(TABS)}
 LISTS = ("milestones", "stages")
 MAX_ITEMS = 40
 MAX_STAGE = 40
@@ -111,7 +116,18 @@ def load() -> dict:
     for kind in LISTS:
         out[kind] = _items(kind, data.get(kind))
     out["check_updates"] = data.get("check_updates") is True
+    out["tab_order"] = tab_order(data.get("tab_order"))
     return out
+
+
+def tab_order(v) -> list[str]:
+    """A tab order as kept: the known tabs in the order given, once each,
+    then any it left out in the usual order."""
+    seen: list[str] = []
+    for t in v if isinstance(v, list) else []:
+        if isinstance(t, str) and t in TABS and t not in seen:
+            seen.append(t)
+    return seen + [t for t in TABS if t not in seen]
 
 
 def _write(s: dict) -> None:
@@ -129,6 +145,8 @@ def save(**changes) -> dict:
             s[k] = v
         elif k == "check_updates":
             s[k] = bool(v)
+        elif k == "tab_order":
+            s[k] = tab_order(v)
     _write(s)
     return s
 

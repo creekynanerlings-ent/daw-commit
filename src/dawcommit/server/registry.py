@@ -45,17 +45,23 @@ def listed_paths() -> list[str]:
     return [p for p in data.get("projects", []) if isinstance(p, str)]
 
 
+def song_name(folder: str) -> tuple[str, bool]:
+    """The song's name and whether it has versions: the name its versions
+    were given (in ``.r3v/config.json``), else its folder's name without
+    " Project"."""
+    name = os.path.basename(os.path.normpath(folder)).removesuffix(" Project")
+    try:
+        with open(os.path.join(folder, ".r3v", "config.json"), "rb") as f:
+            return json.loads(f.read()).get("name") or name, True
+    except (OSError, ValueError):
+        return name, False
+
+
 def listed() -> list[dict]:
     """Each listed project: its folder, name, and whether it's still there."""
     out = []
     for p in listed_paths():
-        name = os.path.basename(p).removesuffix(" Project")
-        try:
-            with open(os.path.join(p, ".r3v", "config.json"), "rb") as f:
-                name = json.loads(f.read()).get("name") or name
-            here = True
-        except (OSError, ValueError):
-            here = False
+        name, here = song_name(p)
         entry: dict = {"path": p, "name": name, "missing": not here}
         if here:
             entry.update(state(p))
@@ -85,7 +91,7 @@ def state(path: str) -> dict:
             open_tasks = r.open_tasks()
             if open_tasks:
                 out["todos"] = open_tasks
-        out["changes"] = len(r.status(read_only=True))
+        out["changes"] = r.quick_changes()  # (no file read: status could take minutes)
         return out
     except (R3VError, OSError, ValueError):
         return {}

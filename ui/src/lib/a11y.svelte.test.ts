@@ -4,8 +4,11 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import AudioPlayer from './AudioPlayer.svelte'
 import ProjectMain from './ProjectMain.svelte'
+import VersionTracks from './VersionTracks.svelte'
 import { api } from './api'
+import { listening } from './listen.svelte'
 import { app } from './state.svelte'
 import type { Status, Version } from './types'
 
@@ -45,5 +48,25 @@ describe('accessibility', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'More' }))
     await new Promise(r => setTimeout(r, 0))
     expect(await problems(), 'menu').toEqual([])
+  })
+
+  it('finds nothing in a version’s tracks, with Bring back open, or in the player with A and B', async () => {
+    app.project = '/p'
+    vi.spyOn(api, 'tracks').mockResolvedValue({ version: id('a'), set: 'Song.als', tracks: [
+      { id: '1', name: 'Drums', kind: 'GroupTrack', group: '', here: true },
+      { id: '2', name: 'Kick', kind: 'AudioTrack', group: '1', here: false }] })
+    vi.spyOn(api, 'blame').mockResolvedValue([])
+    render(VersionTracks, { version: v('a'), set: 'Song.als' })
+    await fireEvent.click((await screen.findAllByRole('button', { name: 'Bring back…' }))[0])
+    expect(await problems(), 'tracks').toEqual([])
+    vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+    vi.spyOn(api, 'audio').mockResolvedValue(new Blob(['x']))
+    render(AudioPlayer)
+    await listening.add(id('a'), 'Mix v2', 'mix.wav', '/p')
+    await listening.add(id('b'), 'Mix v3', 'mix.wav', '/p')
+    await screen.findAllByRole('radio')
+    expect(await problems(), 'player').toEqual([])
+    listening.clear()
+    vi.unstubAllGlobals()
   })
 })

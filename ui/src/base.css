@@ -109,6 +109,10 @@ code,
   color: var(--faint);
 }
 
+.warn {
+  color: var(--warn);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

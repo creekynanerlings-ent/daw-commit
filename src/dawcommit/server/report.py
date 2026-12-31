@@ -18,7 +18,7 @@ import sys
 import psutil
 
 from .. import R3V_COMPATIBLE, __version__
-from ..platform import livecheck
+from ..platform import livecheck, livelog
 
 LOG_LINES = 80  # (the end of the log: enough to see what went wrong, short enough to paste)
 
@@ -102,6 +102,7 @@ def build(notion_connected: bool | None = None) -> str:
         f"Engine: {'built' if frozen else 'from source'}, Python {platform.python_version()}",
         f"Computer: {platform.system()} {platform.release()} ({platform.mac_ver()[0] or platform.version()}), {platform.machine()}",
         f"Live: {', '.join(lives) if lives else 'not running'}",
+        f"Live's log (finding the song): {livelog.status()}",
     ]
     if notion_connected is not None:
         lines.append(f"Notion: {'connected' if notion_connected else 'not connected'}")

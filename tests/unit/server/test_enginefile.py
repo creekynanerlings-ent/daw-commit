@@ -61,3 +61,73 @@ def test_one_engine_per_user():
 def test_page_url_keeps_the_token_after_the_hash():
     assert enginefile.page_url(5, "tok") == "http://127.0.0.1:5/#t=tok"
     assert enginefile.page_url(5, "tok", "view=plugin&project=a") == "http://127.0.0.1:5/?view=plugin&project=a#t=tok"
+
+
+def test_an_engine_that_answers_is_left_alone(monkeypatch):
+    import threading
+
+    from dawcommit.server import app as appmod
+    from dawcommit.server import runner
+
+    srv = appmod.make_server(0, token="engine-token-0123456789")
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        enginefile.write(srv.server_address[1], srv.token)
+        card = enginefile.read()
+        assert enginefile.answers(card)
+        assert not enginefile.answers({**card, "token": "someone else's"})
+        stopped = []
+        monkeypatch.setattr(enginefile, "stop_stuck", lambda pid, wait=5.0: stopped.append(pid) or True)
+        assert runner._take_over() is None and stopped == []
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_an_engine_that_stopped_answering_is_replaced(monkeypatch):
+    """The lock's engine is there but doesn't answer: the new one stops it
+    and takes the lock."""
+    from dawcommit.server import runner
+
+    enginefile.write(1, "the stuck engine's token")  # (port 1: nothing answers)
+    card = enginefile.read()
+    assert not enginefile.answers(card, tries=1, timeout=0.5)
+    monkeypatch.setattr(enginefile, "answers", lambda card, tries=3, timeout=5.0: False)
+    monkeypatch.setattr(enginefile, "stuck_engine", lambda card: 4242)
+    stopped = []
+    monkeypatch.setattr(enginefile, "stop_stuck", lambda pid, wait=5.0: stopped.append(pid) or True)
+    release = runner._take_over()
+    assert stopped == [4242] and release is not None
+    assert enginefile.hold() is None  # (this one holds it now)
+    release()
+
+
+def test_only_an_engine_process_is_ever_stopped():
+    """A card's process id that's gone, that's this process, or that belongs
+    to a program started after the card was written, is never stopped."""
+    import subprocess
+    import time
+
+    enginefile.write(1, "t")
+    card = enginefile.read()
+    assert enginefile.stuck_engine({**card, "pid": os.getpid()}) is None
+    assert enginefile.stuck_engine({**card, "pid": 0}) is None
+    time.sleep(1.2)
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])  # (newer than the card)
+    try:
+        assert enginefile.stuck_engine({**card, "pid": p.pid}) is None
+    finally:
+        p.kill()
+        p.wait()
+    old = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "serve"])
+    try:
+        time.sleep(0.2)
+        enginefile.write(1, "t")  # (the card is newer than this "engine")
+        assert enginefile.stuck_engine({**enginefile.read(), "pid": old.pid}) == old.pid
+        assert enginefile.stop_stuck(old.pid, wait=5)
+        assert old.poll() is not None
+    finally:
+        if old.poll() is None:
+            old.kill()
+        old.wait()

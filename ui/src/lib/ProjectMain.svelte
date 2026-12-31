@@ -6,6 +6,7 @@
   // alone. Everything that isn't the work itself (Project check, Export,
   // Notion, Refresh, Appearance) is in the header's ⋯ menu.
   import BackupProgress from './BackupProgress.svelte'
+  import { ago, bytes } from './format'
   import BranchesView from './BranchesView.svelte'
   import ChangesView from './ChangesView.svelte'
   import HistoryView from './HistoryView.svelte'
@@ -13,12 +14,15 @@
   import Menu, { type MenuItem } from './Menu.svelte'
   import OlderVersionNotice from './OlderVersionNotice.svelte'
   import AboutDialog from './AboutDialog.svelte'
+  import BisectBar from './BisectBar.svelte'
+  import BisectDialog from './BisectDialog.svelte'
   import ExportDialog from './ExportDialog.svelte'
   import ListsDialog from './ListsDialog.svelte'
   import NotionDialog from './NotionDialog.svelte'
   import ProjectCheck from './ProjectCheck.svelte'
   import TaskList from './TaskList.svelte'
-  import { app } from './state.svelte'
+  import { app, TAB_ORDER } from './state.svelte'
+  import { bisecting } from './bisect.svelte'
   import { bridge } from './bridge'
   import { api } from './api'
   import { onArrows } from './arrows'
@@ -27,26 +31,72 @@
   let { onchange }: { onchange?: () => void } = $props()
 
   type Tab = typeof app.tab
-  const TABS: Tab[] = ['tasks', 'changes', 'branches', 'history']
+  // The tabs in your order (drag one, or Alt+←/→): Changes, Tasks, Branches, History at first.
+  let TABS = $derived(app.tabOrder)
   const NAMES: Record<Tab, string> = { tasks: 'Tasks', changes: 'Changes', history: 'History', branches: 'Branches' }
+  let dragging = $state<Tab | ''>('') // the tab being dragged
+  let landing = $state(-1) // where it would land: before tab i (TABS.length: at the end)
+  let moved = $state('') // said to a screen reader after a move
+
+  async function moveTo(t: Tab, i: number) {
+    await app.moveTab(t, i)
+    const at = app.tabOrder.indexOf(t)
+    moved = `${NAMES[t]} moved to ${at + 1} of ${app.tabOrder.length}`
+    await tick()
+    document.getElementById(`tab-${t}`)?.focus()
+  }
+
+  function tabKeys(e: KeyboardEvent, t: Tab) {
+    if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault()
+      const i = TABS.indexOf(t)
+      void moveTo(t, e.key === 'ArrowLeft' ? i - 1 : i + 1)
+      return
+    }
+    onArrows(e, [...tablist.querySelectorAll<HTMLElement>('[role=tab]')], i => (app.tab = TABS[i]))
+  }
+
+  function over(e: DragEvent, i: number) {
+    if (!dragging) return
+    e.preventDefault()
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    landing = !Number.isFinite(e.clientX) || e.clientX < box.left + box.width / 2 ? i : i + 1 // (its left half: before it)
+  }
+
+  function dropped(e: DragEvent) {
+    e.preventDefault()
+    const t = dragging
+    const at = landing
+    dragging = ''
+    landing = -1
+    if (!t || at < 0) return
+    const from = TABS.indexOf(t)
+    void moveTo(t, at > from ? at - 1 : at)
+  }
   let tablist: HTMLElement
   const askedTab = new URLSearchParams(location.search).get('tab') as Tab | null
   let changes = $derived(app.status?.changes.length ?? 0)
   let openTasks = $derived(app.tasks.filter(t => !t.done).length)
+  // Reading a big song's files can take minutes: after a couple of seconds,
+  // how far it's got ("1.2 GB of 2.4 GB read").
+  let reading = $derived(app.progress && app.progress.total > 0 && app.progress.seconds >= 2
+    ? `${bytes(app.progress.done)} of ${bytes(app.progress.total)} read` : null)
   let checking = $state(false)
   let exporting = $state(false)
+  let bisectAsk = $state(false)
+  let bisectingNow = $derived(bisecting.active)
   let about = $state(false)
   let notioning = $state(false)
   let listing = $state<'' | 'milestones' | 'stages'>('')
 
-  // The tab it opens on: Changes, where you save; but Tasks when there's
-  // something to do and nothing changed yet (coming back to the song).
+  // The tab it opens on: the first one (Changes, where you save, unless you
+  // moved another first).
   let decided = ''
   $effect(() => {
     const p = app.project
     if (!p || !app.status || decided === p) return
     decided = p
-    app.tab = askedTab && TABS.includes(askedTab) ? askedTab : openTasks && !changes ? 'tasks' : 'changes'
+    app.tab = askedTab && TABS.includes(askedTab) ? askedTab : TABS[0]
   })
 
   // Opened tabs stay, and each keeps its own scroll position: the window
@@ -89,6 +139,8 @@
   let menu = $derived<MenuItem[]>([
     ...(onchange ? [{ label: 'Change project…', run: onchange }] : []),
     { label: 'Project check', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
+    ...(app.versions.length > 2 ? [{ label: 'Find when it broke…', run: () => (bisectAsk = true),
+      hint: 'Something sounds wrong now that was right before: find the version that changed it' }] : []),
     { label: 'Export…', run: () => (exporting = true), hint: 'Save the song’s versions, notes and tasks as a file, for a spreadsheet or another app' },
     { label: !linked ? 'Notion…' : notionTrouble ? 'Notion: needs a look' : 'Notion ✓', run: () => (notioning = true),
       hint: 'Link this song to its page in Notion (optional)' },
@@ -99,6 +151,8 @@
     { label: 'Dark', group: 'Appearance', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
     { label: 'Light', group: 'Appearance', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
     { label: 'Match my computer', group: 'Appearance', checked: app.appearance === 'system', run: () => void app.setAppearance('system') },
+    { label: 'Reset tab order', group: 'Appearance', run: () => void app.setTabOrder([...TAB_ORDER]),
+      hint: 'Changes, Tasks, Branches, History' },
   ])
 </script>
 
@@ -108,6 +162,10 @@
     <div class="faint small sub">
       <span>on <span class="branch">{app.branch}</span></span>
       {#if app.status?.on_older_version}<span class="past-tag">older version</span>{/if}
+      {#if app.latestMilestone}
+        <span class="latest" title="The latest milestone on the way to where you are"
+          style:--c={app.colorOf('milestones', app.latestMilestone.name) || null}>⚑ {app.latestMilestone.name} · {ago(app.latestMilestone.time, app.now)}</span>
+      {/if}
       {#if app.liveBlocks}
         <span class="pill live" title={bridge.present
           ? 'Switching, going back or merging closes the set in Live for a moment and opens it again: you’ll be asked first.'
@@ -119,8 +177,9 @@
           title={notionTrouble ? 'Notion needs a look' : 'Linked to Notion'}>
           <span class="dot" aria-hidden="true"></span>Notion{notionTrouble ? ': needs a look' : ''}</button>
       {/if}
-      {#if app.loading}<span>reading…</span>{/if}
-      {#if app.working && !app.asking}<span class="working"><span class="spin" aria-hidden="true"></span>{app.working}…</span>{/if}
+      {#if app.loading && !app.working}<span>{reading ?? 'reading…'}</span>{/if}
+      {#if app.working && !app.asking}<span class="working"><span class="spin" aria-hidden="true"></span>{app.working}…{#if reading}
+        <span class="reading">{reading}</span>{/if}</span>{/if}
     </div>
   </div>
   <Menu label="More" items={menu} />
@@ -146,22 +205,28 @@
   <div class="banner info">A switch that stopped half-way was put back: your files are as they were before it.</div>
 {/if}
 
-{#if app.status?.on_older_version}
+<BisectBar />
+{#if app.status?.on_older_version && !bisectingNow}
   <div class="older-slot"><OlderVersionNotice /></div>
 {/if}
 
 <!-- Tabs (WAI-ARIA's pattern): Tab reaches the chosen one; arrow keys,
      Home and End move between them. -->
 <div class="tabs" role="tablist" aria-label="Project" bind:this={tablist}>
-  {#each TABS as t (t)}
+  {#each TABS as t, i (t)}
     {@const n = t === 'tasks' ? openTasks : t === 'changes' ? changes : t === 'branches' ? app.branches.length : 0}
     <button role="tab" id="tab-{t}" aria-controls="panel-{t}" aria-selected={app.tab === t} tabindex={app.tab === t ? 0 : -1}
-      class:on={app.tab === t} onclick={() => (app.tab = t)}
-      onkeydown={e => onArrows(e, [...tablist.querySelectorAll<HTMLElement>('[role=tab]')], i => (app.tab = TABS[i]))}>
+      class:on={app.tab === t} class:dragging={dragging === t} class:land-before={landing === i && dragging !== t}
+      class:land-after={landing === TABS.length && i === TABS.length - 1 && dragging !== t}
+      draggable="true" title="Drag to move it (Alt+←/→)"
+      ondragstart={e => { dragging = t; e.dataTransfer?.setData('text/plain', t) }} ondragend={() => { dragging = ''; landing = -1 }}
+      ondragover={e => over(e, i)} ondrop={dropped} onclick={() => (app.tab = t)} onkeydown={e => tabKeys(e, t)}>
       {NAMES[t]}{#if n}<span class="count" class:soft={t === 'branches'}>{n}<span class="sr-only">{t === 'tasks' ? ' to do' : t === 'changes' ? ' changed' : ''}</span></span>{/if}
     </button>
   {/each}
 </div>
+
+<p class="sr-only" aria-live="polite">{moved}</p>
 
 {#key app.project}
   {#each TABS as t (t)}
@@ -189,6 +254,9 @@
 {/if}
 {#if exporting}
   <ExportDialog onclose={() => (exporting = false)} />
+{/if}
+{#if bisectAsk}
+  <BisectDialog onclose={() => (bisectAsk = false)} />
 {/if}
 {#if listing}
   <ListsDialog kind={listing} onclose={() => (listing = '')} />
@@ -271,6 +339,11 @@
     color: var(--accent-text);
   }
 
+  .reading {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
   .spin {
     width: 10px;
     height: 10px;
@@ -315,6 +388,15 @@
     border: 1px solid var(--warn-line);
   }
 
+  .latest {
+    padding: 0 6px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent);
+    border: 1px solid var(--c, var(--accent-line));
+    color: var(--text);
+    white-space: nowrap;
+  }
+
   .branch {
     color: var(--accent-text);
     font-weight: 600;
@@ -336,6 +418,18 @@
     background: transparent;
     color: var(--muted);
     padding: 7px 12px;
+  }
+
+  .tabs button.dragging {
+    opacity: .5;
+  }
+
+  .tabs button.land-before {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .tabs button.land-after {
+    box-shadow: inset -2px 0 0 var(--accent);
   }
 
   .tabs button.on {
