@@ -232,3 +232,14 @@ def test_settings_a_newer_live_adds_to_a_device_are_said_as_that():
     b2 = b.replace('<Brand_New_Knob><Manual Value="0" />', '<Brand_New_Knob><Manual Value="0.5" />')
     _, ours = lines(a2, b2)
     assert any(l.startswith("~ device Reverb: values Brand new knob 0 -> 0.5") for l in ours), ours
+
+
+def test_the_summary_says_new_settings_from_a_newer_live_not_tweaked():
+    a = raw("SampleAbletonProject_v2.als")
+    b = _as_newer_live_saves_it(a)
+    m = re.search(r"<Reverb Id=\"\d+\">", b)
+    assert m
+    b = b[: m.end()] + '<Brand_New_Knob><Manual Value="0" /></Brand_New_Knob>' + b[m.end():]
+    sa, sb = as_set(a), as_set(b)
+    said = summarize([explain(sa, sb, diff(sa, sb))])
+    assert "new reverb settings from live 12.4.17" in said.lower() and "tweaked" not in said, said
