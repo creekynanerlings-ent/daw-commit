@@ -1,14 +1,22 @@
 <script lang="ts">
   import BackupDialog from './BackupDialog.svelte'
+  import BranchKind from './BranchKind.svelte'
   import MergeDialog from './MergeDialog.svelte'
   import Menu from './Menu.svelte'
   import { api } from './api'
+  import { clashWith, fullName, groups, type Kind } from './branchkinds'
   import { branchColors } from './graph'
   import { ago, title } from './format'
   import { AppState, app } from './state.svelte'
   import type { Branch } from './types'
 
   let name = $state('')
+  let kind = $state<Kind>('idea')
+  let milestone = $state('')
+  let whole = $derived(fullName(kind, milestone, name))
+  let clash = $derived(clashWith(whole, app.branches))
+  let folded = $state<Record<string, boolean>>({})
+  let byKind = $derived(groups(app.branches, app.milestones))
   let older = $derived(app.status?.on_older_version ?? false)
   const needLatest = 'You’re on an older version: go back to the latest, or start a branch from here, first'
   let merging = $state('')
@@ -16,7 +24,7 @@
 
   async function create(e: Event) {
     e.preventDefault()
-    const n = name.trim()
+    const n = whole
     if (!n) return
     await app.act('Starting a branch', () => api.newBranch(app.project, n),
       () => (app.status?.changes.length ? `You're on ${n} now: your changes came along` : `You're on ${n} now`))
@@ -58,17 +66,30 @@
 <section class="branches">
   {#if !older}
   <form class="new" onsubmit={create}>
+    <BranchKind bind:kind bind:milestone {name} />
     <input placeholder="New branch, e.g. “louder chorus”" bind:value={name} aria-label="New branch name" />
-    <button class="primary" type="submit" disabled={!name.trim() || !!app.working}>Start branch</button>
+    <button class="primary" type="submit" disabled={!name.trim() || !!clash || !!app.working}>Start branch</button>
   </form>
+  {#if clash}<p class="small warn will" role="status">{clash}</p>
+  {:else if whole && whole !== name.trim()}<p class="faint small will">It will be called “{whole}”.</p>{/if}
   <p class="muted small">
     A branch is a place to try something: it starts from the version you're on and takes your changes with it.
     Switching back parks what you haven't saved as a version until you return.
   </p>
   {/if}
 
-  <ul class="list">
-    {#each app.branches as b, i (b.key)}
+  {#each byKind as g (g.kind)}
+    {#if g.kind}
+      <h3 class="kind">
+        <button class="fold" aria-expanded={!folded[g.kind]} onclick={() => (folded = { ...folded, [g.kind]: !folded[g.kind] })}>
+          <span aria-hidden="true">{folded[g.kind] ? '▸' : '▾'}</span> {g.label}
+          <span class="faint small">{g.branches.length} branch{g.branches.length === 1 ? '' : 'es'}</span>
+        </button>
+      </h3>
+    {/if}
+    {#if !folded[g.kind]}
+  <ul class="list" aria-label={g.kind ? g.label : 'Branches'}>
+    {#each g.branches as b (b.key)}
       <li class:current={b.current}>
         <span class="swatch" style:background={colour(b.name)}></span>
         <div class="info">
@@ -100,6 +121,8 @@
       </li>
     {/each}
   </ul>
+    {/if}
+  {/each}
 </section>
 
 {#if backingUp}
@@ -132,6 +155,27 @@
   .new {
     display: flex;
     gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .will {
+    margin: -4px 0 0;
+  }
+
+  h3.kind {
+    margin: 6px 0 0;
+    font-size: inherit;
+  }
+
+  .fold {
+    border: 0;
+    background: none;
+    padding: 2px 0;
+    font-weight: 600;
+    color: inherit;
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
   }
 
   .new input {

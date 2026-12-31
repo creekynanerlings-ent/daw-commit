@@ -23,6 +23,7 @@ ACTIONS = {
     "star": ["star", "HEAD"],
     "restore": ["restore", "HEAD", "notes.txt"],
     "bring": ["bring", "idea", "Song.als", "16"],
+    "branch-kind": ["branch", "new", "mix/warmer"],  # (a branch with a kind: a file in a folder)
     "task": ["task", "add", "new bridge"],
     "task-move": ["task", "move", "3", "1"],
     "task-stage": ["task", "stage", "2", "Mixing"],
@@ -104,6 +105,9 @@ def test_disk_full_part_way(template, tmp_path, action):
                 continue  # (it got as far as discarding: nothing left to discard)
             if action == "switch" and check_sound(p).get("branch") == "idea":
                 continue  # (the switch had finished)
+            if action == "branch-kind" and "mix/warmer" in [b["name"] for b in must(p, "branch")["result"]["branches"]]:
+                must(p, "switch", "mix/warmer")  # (started before the disk filled: whole, and it can be used)
+                continue
             must(p, *ACTIONS[action])
             check_sound(p)
             if action == "switch":

@@ -242,10 +242,12 @@ A **branch** is a separate path for your song. Versions you save on a
 branch don't touch your main song, which is called **main**. Try this on
 your tutorial song, using what you learned above:
 
-1. In the **Branches** tab, start a branch called *slower*.
+1. In the **Branches** tab, start a branch called *slower*. With the kind
+   **Idea**, it's called *idea/slower*.
 2. In Live, lower the tempo, save, and save a version on the branch.
 3. Switch back to **main**, and listen: main still has the faster tempo.
-4. Switch to *slower* again. If you like it better, merge it into main.
+4. Switch to *idea/slower* again. If you like it better, merge it into
+   main.
 
 If you get stuck, [Try an idea on a branch](#try-an-idea-on-a-branch) and
 [Keep the idea (merge)](#keep-the-idea-merge) have every step.
@@ -852,20 +854,50 @@ drop, without touching your main song.
 ### Start a branch
 
 1. Click the **Branches** tab.
-2. Type a name, like *faster chorus*, in the **New branch** box, and click
+2. Pick what kind of branch it is, in the box before the name:
+   - **Idea**: something to try, like a different drop or a new bass.
+   - **Milestone**: work towards a milestone, like the mix. Pick which one
+     in the box next to it.
+   - **Edit**: a version of the song to keep beside it, like a radio edit,
+     an extended or club mix, an instrumental or a clean version.
+   - **None**: just the name you type.
+3. Type a name, like *faster chorus*, in the **New branch** box, and click
    **Start branch**.
 
    ![A branch name typed into the New branch box, next to Start branch](images/branches-start.png)
 
+   [Screenshot: the Branches tab with the Kind box set to Idea, and "It will be called “idea/faster chorus”" under it]
+
+   The kind goes in front of the name, with a "/": *idea/faster chorus*,
+   *mix/warmer*, *edit/radio*. Under the box, "It will be called…" shows
+   the whole name.
+
    You should see the name at the top of the plugin change to
-   *on faster chorus*. The branch starts from the version you're on, and
-   takes any unsaved changes with it.
+   *on idea/faster chorus*. The branch starts from the version you're on,
+   and takes any unsaved changes with it.
 
 3. Keep working in Live as usual, and save versions. They go on the
    branch.
 
 Each branch shows its latest version. **See its versions** next to it opens
 **History** at that version.
+
+The Branches tab shows main and branches without a kind first, then a
+heading for each kind (**Ideas**, your milestones, **Edits**, then any
+others), with how many branches it has. Click a heading to fold it away
+or open it again.
+
+- You can type your own kind: a name with a "/" in it, like
+  *feat/new_bass* or *vocals/take 2*, is used as you type it, whatever
+  kind is picked. It shows under a heading of its own (**feat**).
+- A name can't use `\ : * ? " < > |`, have an empty part (`a//b`), or be
+  longer than 100 characters.
+- As in Git, a branch can't be named like a kind that's in use: with a
+  branch called *idea*, there can't be an *idea/…* branch, and the other
+  way round. The plugin says so under the box before you start it: pick
+  another kind (or **None**), or another name.
+- If you also share the song through R3V's own team sharing, give a branch
+  you share there a name without a "/": R3V's sharing doesn't take one.
 
 ### Switch between branches
 
@@ -1141,6 +1173,7 @@ there.
 | **Stage** | What kind of work a task is: Recording, Editing, Mixing, Mastering or Admin. |
 | **main** | Your main song: the everyday path your versions go on. |
 | **Branch** | A separate path for trying an idea. Versions saved there don't touch main. |
+| **Kind (of branch)** | What a branch is for, written in front of its name with a "/": *idea/…*, *mix/…*, *edit/…*, or your own. |
 | **Switch** | Move your song to another branch. |
 | **Merge** | Bring the changes from one branch into another, usually into main. |
 | **Both changed the same setting** | During a merge, both branches set the same knob or fader to different values, so you pick one. |

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from .. import gojson
 from ..store.manifest import Manifest
 from ..store.store import sync_file, write_atomic
+from .branches import branch_file, branch_files, remove_branch_file
 from .merging import MergeConflict, MergeOptions
 from .repo import NothingToSnapshot, R3VError, now_rfc3339
 
@@ -44,17 +45,17 @@ class ParkingMixin:
     """The Repo's parking: unsaved changes kept aside on a switch, and brought back on return."""
     def _parked_path(self: Repo, branch: str, at: str) -> str:
         """The record of the changes parked at a branch (and version)."""
-        return os.path.join(self.dir, PARKED_DIR, _parked_file(branch, at))
+        return branch_file(os.path.join(self.dir, PARKED_DIR), _parked_file(branch, at))
 
     def parked_sets(self: Repo) -> list[dict]:
         """The parked sets, oldest first."""
         d = os.path.join(self.dir, PARKED_DIR)
         out = []
-        for name in os.listdir(d) if os.path.isdir(d) else []:
+        for name in branch_files(d) if os.path.isdir(d) else []:  # (a branch "idea/x": in a folder)
             if not name.endswith(".json"):
                 continue
             try:
-                with open(os.path.join(d, name), "rb") as f:
+                with open(branch_file(d, name), "rb") as f:
                     p = json.loads(f.read())
             except (OSError, ValueError):
                 continue
@@ -87,7 +88,7 @@ class ParkingMixin:
     def drop_parked(self: Repo, p: dict) -> None:
         """Removes the record of parked changes (their snapshot stays)."""
         try:
-            os.remove(self._parked_path(p["branch"], p.get("at", "")))
+            remove_branch_file(os.path.join(self.dir, PARKED_DIR), _parked_file(p["branch"], p.get("at", "")))
         except FileNotFoundError:
             pass
 
@@ -186,9 +187,11 @@ class ParkingMixin:
                 name, _, version = f.read().strip().rpartition(" ")
         except OSError:
             return
-        if name and version == self.head() and not self.unfinished_switch():
+        parts = name.split("/")
+        safe = name and "\\" not in name and not any(x in ("", ".", "..") for x in parts)  # (in parked/, never elsewhere)
+        if safe and version == self.head() and not self.unfinished_switch():
             try:
-                os.remove(os.path.join(self.dir, PARKED_DIR, name))
+                remove_branch_file(os.path.join(self.dir, PARKED_DIR), name)
             except FileNotFoundError:
                 pass
         os.remove(path)
@@ -324,4 +327,4 @@ class ParkingMixin:
 
 def _parked_file(branch: str, at: str) -> str:
     """The file name of a parked set's record: ``BRANCH.json`` or ``BRANCH@VERSION.json``."""
-    return f"{branch}.json" if not at else f"{branch}@{at}.json"
+    return f"{branch}.json" if not at else f"{branch}@{at}.json"  # (a branch "idea/x": in a folder "idea")

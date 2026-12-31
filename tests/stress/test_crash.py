@@ -27,6 +27,7 @@ ACTIONS = {
     "hide": ["hide", "HEAD~1"],
     "restore": ["restore", "HEAD", "notes.txt"],
     "bring": ["bring", "idea", "Song.als", "16"],  # (a track only the idea branch's set has)
+    "branch-kind": ["branch", "new", "mix/warmer"],  # (a branch with a kind: a file in a folder)
     "summaries": ["summaries"],
     "task": ["task", "add", "new bridge"],
     "task-move": ["task", "move", "3", "1"],
@@ -91,6 +92,10 @@ def _after(p, action):
         assert validate(s) == []
         must(p, *ACTIONS[action])
         assert "16" in LiveSet.load(os.path.join(p, "Song.als")).track_by_id()
+    elif action == "branch-kind":  # (there or not, never half; and it can go on)
+        if "mix/warmer" not in [b["name"] for b in must(p, "branch")["result"]["branches"]]:
+            must(p, *ACTIONS[action])
+        must(p, "switch", "mix/warmer")
     elif action == "task":  # (added once, or not at all; and the list is whole)
         texts = [t["text"] for t in must(p, "task")["result"]["tasks"]]
         assert texts in ([], ["new bridge"]), texts
