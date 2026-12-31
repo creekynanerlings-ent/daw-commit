@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 0.3.2 - 2026-12-31
+
+### For musicians
+- **Songs on an external drive now work:** on a drive formatted for both Mac and Windows (exFAT), a Mac adds hidden "._" files beside every file. DAW Commit tried to save them and read one as a Live Set, so saving a version failed ("Not a gzipped file"), and a song's history and details didn't show in the window. They're now left out, like `.DS_Store`, and saving and the history work.
+
+### Fixed
+- `._*` files are left out of versions (rules.core), are never read as sets (`is_set`), and are skipped wherever `.r3v`'s own folders are listed (branches, external sample copies, the settle check, the actions outbox). A branch head that isn't text is passed over.
+
+### Internal
+- Tests keep Live looking closed for the whole session (the crash stress tests failed with Live open on the Mac runner) and never ask GitHub for the latest release.
+
+### Compatibility
+- Reads and writes R3V 0.3.0 projects and versions (unchanged). R3V still keeps `._` files in its versions; DAW Commit reads those versions as before.
+
+### Privacy
+- Nothing new is sent anywhere.
+
+### Installing
+Download **DAW Commit 0.3.2.pkg** (Mac, Apple Silicon or Intel, macOS 11 or later) or **DAW Commit 0.3.2 Setup.exe** (Windows) below, quit Live, and run it. It replaces the version you have, and your versions stay as they are. The installers aren't signed yet:
+- Mac: if it "can't be opened", click Done, then go to System Settings > Privacy & Security and click **Open Anyway** next to DAW Commit.
+- Windows: if it says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+Then in Live, open Settings > Plug-Ins and click **Rescan**.
+
 ## 0.3.1 - 2026-12-30
 
 A security fix. If you open projects that other people send you, please update.
