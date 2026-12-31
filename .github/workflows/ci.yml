@@ -81,12 +81,15 @@ jobs:
         include: ${{ fromJSON(github.event.pull_request.head.repo.fork && '[{"name":"windows","runs-on":"windows-latest","browser":"chromium"}]' || '[{"name":"windows","runs-on":"windows-latest","browser":"chromium"},{"name":"macos","runs-on":["self-hosted","macOS","ARM64"],"browser":"webkit"}]') }}
     name: e2e (${{ matrix.name }}, ${{ matrix.browser }})
     runs-on: ${{ matrix.runs-on }}
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
     defaults:
       run:
         working-directory: ui
     steps:
+      # (set here: a job's env can't use the runner context)
+      - name: where the browsers go
+        shell: bash
+        working-directory: .
+        run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           submodules: true # (the demo song is made from upstream/r3v's sample set)
