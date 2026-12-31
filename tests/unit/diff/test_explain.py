@@ -169,3 +169,66 @@ def test_sample_change_by_size_when_live_kept_no_crc():
     assert sample_change(a, parse(ref("/a/Kick.wav", "100").encode())) is None
     assert sample_change(a, parse(ref("/a/Kick.wav", "120").encode())) == ("Kick.wav was edited", False)
     assert sample_change(a, parse(ref("/b/Kick.wav", "100").encode())) == ("Kick.wav moved, a -> b (same sound)", True)
+
+
+def test_a_sample_at_the_same_place_in_a_moved_project_is_no_change():
+    from dawcommit.als.xmltree import parse
+
+    def ref(path: str, rel: str) -> str:
+        return (f'<SampleRef><FileRef><RelativePathType Value="3" /><RelativePath Value="{rel}" />'
+                f'<Path Value="{path}" /><OriginalFileSize Value="100" /><OriginalCrc Value="7" /></FileRef>'
+                '<DefaultDuration Value="10" /></SampleRef>')
+
+    old = parse(ref("/Music/Song Project/Samples/Full/Beat.wav", "Samples/Full/Beat.wav").encode())
+    moved = parse(ref("/Drive/Song Project/Samples/Full/Beat.wav", "Samples/Full/Beat.wav").encode())
+    assert sample_change(old, moved) is None  # (Live finds it by its place in the project)
+    elsewhere = parse(ref("/Drive/Song Project/Samples/Other/Beat.wav", "Samples/Other/Beat.wav").encode())
+    assert sample_change(old, elsewhere) == ("Beat.wav moved, Samples/Full -> Samples/Other (same sound)", True)
+
+
+def _as_newer_live_saves_it(xml: str) -> str:
+    """xml as Live 12.4 saves a set from 12.3: an empty AutomationEnvelopesListWrapper
+    in each clip and in the groove pool, no NeedRefreeze notes, the Core
+    Library's files where it's installed on a Mac."""
+    wrap = '<AutomationEnvelopesListWrapper LomId="0" />'
+    xml = xml.replace("</AudioClip>", wrap + "</AudioClip>").replace("</MidiClip>", wrap + "</MidiClip>")
+    xml = xml.replace("</GroovePool>", wrap + "</GroovePool>")
+    xml = re.sub(r"\s*<NeedRefreeze Value=\"\w+\" />", "", xml)
+    xml = xml.replace("C:/ProgramData/Ableton/Live 12 Suite/Resources/Core Library/",
+                      "/Applications/Ableton Live 12 Suite.app/Contents/App-Resources/Core Library/")
+    return xml.replace('Creator="Ableton Live 12.3.1"', 'Creator="Ableton Live 12.4.17"')
+
+
+def test_what_a_newer_live_adds_as_it_saves_is_no_change():
+    a = raw("SampleAbletonProject_v2.als")
+    theirs, ours = lines(a, _as_newer_live_saves_it(a))
+    assert theirs  # (R3V sees changes: its lines stay as they are)
+    assert ours == [], ours
+
+
+def test_a_real_change_still_shows_after_a_newer_live_saves():
+    a = raw("SampleAbletonProject_v2.als")
+    b = _as_newer_live_saves_it(a).replace('<Tempo>', '<Tempo>', 1)
+    b = re.sub(r'(<Tempo>.*?<Manual Value=")[^"]+', r"\g<1>140", b, count=1, flags=re.S)
+    _, ours = lines(a, b)
+    assert any(l.startswith("~ tempo: ") and l.endswith("-> 140") for l in ours), ours
+    wrapped = b.replace('<AutomationEnvelopesListWrapper LomId="0" />',
+                        '<AutomationEnvelopesListWrapper LomId="0"><Envelope /></AutomationEnvelopesListWrapper>', 1)
+    _, ours = lines(a, wrapped)
+    assert any("clip " in l and "automation" in l.lower() or "Wrapper" in l for l in ours), ours  # (not empty: said)
+
+
+def test_settings_a_newer_live_adds_to_a_device_are_said_as_that():
+    a = raw("SampleAbletonProject_v2.als")
+    b = _as_newer_live_saves_it(a)
+    m = re.search(r"<Reverb Id=\"\d+\">", b)
+    assert m
+    b = b[: m.end()] + '<Brand_New_Knob><Manual Value="0" /></Brand_New_Knob>' + b[m.end():]
+    _, ours = lines(a, b)
+    assert '~ device Reverb: new settings from Live 12.4.17, at their defaults' in ours, ours
+    # The same knob, when it's there in both and turned: its value.
+    a2 = a[: re.search(r"<Reverb Id=\"\d+\">", a).end()] + '<Brand_New_Knob><Manual Value="0" /></Brand_New_Knob>' \
+        + a[re.search(r"<Reverb Id=\"\d+\">", a).end():]
+    b2 = b.replace('<Brand_New_Knob><Manual Value="0" />', '<Brand_New_Knob><Manual Value="0.5" />')
+    _, ours = lines(a2, b2)
+    assert any(l.startswith("~ device Reverb: values Brand new knob 0 -> 0.5") for l in ours), ours

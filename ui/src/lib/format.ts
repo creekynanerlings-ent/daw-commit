@@ -187,9 +187,12 @@ export function plainChange(line: string): string {
     return `Clip “${m[1]}” (${place(m[2])}): ${parts.join(', ')} changed`
   }
   if ((m = /^clip "(.*)" (\S+): (.*)$/.exec(s))) return `Clip “${m[1]}” (${place(m[2])}): ${m[3]}`
-  if ((m = /^(main track )?automation (.*)$/.exec(s))) {
-    const what = kind === 'add' ? 'added' : kind === 'del' ? 'removed' : 'changed'
-    return `${m[1] ? 'Main track: ' : ''}${m[1] ? 'automation' : 'Automation'} for ${m[2]} ${what}`
+  if ((m = /^(main track )?(?:([+~-]) )?automation (.*)$/.exec(s))) {
+    // (the main track's lines carry their own mark: "main track ~ automation Mixer: Tempo")
+    const k = m[2] === '+' ? 'add' : m[2] === '-' ? 'del' : m[2] === '~' ? 'mod' : kind
+    const what = k === 'add' ? 'added' : k === 'del' ? 'removed' : 'changed'
+    const target = m[3].replace(/^Mixer: /, '')
+    return `${m[1] ? 'Main track: ' : ''}${m[1] ? 'automation' : 'Automation'} for ${target.toLowerCase() === 'tempo' ? 'tempo' : target} ${what}`
   }
   if ((m = /^renamed: (.*)$/.exec(s))) return `Renamed ${quoted(m[1])}`
   if (/^group: /.test(s)) return 'Moved to another group'

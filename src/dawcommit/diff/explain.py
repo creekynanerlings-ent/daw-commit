@@ -26,11 +26,27 @@ import math
 import re
 
 from ..als.als import LiveSet, Track, device_label
+from ..als.fingerprint import fingerprint
 from ..als.xmltree import Node
-from .diff import SetDiff, TrackChange, leaves
+from .diff import GLOBAL_SECTIONS, SetDiff, TrackChange, leaves, section_elems
 
 # How many same-sound sample lines a track lists one by one; more are one line.
 MAX_SAME_SOUND_LINES = 3
+
+# Empty elements a newer Live adds all over an older set as it saves it
+# (Live 12: an AutomationEnvelopesListWrapper in each clip, the groove pool,
+# group tracks...). Bookkeeping, not a change: nothing is said about a part
+# of the set that differs only by them.
+BOOKKEEPING = frozenset({"AutomationEnvelopesListWrapper"})
+# Live's notes that a frozen track needs freezing again (Live 12 drops them).
+LIVE_NOTES = ("NeedRefreeze", "NeedArrangerRefreeze")
+
+
+def _same(x: Node | None, y: Node | None, *skip: str) -> bool:
+    """Whether two parts of a set differ by nothing but Live's bookkeeping
+    (and the subtrees named in skip)."""
+    return (fingerprint(x, *LIVE_NOTES, *skip, empty=BOOKKEEPING)
+            == fingerprint(y, *LIVE_NOTES, *skip, empty=BOOKKEEPING))
 
 _ARROW = " -> "
 
@@ -89,7 +105,11 @@ def _sample_of(sr: Node) -> dict[str, str]:
     else:
         parts = [p for p in re.split(r"[\\/]", path) if p]
         where = parts[-2] if len(parts) >= 2 else ""
-    return {"name": name, "path": path.replace("\\", "/"), "where": where, "crc": get("OriginalCrc"),
+    inside = rel.replace("\\", "/") if rel_type == "3" else ""  # its place in the project
+    lib = re.split(r"[\\/]Core Library[\\/]", path)
+    if len(lib) == 2:  # in Live's own library: its place there (wherever Live is installed)
+        inside = "Core Library/" + lib[1].replace("\\", "/")
+    return {"name": name, "path": path.replace("\\", "/"), "where": where, "inside": inside, "crc": get("OriginalCrc"),
             "size": get("OriginalFileSize"), "length": sr.val("DefaultDuration", "")}
 
 
@@ -112,8 +132,9 @@ def sample_change(a: Node, b: Node) -> tuple[str, bool] | None:
         if sa["name"] == sb["name"]:
             return f"{sb['name']} was edited", False
         return f"sample swapped, {sa['name']}{_ARROW}{sb['name']}", False
-    if sa["path"] == sb["path"]:
-        return None
+    if sa["path"] == sb["path"] or (sa["inside"] and sa["inside"] == sb["inside"]):
+        return None  # (or only the project's folder moved, or it's in Live's library on another computer:
+        # Live finds it by its place there)
     if sa["name"] != sb["name"]:
         return f"{sa['name']} renamed to {sb['name']} (same sound)", True
     if "/.r3v/" in sb["path"]:
@@ -192,7 +213,9 @@ def _live_device_lines(a: Node, b: Node, label: str) -> list[str]:
     for k in sorted(la.keys() | lb.keys()):
         if not k.endswith("/Manual@Value") or k.count("/") != 2 or "/SampleRef/" in k:
             continue  # (a parameter of this device itself, not of one inside it)
-        va, vb = la.get(k, ""), lb.get(k, "")
+        if k not in la:
+            continue  # (a setting a newer Live added, at its default: not a change anyone made)
+        va, vb = la[k], lb.get(k, "")
         if va == vb:
             continue
         p = k.split("/")[1]
@@ -233,7 +256,11 @@ def _plugin_lines(a: Node, b: Node, label: str) -> list[str]:
     return out
 
 
-def _device_lines(ta: Track, tb: Track, r3v: list[str]) -> list[str]:
+# Where a file (a sample, a preset) is on this computer: not what it is.
+_LOCATION = re.compile(r"/FileRef/(Path|RelativePath|RelativePathType|Type)@Value$")
+
+
+def _device_lines(ta: Track, tb: Track, r3v: list[str], live: str = "") -> list[str]:
     da, db = ta.devices(), tb.devices()
     na, nb = [device_label(d) for d in da], [device_label(d) for d in db]
     r3v_device = [d for d in r3v if d.startswith(("+ device ", "- device ", "~ device "))]
@@ -252,8 +279,14 @@ def _device_lines(ta: Track, tb: Track, r3v: list[str]) -> list[str]:
             out += mine
             continue
         la, lb = leaves(x), leaves(y)
-        if all("/SampleRef/" in k for k in la.keys() | lb.keys() if la.get(k) != lb.get(k)):
+        changed = [k for k in la.keys() | lb.keys() if la.get(k) != lb.get(k) and "/SampleRef/" not in k
+                   and not _LOCATION.search(k)]
+        if not changed:
             continue  # only Live's notes about its sample (a sample change has its own line)
+        if live and all(k not in la for k in changed):
+            # Saved by another Live, and nothing that was there changed: settings that Live added.
+            out.append(f"~ device {label}: new settings from Live {live}, at their defaults")
+            continue
         # Values this can't name (inside a rack's chains, say): as R3V says it.
         out += [d for d in r3v_device if d.startswith(f"~ device {label}:")]
     return out
@@ -262,7 +295,7 @@ def _device_lines(ta: Track, tb: Track, r3v: list[str]) -> list[str]:
 # --- a track, a set ---
 
 
-def _clip_lines(r3v: list[str], by_clip: dict[str, list[tuple[str, bool]]]) -> list[str]:
+def _clip_lines(r3v: list[str], by_clip: dict[str, list[tuple[str, bool]]], same: set[str]) -> list[str]:
     out = []
     done = set()
     for d in r3v:
@@ -271,7 +304,8 @@ def _clip_lines(r3v: list[str], by_clip: dict[str, list[tuple[str, bool]]]) -> l
             if d.startswith(("+ clip ", "- clip ")):
                 out.append(d)
             continue
-        key, parts = m.group(1), [p for p in m.group(2).split(", ") if p != "SampleRef"]
+        key = m.group(1)
+        parts = [] if key in same else [p for p in m.group(2).split(", ") if p != "SampleRef"]
         if parts:
             out.append(f"~ {key}: {', '.join(parts)} changed")
         for text, _same in by_clip.get(key, []):
@@ -297,14 +331,28 @@ def _fold_same_sound(lines: list[str]) -> list[str]:
     return rest + [f"~ {len(same)} samples moved{where} (same sound): {shown}"]
 
 
-def _track_lines(ta: Track, tb: Track, r3v: list[str]) -> list[str]:
+def _same_clips(ta: Track, tb: Track) -> set[str]:
+    """The clips (as R3V's lines name them) that differ by nothing but Live's
+    bookkeeping."""
+    ca = {_clip_key(c): c for c in ta.clips()}
+    out = set()
+    for c in tb.clips():
+        old = ca.get(_clip_key(c))
+        if old is not None and _same(old.elem, c.elem, "SampleRef"):
+            out.add(f'clip "{c.name}" {c.location}')
+    return out
+
+
+def _track_lines(ta: Track, tb: Track, r3v: list[str], live: str = "") -> list[str]:
     by_clip, device_samples = _sample_lines(ta, tb)
+    if not by_clip and not device_samples and _same(ta.elem, tb.elem, "SampleRef"):
+        return []  # (only Live's bookkeeping)
     keep = [d for d in r3v if not d.startswith(("+ device ", "- device ", "~ device ", "+ clip ", "- clip ",
                                                 "~ clip ", "devices:"))]
     keep = [d for d in keep if d != "~ other changes"]
-    lines = _device_lines(ta, tb, r3v)
+    lines = _device_lines(ta, tb, r3v, live)
     lines += [f"~ {text}" for text, _same in device_samples]
-    lines += _clip_lines(r3v, by_clip)
+    lines += _clip_lines(r3v, by_clip, _same_clips(ta, tb))
     lines += keep
     # What changes the sound first; then what only moved.
     lines = [l for l in lines if not l.endswith("(same sound)")] + [l for l in lines if l.endswith("(same sound)")]
@@ -328,22 +376,25 @@ def explain(a: LiveSet, b: LiveSet, d: SetDiff) -> SetDiff:
         (which R3V doesn't see) added.
     """
     out = copy.copy(d)
-    out.global_changes = list(d.global_changes)
+    quiet = {f"{sec.name} changed" for sec in GLOBAL_SECTIONS
+             if all(_same(x, y) for x, y in zip(section_elems(a, sec), section_elems(b, sec), strict=True))}
+    out.global_changes = [g for g in d.global_changes if g not in quiet]
     out.track_changes = []
     ta, tb = a.track_by_id(), b.track_by_id()
+    live = b.version() if a.version() != b.version() else ""  # (saved by another Live)
     seen = set()
     for tc in d.track_changes:
         seen.add(tc.track_id)
         if tc.status != "modified" or tc.track_id not in ta or tc.track_id not in tb:
             out.track_changes.append(tc)
             continue
-        lines = _track_lines(ta[tc.track_id], tb[tc.track_id], tc.details)
+        lines = _track_lines(ta[tc.track_id], tb[tc.track_id], tc.details, live)
         if lines:
             out.track_changes.append(TrackChange(tc.track_id, tc.name, tc.kind, tc.status, lines))
     for t in b.tracks():
         if t.id in seen or t.id not in ta:
             continue
-        lines = _track_lines(ta[t.id], t, [])
+        lines = _track_lines(ta[t.id], t, [], live)
         if lines:
             out.track_changes.append(TrackChange(t.id, t.name, t.kind, "modified", lines))
     return out
