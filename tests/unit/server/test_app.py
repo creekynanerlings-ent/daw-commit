@@ -56,6 +56,16 @@ class Client:
         except ValueError:
             return r.status, raw
 
+    def raw(self, method: str, url: str, **q):
+        """The status, bytes and headers (lower-cased) of an answer that isn't JSON."""
+        qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.request(method, url + ("?" + qs if qs else ""), headers={"Host": f"127.0.0.1:{self.port}", "X-DCM-Token": self.token})
+        r = c.getresponse()
+        out = r.status, r.read(), {k.lower(): v for k, v in r.getheaders()}
+        c.close()
+        return out
+
     def get(self, path, **q):
         qs = "&".join(f"{k}={quote(str(v))}" for k, v in q.items())
         return self.req("GET", path + ("?" + qs if qs else ""))
@@ -752,6 +762,22 @@ def test_a_versions_tracks_and_bringing_one_back(client, proj):
     status, r = client.post("/api/bring", {"project": proj, "ref": "HEAD", "set": "Song.als", "track": "nope"})
     assert status == 400 and "no track" in r["error"]["message"]
     assert client.get("/api/tracks", project=proj, ref="HEAD")[0] != 200  # (which set: asked)
+
+
+def test_a_versions_audio_for_the_window(client, proj):
+    from ..test_audio import aiff
+
+    os.makedirs(os.path.join(proj, "Bounces"))
+    with open(os.path.join(proj, "Bounces", "mix.aif"), "wb") as f:
+        f.write(aiff([1, -2, 300, -32768]))
+    cli("-C", proj, "commit", "-m", "Mix")
+    status, body, headers = client.raw("GET", "/api/audio", project=proj, ref="HEAD", file="Bounces/mix.aif")
+    assert status == 200 and headers["content-type"] == "audio/wav" and body[:4] == b"RIFF"  # (AIFF: as WAV)
+    bounce = "Samples/Processed/Bounce/Bounce 2-Analog [2026-09-28 195449]-2.wav"
+    status, body, _ = client.raw("GET", "/api/audio", project=proj, ref="HEAD", file=bounce)
+    assert status == 200 and body[:4] == b"RIFF"
+    assert client.get("/api/audio", project=proj, ref="HEAD", file="Song.als")[0] == 400  # (not audio)
+    assert client.get("/api/audio", project=proj, ref="HEAD", file="Bounces/none.wav")[0] == 404
 
 
 def test_history_starts_the_summaries_filling(client, proj):

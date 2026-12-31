@@ -672,6 +672,31 @@ def create_app(api: API) -> FastAPI:
         """dcm restore: files put back as they were in a version (dcm discard --undo brings them back)."""
         return _cli(_project(body.project), "restore", *_force(body.model_dump()), "--", body.ref, *body.paths)
 
+    @app.get("/api/audio")
+    def audio(project: str = "", ref: str = Query(min_length=1), file: str = Query(min_length=1)) -> Response:
+        """An audio file as it is in a version, for the window to play (AIFF turned into WAV)."""
+        from ..audio import MAX_BYTES, AudioError, aiff_to_wav, is_aiff, kind_of
+
+        kind = kind_of(file)
+        if not kind:
+            return _answer(400, _error("usage", f"{file} isn't an audio file"))
+        try:
+            r = Repo.open(_project(project))
+            id, _ = r.resolve_version_or_branch(ref)
+            f = r.load(id).file_map().get(file)
+            if f is None:
+                return _answer(404, _error("not_found", f"{file} isn't in that version"))
+            if f.size > MAX_BYTES:
+                return _answer(413, _error("too_big", f"{file} is too big to play here ({f.size >> 20} MB)"))
+            data = r.read_object(f.hash)
+            if is_aiff(data):
+                data, kind = aiff_to_wav(data), "audio/wav"
+        except AudioError as e:
+            return _answer(415, _error("cant_play", str(e)))
+        except R3VError as e:
+            return _answer(400, _error(e.code or "error", str(e)))
+        return Response(data, media_type=kind, headers={"Cache-Control": "no-store"})
+
     @app.get("/api/tracks")
     def tracks(project: str = "", ref: str = Query(min_length=1), set: str = Query(min_length=1)) -> Response:
         """dcm tracks: a set's tracks in a version, and which today's set still has."""

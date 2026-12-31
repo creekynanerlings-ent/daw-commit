@@ -45,38 +45,39 @@ This guide has four parts:
 11. [Go back to an old version, and come back](#go-back-to-an-old-version-and-come-back)
 12. [Bring back one file](#bring-back-one-file)
 13. [Bring back one track from an old version](#bring-back-one-track-from-an-old-version)
-14. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
-15. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
-16. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
-17. [Take back one version (undo)](#take-back-one-version-undo)
-18. [Try an idea on a branch](#try-an-idea-on-a-branch)
-19. [Keep the idea (merge)](#keep-the-idea-merge)
-20. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
-21. [Export your song's information](#export-your-songs-information)
-22. [Connect Notion](#connect-notion)
-23. [Use your own Notion template](#use-your-own-notion-template)
-24. [Switch between dark and light](#switch-between-dark-and-light)
-25. [Get help and report a problem](#get-help-and-report-a-problem)
-26. [Remove DAW Commit](#remove-daw-commit)
+14. [Listen to a version](#listen-to-a-version)
+15. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
+16. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
+17. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
+18. [Take back one version (undo)](#take-back-one-version-undo)
+19. [Try an idea on a branch](#try-an-idea-on-a-branch)
+20. [Keep the idea (merge)](#keep-the-idea-merge)
+21. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
+22. [Export your song's information](#export-your-songs-information)
+23. [Connect Notion](#connect-notion)
+24. [Use your own Notion template](#use-your-own-notion-template)
+25. [Switch between dark and light](#switch-between-dark-and-light)
+26. [Get help and report a problem](#get-help-and-report-a-problem)
+27. [Remove DAW Commit](#remove-daw-commit)
 
 **Part 3: Reference**
 
-27. [Words](#words)
-28. [The window](#the-window)
-29. [Settings](#settings)
-30. [Problems and messages](#problems-and-messages)
-31. [Limits](#limits)
-32. [Where things are kept](#where-things-are-kept)
+28. [Words](#words)
+29. [The window](#the-window)
+30. [Settings](#settings)
+31. [Problems and messages](#problems-and-messages)
+32. [Limits](#limits)
+33. [Where things are kept](#where-things-are-kept)
 
 **Part 4: How it works**
 
-33. [Versions, in studio terms](#versions-in-studio-terms)
-34. [Live's Save and a version](#lives-save-and-a-version)
-35. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
-36. [Branches and merges](#branches-and-merges)
-37. [Milestones and stages](#milestones-and-stages)
-38. [Privacy: what it sends where](#privacy-what-it-sends-where)
-39. [Good habits](#good-habits)
+34. [Versions, in studio terms](#versions-in-studio-terms)
+35. [Live's Save and a version](#lives-save-and-a-version)
+36. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
+37. [Branches and merges](#branches-and-merges)
+38. [Milestones and stages](#milestones-and-stages)
+39. [Privacy: what it sends where](#privacy-what-it-sends-where)
+40. [Good habits](#good-habits)
 
 ---
 
@@ -548,6 +549,42 @@ instead, and drag the track from that set in Live's browser.
 
 **You can now** take the best part of any version without giving up
 today's work.
+
+## Listen to a version
+
+Play a bounce or any audio file as it was in a version, right in the
+plugin window, without opening it in Live. With two open, compare them at
+the same point.
+
+Before you start, save your bounce or export inside the song's project
+folder (for example in a *Bounces* folder), and save a version, so it's
+kept with that version.
+
+1. In **History**, click the version.
+2. Under **What it changed**, click **▶ Listen** next to the audio file.
+
+   You should see the player, with **▶** (play), the position and the
+   waveform.
+
+   [Screenshot: the player in History, with A and B open and the waveform]
+
+3. To compare, click another version and click **▶ Listen** next to its
+   file. The first is now **A** and the second **B**. Click **A** or **B**
+   to switch: the other one plays from the same point.
+4. Click **×** to close the player.
+
+- The player plays in the window only, not through Live.
+- WAV, AIFF and MP3 play everywhere. FLAC and OGG may not play on an older
+  Mac.
+
+**If it says the file can't be played here**, open it in Live instead, or
+[back up the version](#back-up-a-version-as-a-live-set) and play it from
+there.
+
+**If it says the file is too big to play here**, the file is over 400 MB:
+open it in Live instead.
+
+**You can now** hear what changed between two versions in seconds.
 
 ## Mark milestones, add tags and write notes
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AudioPlayer from './AudioPlayer.svelte'
   import BackupDialog from './BackupDialog.svelte'
   import FileHistory from './FileHistory.svelte'
   import FileDetails from './FileDetails.svelte'
@@ -10,6 +11,7 @@
   import { branchColors, layout } from './graph'
   import { STATUS_WORD, ago, dateTime, details, formats, isMerge, short, title } from './format'
   import { AppState, app } from './state.svelte'
+  import { listening } from './listen.svelte'
   import type { Change, DiffFile, Version } from './types'
 
   const SEARCH_WAIT_MS = 300 // after typing stops
@@ -26,6 +28,7 @@
   let files = $state<(Change & Partial<DiffFile>)[] | null>(null)
   let fileOpen = $state('') // the file whose history shows
   let tracksOpen = $state('') // the set whose tracks show
+  const AUDIO = /\.(wav|wave|aif|aiff|aifc|mp3|flac|ogg|m4a)$/i
   let loadingDiff = $state(false)
   let undoing = $state<Version | null>(null)
   let backingUp = $state<Version | null>(null)
@@ -328,6 +331,7 @@
         {/if}
       </div>
       <VersionLabels version={current} part="tags" />
+      <AudioPlayer />
       <h3>What it changed</h3>
       {#if loadingDiff}
         <p class="muted">Reading…</p>
@@ -343,6 +347,11 @@
               {/if}
               <button class="ghost tiny" aria-expanded={fileOpen === f.path}
                 onclick={() => (fileOpen = fileOpen === f.path ? '' : f.path)}>History of this file</button>
+              {#if f.status !== 'deleted' && AUDIO.test(f.path)}
+                <button class="ghost tiny" disabled={listening.loading === `${selected?.id}:${f.path}`}
+                  onclick={() => selected && listening.add(selected.id, title(selected.message) || dateTime(selected.time), f.path, app.project)}
+                  title={listening.clips.length ? 'Listen to it here; with one already open, A/B compares them' : 'Listen to it here, without opening Live'}>▶ Listen</button>
+              {/if}
               {#if f.status !== 'deleted' && /\.als$/i.test(f.path)}
                 <button class="ghost tiny" aria-expanded={tracksOpen === f.path}
                   onclick={() => (tracksOpen = tracksOpen === f.path ? '' : f.path)}

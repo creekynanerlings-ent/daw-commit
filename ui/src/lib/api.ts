@@ -109,7 +109,25 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, params: Rec
   return body.result as T
 }
 
+/** A version's audio file, as a blob the window can play (AIFF comes as WAV). */
+async function audioBlob(project: string, ref: string, file: string, signal?: AbortSignal): Promise<Blob> {
+  const q = new URLSearchParams({ project, ref, file })
+  let res: Response
+  try {
+    res = await fetcher('/api/audio?' + q.toString(), { headers: { 'X-DCM-Token': token }, ...(signal ? { signal } : {}) })
+  } catch (e) {
+    if (signal?.aborted) throw e
+    throw new ApiError(0, { code: 'unreachable', message: 'Can’t reach DAW Commit’s engine.' })
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new ApiError(res.status, body?.error || {})
+  }
+  return res.blob()
+}
+
 export const api = {
+  audio: audioBlob,
   projects: () => call<{ projects: Project[] }>('GET', 'projects').then(r => r.projects),
   addProject: (path: string, init = false) =>
     call<{ projects: Project[] }>('POST', 'projects', { path, init }).then(r => r.projects),
