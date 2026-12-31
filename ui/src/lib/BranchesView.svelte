@@ -80,12 +80,12 @@
 
   {#each byKind as g (g.kind)}
     {#if g.kind}
-      <h3 class="kind">
+      <h2 class="kind">
         <button class="fold" aria-expanded={!folded[g.kind]} onclick={() => (folded = { ...folded, [g.kind]: !folded[g.kind] })}>
           <span aria-hidden="true">{folded[g.kind] ? '▸' : '▾'}</span> {g.label}
           <span class="faint small">{g.branches.length} branch{g.branches.length === 1 ? '' : 'es'}</span>
         </button>
-      </h3>
+      </h2>
     {/if}
     {#if !folded[g.kind]}
   <ul class="list" aria-label={g.kind ? g.label : 'Branches'}>
@@ -162,7 +162,7 @@
     margin: -4px 0 0;
   }
 
-  h3.kind {
+  h2.kind {
     margin: 6px 0 0;
     font-size: inherit;
   }

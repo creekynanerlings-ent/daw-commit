@@ -25,6 +25,8 @@ cd ui && npm install
 npm test                                  # vitest; one file: npx vitest run src/lib/help.svelte.test.ts
 npm run check                             # svelte-check
 npm run build                             # writes src/dawcommit/server/web: commit it with UI changes
+npm run e2e                               # Playwright: builds, then WebKit + Chromium (--project=webkit for one)
+npx playwright install webkit chromium    # once, for npm run e2e
 
 uv run python scripts/build_engine.py [--arch arm64|x86_64] [--check]   # frozen engine (PyInstaller)
 cmake -S plugin -B build/plugin -DCMAKE_BUILD_TYPE=Release && cmake --build build/plugin --config Release
@@ -114,6 +116,12 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
 - **Tests:**
   - An autouse fixture in `tests/conftest.py` makes Live look not running,
     so tests on a machine with Live open behave like CI.
+  - The browser tests (`ui/e2e`) run the built page against a real engine
+    started by `tests/e2e/serve.py`: a demo song in a scratch
+    `DCM_CONFIG_DIR`, and `DCM_FAKE_LIVE=closed` so Live looks closed. Each
+    test copies the song. Settings such as dark/light and the tab order are
+    the computer's, so a test that changes one puts it back. axe there checks
+    colour contrast too, which jsdom can't.
   - The fake Notion is `tests/unit/notion/fake.py`. It refuses what real
     Notion refuses, so keep it in step when a live test finds a difference.
   - Stress tests (`tests/stress`) cover crashes, power cuts, a full disk

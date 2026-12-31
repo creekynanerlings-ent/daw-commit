@@ -29,8 +29,11 @@ want every part of the plug-in's window to work for them. Our aim is
 - **Less motion** when your computer asks for reduced motion.
 - **The user guide's pictures** all have alt text that says what they show.
 - **Checked automatically:** an accessibility check (axe) runs in the tests
-  on every tab, the ⋯ menu, the dialogs, a version's tracks and the player. Colour contrast is checked in a
-  real browser on each screen, in dark and light.
+  on every tab, the ⋯ menu, the dialogs, a version's tracks and the player.
+  In real browsers (WebKit, which the Mac plug-in uses, and Chromium, which
+  Windows' uses) it also checks colour contrast on each of those screens,
+  in dark and in light, and that the smallest window, with text at 200%,
+  cuts nothing off sideways (`ui/e2e/a11y.spec.ts`, on every change).
 
 ## What isn't there yet
 
