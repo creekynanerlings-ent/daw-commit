@@ -85,7 +85,7 @@ def state(path: str) -> dict:
             open_tasks = r.open_tasks()
             if open_tasks:
                 out["todos"] = open_tasks
-        out["changes"] = len(r.status(read_only=True))
+        out["changes"] = r.quick_changes()  # (no file read: status could take minutes)
         return out
     except (R3VError, OSError, ValueError):
         return {}

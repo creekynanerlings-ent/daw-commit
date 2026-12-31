@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { ListKind, ListResult, Settings, TaskOp, Action, ActionsInfo, BackupJob, NotionInfo, NotionProfile, NotionSong, NotionSync, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, Live, MergePreview, MergeResult, Move, Project, ProjectCheck, Shown, Status, Tags, Task, UndoPreview, UndoResult, UpdateInfo, Version } from './types'
+import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -119,6 +119,7 @@ export const api = {
   openApp: (tab = '') => call('POST', 'open-app', { tab }),
 
   status: (project: string) => call<Status>('GET', 'status', { project }),
+  progress: (project: string) => call<Progress | null>('GET', 'progress', { project }),
   log: (project: string, opts: { n?: number; all?: boolean; branch?: string; tag?: string; search?: string;
     since?: string; until?: string; starred?: boolean } = {}) =>
     call<{ versions: Version[] }>('GET', 'log', { project, ...opts }).then(r => r.versions),

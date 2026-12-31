@@ -39,7 +39,7 @@ describe('Make this the latest', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Save as latest' }))
     expect(keep).toHaveBeenCalledWith('/Music/Song Project', 'Back to “first mix”')
     await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('ok', expect.stringMatching(/is the latest again/)))
-    expect(screen.queryByRole('textbox', { name: 'Describe the new version' })).toBeNull()
+    await vi.waitFor(() => expect(screen.queryByRole('textbox', { name: 'Describe the new version' })).toBeNull())
   })
 })
 

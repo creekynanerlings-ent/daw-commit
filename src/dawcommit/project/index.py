@@ -241,7 +241,7 @@ class Index:
         if self.entries.pop(rel, None) is not None:
             self.dirty = True
 
-    def cached(self, rel: str, size: int, mtime: int) -> tuple[str, int] | None:
+    def cached(self, rel: str, size: int, mtime: int, recent_ok: bool = False) -> tuple[str, int] | None:
         """The content hash (and object size) of a file whose size and time
         haven't changed since it was hashed.
 
@@ -249,6 +249,8 @@ class Index:
         written (or, for one recorded since, to now) to tell a later change
         by (racy_mtime): a change in that moment could leave the same time
         and size, so it's hashed again (as git does with "racy" files).
+        recent_ok trusts it anyway: for a quick count that's allowed to be
+        rough (the song list), never for saving or the Changes tab.
 
         Live Sets are left out of that: a set written for this computer
         (its samples relinked) is kept as the version's set, which hashing
@@ -258,6 +260,6 @@ class Index:
         e = self.entries.get(rel)
         if e is None or e.size != size or e.mtime != mtime:
             return None
-        if not rel.lower().endswith(".als") and racy_mtime(e.mtime, self.written):
+        if not recent_ok and not rel.lower().endswith(".als") and racy_mtime(e.mtime, self.written):
             return None
         return e.hash, e.object_size()

@@ -4,7 +4,7 @@
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
 import { ink } from './colors'
-import type { Appearance, BackupJob, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
+import type { Appearance, BackupJob, Progress, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -96,6 +96,8 @@ export class AppState {
   live = $state<Live>({ running: false })
   loading = $state(false)
   working = $state('') // what an action is doing ("" when idle)
+  progress = $state<Progress | null>(null) // how far reading the song's files has got, while it takes a while
+  private reads = 0 // the waits that follow progress (watchProgress)
   error = $state<ApiError | null>(null) // reaching the server, or the project
   reviving = $state(false) // the plugin is starting its engine again
   now = $state(new Date()) // (times like "5 min ago" are counted from this)
@@ -169,16 +171,33 @@ export class AppState {
     if (bridge.present) await this.followHandOff() // (how an action that reopened the set went)
   }
 
+  /** Waits for p, and meanwhile asks every second how far reading the
+   * song's files has got (saving the first version of a big song, or seeing
+   * its changes, can take minutes), so the window can say. */
+  private async watchProgress<T>(p: Promise<T>): Promise<T> {
+    const project = this.project
+    this.reads++
+    const timer = setInterval(() => {
+      api.progress(project).then(r => { if (project === this.project) this.progress = r }, () => {})
+    }, 1000)
+    try {
+      return await p
+    } finally {
+      clearInterval(timer)
+      if (--this.reads === 0) this.progress = null
+    }
+  }
+
   /** Reads the project again: status, history, branches, Live. */
   async refresh(): Promise<void> {
     if (!this.project) return
     const p = this.project
     this.loading = true
     try {
-      const [status, versions, all, branches, live, tasks] = await Promise.all([
+      const [status, versions, all, branches, live, tasks] = await this.watchProgress(Promise.all([
         api.status(p), api.log(p, { n: 200 }), api.log(p, { n: 300, all: true }).catch(() => [] as Version[]),
         api.branches(p), api.live(p).catch(() => ({ running: false })), api.tasks(p).catch(() => [] as Task[]),
-      ])
+      ]))
       if (p !== this.project) return // (another was opened meanwhile)
       this.status = status
       this.versions = versions
@@ -332,7 +351,7 @@ export class AppState {
   async act<T>(what: string, fn: () => Promise<T>, done?: (r: T) => string, handover?: Handover): Promise<T | undefined> {
     this.working = what
     try {
-      const r = await fn()
+      const r = await this.watchProgress(fn())
       if (done) this.toast('ok', done(r))
       return r
     } catch (e) {

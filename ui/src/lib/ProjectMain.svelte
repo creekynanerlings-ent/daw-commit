@@ -6,6 +6,7 @@
   // alone. Everything that isn't the work itself (Project check, Export,
   // Notion, Refresh, Appearance) is in the header's ⋯ menu.
   import BackupProgress from './BackupProgress.svelte'
+  import { bytes } from './format'
   import BranchesView from './BranchesView.svelte'
   import ChangesView from './ChangesView.svelte'
   import HistoryView from './HistoryView.svelte'
@@ -33,6 +34,10 @@
   const askedTab = new URLSearchParams(location.search).get('tab') as Tab | null
   let changes = $derived(app.status?.changes.length ?? 0)
   let openTasks = $derived(app.tasks.filter(t => !t.done).length)
+  // Reading a big song's files can take minutes: after a couple of seconds,
+  // how far it's got ("1.2 GB of 2.4 GB read").
+  let reading = $derived(app.progress && app.progress.total > 0 && app.progress.seconds >= 2
+    ? `${bytes(app.progress.done)} of ${bytes(app.progress.total)} read` : null)
   let checking = $state(false)
   let exporting = $state(false)
   let about = $state(false)
@@ -119,8 +124,9 @@
           title={notionTrouble ? 'Notion needs a look' : 'Linked to Notion'}>
           <span class="dot" aria-hidden="true"></span>Notion{notionTrouble ? ': needs a look' : ''}</button>
       {/if}
-      {#if app.loading}<span>reading…</span>{/if}
-      {#if app.working && !app.asking}<span class="working"><span class="spin" aria-hidden="true"></span>{app.working}…</span>{/if}
+      {#if app.loading && !app.working}<span>{reading ?? 'reading…'}</span>{/if}
+      {#if app.working && !app.asking}<span class="working"><span class="spin" aria-hidden="true"></span>{app.working}…{#if reading}
+        <span class="reading">{reading}</span>{/if}</span>{/if}
     </div>
   </div>
   <Menu label="More" items={menu} />
@@ -269,6 +275,11 @@
     align-items: center;
     gap: 6px;
     color: var(--accent-text);
+  }
+
+  .reading {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .spin {

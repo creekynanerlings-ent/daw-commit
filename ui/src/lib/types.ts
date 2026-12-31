@@ -167,6 +167,15 @@ export interface Parked {
   merged?: boolean
 }
 
+/** How far reading a song's files has got (GET /api/progress). */
+export interface Progress {
+  done: number // bytes read so far
+  total: number // bytes to read
+  files_done: number
+  files: number
+  seconds: number // since it began
+}
+
 export interface Status {
   project: string
   branch: string

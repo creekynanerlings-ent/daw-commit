@@ -30,7 +30,7 @@ import os
 import re
 import secrets
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -42,6 +42,7 @@ from ..store.manifest import FileEntry, Manifest, short
 from ..store.store import Store, copy_atomic, hash_file, write_atomic
 from ..store.store import remove as store_remove
 from ..store.tree import build_trees, flatten, parse_tree
+from . import progress
 from .index import Entry, Index
 from .rules import FILE_NAME as RULES_FILE
 from .rules import Profile, ProfileError, looks_like_project
@@ -971,28 +972,40 @@ class _Base:
             abs = self.abs(files[i].rel)
             st = os.stat(abs)  # the time before hashing: changed meanwhile, hashed again next time
             h, n = hash_file(abs)
+            progress.add(self.root, files[i].size)
             return st, h, n
 
         if todo:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=min(HASH_WORKERS, len(todo))) as pool:
-                futures = {pool.submit(work, i): i for i in todo}
-                for fut, i in futures.items():
-                    try:
-                        st, h, n = fut.result()
-                    except FileNotFoundError:
-                        continue  # removed meanwhile
-                    except PermissionError as e:
-                        if _in_use(e):
-                            self.in_use.append(files[i].rel)
-                            continue
-                        raise
-                    out[i] = FileEntry(files[i].rel, h, n)
-                    ix.entries[files[i].rel] = Entry(st.st_size, st.st_mtime_ns, h, 0)
-                    ix.dirty = True
+            # (the page shows how far it's got: progress.get)
+            progress.start(self.root, sum(files[i].size for i in todo), len(todo))
+            try:
+                self._hash_todo(ix, files, todo, work, out)
+            finally:
+                progress.finish(self.root)
         result = [f for f in out if f is not None]
         if self.in_use:
             result = self._without_in_use(result)
         return result
+
+    def _hash_todo(self, ix: Index, files: list[Scanned], todo: list[int],
+                   work: Callable[[int], tuple[os.stat_result, str, int]], out: list[FileEntry | None]) -> None:
+        """Hashes the files hash_scanned couldn't take from the index, a few
+        at a time, noting each in out and in the index."""
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(HASH_WORKERS, len(todo))) as pool:
+            futures = {pool.submit(work, i): i for i in todo}
+            for fut, i in futures.items():
+                try:
+                    st, h, n = fut.result()
+                except FileNotFoundError:
+                    continue  # removed meanwhile
+                except PermissionError as e:
+                    if _in_use(e):
+                        self.in_use.append(files[i].rel)
+                        continue
+                    raise
+                out[i] = FileEntry(files[i].rel, h, n)
+                ix.entries[files[i].rel] = Entry(st.st_size, st.st_mtime_ns, h, 0)
+                ix.dirty = True
 
     def _without_in_use(self, files: list[FileEntry]) -> list[FileEntry]:
         """The files in use as they are in the version you are on; left out

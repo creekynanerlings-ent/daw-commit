@@ -542,3 +542,32 @@ def test_this_drive_folds_names(tmp_path):
 
     assert isinstance(folds_names(str(tmp_path)), bool)
     assert not [n for n in os.listdir(tmp_path) if n.startswith(".r3v-case-")]  # (the probe is gone)
+
+
+def test_quick_changes_reads_no_file(new_project, monkeypatch):
+    """The song list's count of changes comes from sizes and times: no file
+    is read, so a big song in a synced folder lists at once."""
+    import dawcommit.project.repo as repomod
+
+    root = new_project()
+    r = Repo.init(root)
+    files = len(r.scan())
+    read = []
+    real = repomod.hash_file
+    monkeypatch.setattr(repomod, "hash_file", lambda p: read.append(p) or real(p))
+    assert r.quick_changes() == files and read == []  # (no version yet: every file is new)
+    monkeypatch.setattr(repomod, "hash_file", real)
+    snap(r, "first")
+    old = os.stat(os.path.join(root, "Song.als")).st_mtime_ns - 10_000_000_000
+    for d, _, fs in os.walk(root):
+        if ".r3v" not in d:
+            for f in fs:
+                os.utime(os.path.join(d, f), ns=(old, old))  # (older than the index's time window)
+    Repo.open(root).status()  # (the index notes the new times)
+    monkeypatch.setattr(repomod, "hash_file", lambda p: read.append(p) or real(p))
+    r = Repo.open(root)
+    assert r.quick_changes() == 0
+    write(root, "notes.txt", "new")
+    assert r.quick_changes() == 1
+    os.remove(os.path.join(root, "Song.als"))
+    assert r.quick_changes() == 2 and read == []

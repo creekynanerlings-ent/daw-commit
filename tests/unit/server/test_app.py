@@ -785,3 +785,60 @@ def test_the_page_comes_with_its_appearance(client, monkeypatch, tmp_path):
     client.req("PUT", "/api/settings", {"appearance": "light"})
     status, body = client.req("GET", "/")
     assert 'data-theme="light"' in str(body)
+
+
+def test_hello_answers_while_every_worker_is_busy(client, proj, monkeypatch):
+    """A big song's files can keep every worker thread reading for minutes:
+    hello runs on the event loop, so the engine still proves it's alive
+    (and a new engine doesn't take it for stuck)."""
+    import time as _time
+
+    from dawcommit.server import enginefile
+
+    gate = threading.Event()
+    real = appmod.run_cli
+
+    def slow(args):
+        gate.wait(20)
+        return real(args)
+
+    monkeypatch.setattr(appmod, "run_cli", slow)
+    busy = [threading.Thread(target=client.get, args=("/api/status",), kwargs={"project": proj}, daemon=True)
+            for _ in range(60)]  # (more than the thread pool's 40)
+    for t in busy:
+        t.start()
+    try:
+        _time.sleep(0.5)
+        nonce = "0123456789abcdef0123456789abcdef"
+        began = _time.monotonic()
+        status, r = client.req("GET", f"/api/hello?nonce={nonce}", headers={"X-DCM-Token": ""})
+        assert status == 200 and r["result"]["proof"] == enginefile.proof(TOKEN, nonce)
+        assert _time.monotonic() - began < 3
+    finally:
+        gate.set()
+        for t in busy:
+            t.join(30)
+
+
+def test_progress_while_reading_a_songs_files(client, proj, monkeypatch):
+    """While a version is being saved, how far reading the files has got."""
+    from dawcommit.project import progress
+    from dawcommit.store import store as storemod
+
+    assert client.get("/api/progress", project=proj) == (200, {"ok": True, "result": None})
+    write(proj, "Samples/big.wav", "RIFF" + "x" * 5000)
+    write(proj, "Samples/other.wav", "RIFF" + "y" * 3000)
+    seen = []
+    real = storemod.hash_file
+
+    def watched(path):
+        seen.append(progress.get(proj))
+        return real(path)
+
+    import dawcommit.project.repo as repomod
+    monkeypatch.setattr(repomod, "hash_file", watched)
+    assert client.post("/api/commit", {"project": proj, "message": "samples"})[0] == 200
+    got = [s for s in seen if s]
+    assert got and got[0]["total"] >= 8008 and got[0]["files"] >= 2
+    assert progress.get(proj) is None  # (over)
+    assert client.get("/api/progress", project=proj)[1]["result"] is None

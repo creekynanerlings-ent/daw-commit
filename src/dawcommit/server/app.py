@@ -283,8 +283,10 @@ def _validation_message(errors: list[dict]) -> str:
 # --- the app ---
 
 
-def engine(request: Request) -> API:
-    """The engine's state, for a route (a FastAPI dependency)."""
+async def engine(request: Request) -> API:
+    """The engine's state, for a route (a FastAPI dependency). Async, so it
+    takes no worker thread (FastAPI runs a plain function in one): hello
+    needs none."""
     return request.app.state.api
 
 
@@ -369,10 +371,14 @@ def create_app(api: API) -> FastAPI:
     # --- the engine, the list of projects, Live ---
 
     @app.get("/api/hello")
-    def hello(api: Engine, nonce: str = "") -> Response:
+    async def hello(api: Engine, nonce: str = "") -> Response:
         """Proves this is the engine engine.json names, without the caller
         sending the token (enginefile.proof). The only route that needs no
-        token. nonce: 16 to 128 lowercase hex digits."""
+        token. nonce: 16 to 128 lowercase hex digits.
+
+        It runs on the event loop, not a worker thread, so it answers even
+        when every thread is busy reading a big song's files: a new engine
+        takes an old one that doesn't answer for stuck (runner.serve)."""
         if not 16 <= len(nonce) <= 128 or any(c not in "0123456789abcdef" for c in nonce):
             return _answer(400, _error("usage", "nonce: 16 to 128 lowercase hex digits"))
         return _ok({"proof": enginefile.proof(api.token, nonce), "version": __version__})
@@ -531,6 +537,15 @@ def create_app(api: API) -> FastAPI:
     def status(project: str = "") -> Response:
         """dcm status: what changed since the last version."""
         return _cli(_project(project), "status")
+
+    @app.get("/api/progress")
+    def progress_(project: str = "") -> Response:
+        """How far reading a project's files has got (saving a first version,
+        or seeing the changes of a big song): bytes and files read and in
+        all, or null when nothing is being read."""
+        from ..project import progress
+
+        return _ok(progress.get(_project(project)))
 
     @app.get("/api/log")
     def log_(project: str = "", n: int | None = None, all: bool = False, branch: str = "", tag: str = "",

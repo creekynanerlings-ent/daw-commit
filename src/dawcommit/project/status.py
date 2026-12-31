@@ -38,6 +38,31 @@ class StatusMixin:
             ix.save()
         return self.compare(files)[0]
 
+    def quick_changes(self: Repo) -> int:
+        """About how many files changed since the version the project is on,
+        from their sizes and times alone: no file is read, so it's quick
+        for a big song in a synced folder too (the list of songs).
+
+        A file the index can't vouch for counts as changed (it may not be),
+        and a moved file counts twice (gone, and added).
+
+        Returns:
+            The count.
+        """
+        ix = self.load_index()
+        head = self.load(self.head()).file_map() if self.head() else {}
+        n, seen = 0, set()
+        for f in self.scan():
+            seen.add(f.rel)
+            old = head.get(f.rel)
+            if old is None:
+                n += 1
+                continue
+            c = ix.cached(f.rel, f.size, f.mtime, recent_ok=True)  # (a file just saved isn't a change)
+            if c is None or c[0] != old.hash:
+                n += 1
+        return n + sum(1 for p in head if p not in seen)
+
     def compare(self: Repo, files: list[FileEntry]) -> tuple[list[Change], dict[str, FileEntry]]:
         """Compares working files with the version the project is on.
 

@@ -127,3 +127,78 @@ def page_url(port: int, token: str, query: str = "") -> str:
         The URL.
     """
     return f"http://127.0.0.1:{port}/" + (f"?{query}" if query else "") + f"#t={token}"
+
+
+def answers(card: dict, tries: int = 3, timeout: float = 5.0) -> bool:
+    """Whether the engine a card names answers its hello and proves it has
+    the card's token, within tries of timeout seconds each.
+
+    Args:
+        card: The engine's card (read).
+        tries: How many times to ask.
+        timeout: Seconds to wait for each answer.
+    """
+    import secrets
+    import urllib.request
+
+    nonce = secrets.token_hex(16)
+    for _ in range(tries):
+        try:
+            url = f"http://127.0.0.1:{int(card['port'])}/api/hello?nonce={nonce}"
+            with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310 (127.0.0.1 only)
+                got = json.loads(r.read())["result"]["proof"]
+            return isinstance(got, str) and same(got, proof(card["token"], nonce))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return False
+
+
+def stuck_engine(card: dict) -> int | None:
+    """The process id of the engine a card names, when that process is an
+    engine started before the card was written: not some other program that
+    got its number since. None otherwise (gone, or not sure).
+
+    Args:
+        card: The engine's card (read).
+    """
+    import psutil
+
+    pid = card.get("pid")
+    if not isinstance(pid, int) or pid <= 0 or pid == os.getpid():
+        return None
+    try:
+        written = os.stat(path()).st_mtime
+        p = psutil.Process(pid)
+        started = p.create_time()
+        args = p.cmdline()
+    except (OSError, psutil.Error):
+        return None
+    if started > written + 1 or "serve" not in args:
+        return None
+    return pid
+
+
+def stop_stuck(pid: int, wait: float = 5.0) -> bool:
+    """Stops an engine that doesn't answer: asks it to stop, then makes it.
+
+    Its writes are safe to stop part-way (tests/stress): a version half
+    saved or a switch half done is put right next time.
+
+    Returns:
+        Whether it has stopped.
+    """
+    import psutil
+
+    try:
+        p = psutil.Process(pid)
+        p.terminate()
+        try:
+            p.wait(wait)
+        except psutil.TimeoutExpired:
+            p.kill()
+            p.wait(wait)
+    except psutil.NoSuchProcess:
+        return True
+    except (OSError, psutil.Error):
+        return False
+    return True
