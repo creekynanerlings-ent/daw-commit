@@ -14,12 +14,15 @@
   import Menu, { type MenuItem } from './Menu.svelte'
   import OlderVersionNotice from './OlderVersionNotice.svelte'
   import AboutDialog from './AboutDialog.svelte'
+  import BisectBar from './BisectBar.svelte'
+  import BisectDialog from './BisectDialog.svelte'
   import ExportDialog from './ExportDialog.svelte'
   import ListsDialog from './ListsDialog.svelte'
   import NotionDialog from './NotionDialog.svelte'
   import ProjectCheck from './ProjectCheck.svelte'
   import TaskList from './TaskList.svelte'
   import { app, TAB_ORDER } from './state.svelte'
+  import { bisecting } from './bisect.svelte'
   import { bridge } from './bridge'
   import { api } from './api'
   import { onArrows } from './arrows'
@@ -80,6 +83,8 @@
     ? `${bytes(app.progress.done)} of ${bytes(app.progress.total)} read` : null)
   let checking = $state(false)
   let exporting = $state(false)
+  let bisectAsk = $state(false)
+  let bisectingNow = $derived(bisecting.active)
   let about = $state(false)
   let notioning = $state(false)
   let listing = $state<'' | 'milestones' | 'stages'>('')
@@ -134,6 +139,8 @@
   let menu = $derived<MenuItem[]>([
     ...(onchange ? [{ label: 'Change project…', run: onchange }] : []),
     { label: 'Project check', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
+    ...(app.versions.length > 2 ? [{ label: 'Find when it broke…', run: () => (bisectAsk = true),
+      hint: 'Something sounds wrong now that was right before: find the version that changed it' }] : []),
     { label: 'Export…', run: () => (exporting = true), hint: 'Save the song’s versions, notes and tasks as a file, for a spreadsheet or another app' },
     { label: !linked ? 'Notion…' : notionTrouble ? 'Notion: needs a look' : 'Notion ✓', run: () => (notioning = true),
       hint: 'Link this song to its page in Notion (optional)' },
@@ -198,7 +205,8 @@
   <div class="banner info">A switch that stopped half-way was put back: your files are as they were before it.</div>
 {/if}
 
-{#if app.status?.on_older_version}
+<BisectBar />
+{#if app.status?.on_older_version && !bisectingNow}
   <div class="older-slot"><OlderVersionNotice /></div>
 {/if}
 
@@ -246,6 +254,9 @@
 {/if}
 {#if exporting}
   <ExportDialog onclose={() => (exporting = false)} />
+{/if}
+{#if bisectAsk}
+  <BisectDialog onclose={() => (bisectAsk = false)} />
 {/if}
 {#if listing}
   <ListsDialog kind={listing} onclose={() => (listing = '')} />

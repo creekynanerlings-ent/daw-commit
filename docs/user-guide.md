@@ -47,38 +47,39 @@ This guide has four parts:
 13. [Bring back one track from an old version](#bring-back-one-track-from-an-old-version)
 14. [Listen to a version](#listen-to-a-version)
 15. [See when a track last changed](#see-when-a-track-last-changed)
-16. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
-17. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
-18. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
-19. [Take back one version (undo)](#take-back-one-version-undo)
-20. [Try an idea on a branch](#try-an-idea-on-a-branch)
-21. [Keep the idea (merge)](#keep-the-idea-merge)
-22. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
-23. [Export your song's information](#export-your-songs-information)
-24. [Connect Notion](#connect-notion)
-25. [Use your own Notion template](#use-your-own-notion-template)
-26. [Switch between dark and light](#switch-between-dark-and-light)
-27. [Get help and report a problem](#get-help-and-report-a-problem)
-28. [Remove DAW Commit](#remove-daw-commit)
+16. [Find the version that broke it](#find-the-version-that-broke-it)
+17. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
+18. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
+19. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
+20. [Take back one version (undo)](#take-back-one-version-undo)
+21. [Try an idea on a branch](#try-an-idea-on-a-branch)
+22. [Keep the idea (merge)](#keep-the-idea-merge)
+23. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
+24. [Export your song's information](#export-your-songs-information)
+25. [Connect Notion](#connect-notion)
+26. [Use your own Notion template](#use-your-own-notion-template)
+27. [Switch between dark and light](#switch-between-dark-and-light)
+28. [Get help and report a problem](#get-help-and-report-a-problem)
+29. [Remove DAW Commit](#remove-daw-commit)
 
 **Part 3: Reference**
 
-29. [Words](#words)
-30. [The window](#the-window)
-31. [Settings](#settings)
-32. [Problems and messages](#problems-and-messages)
-33. [Limits](#limits)
-34. [Where things are kept](#where-things-are-kept)
+30. [Words](#words)
+31. [The window](#the-window)
+32. [Settings](#settings)
+33. [Problems and messages](#problems-and-messages)
+34. [Limits](#limits)
+35. [Where things are kept](#where-things-are-kept)
 
 **Part 4: How it works**
 
-35. [Versions, in studio terms](#versions-in-studio-terms)
-36. [Live's Save and a version](#lives-save-and-a-version)
-37. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
-38. [Branches and merges](#branches-and-merges)
-39. [Milestones and stages](#milestones-and-stages)
-40. [Privacy: what it sends where](#privacy-what-it-sends-where)
-41. [Good habits](#good-habits)
+36. [Versions, in studio terms](#versions-in-studio-terms)
+37. [Live's Save and a version](#lives-save-and-a-version)
+38. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
+39. [Branches and merges](#branches-and-merges)
+40. [Milestones and stages](#milestones-and-stages)
+41. [Privacy: what it sends where](#privacy-what-it-sends-where)
+42. [Good habits](#good-habits)
 
 ---
 
@@ -612,6 +613,44 @@ started to sound muddy, and who saved it.
 [bring the track back](#bring-back-one-track-from-an-old-version) from
 before it if you like.
 
+## Find the version that broke it
+
+Something sounds wrong now that sounded right before, like a click, a
+muddy mix or a part that's gone, and you don't know which version did it.
+DAW Commit goes to versions in between and asks you about each one, halving
+what's left each time. Ten versions take about four checks.
+
+Before you start, save any changes as a version, or park them. Each check
+goes to a version, so if the song is open in Live, Live closes and reopens
+it, as when you go to a version.
+
+1. Click **⋯**, then **Find when it broke…**.
+2. Under **Where it sounded right**, pick a version where it was fine.
+   **Where it's wrong** starts as the latest: leave it, or pick another.
+3. Click **Start**.
+
+   You should see "Checking *a version*: play the song in Live. Is it fine
+   here?" at the top of the window.
+
+   [Screenshot: the Find when it broke bar, asking about a version]
+
+4. Play the song in Live (or [listen to its bounce](#listen-to-a-version)),
+   then click **It's fine here** or **It's wrong here**. If you can't tell
+   on this one, click **Can't tell (skip)**.
+5. Repeat until you see **It broke in** a version.
+6. Click **See what it changed** to look at that version in History, or
+   **Back to latest** to go back to your song as it is.
+
+**If you want to stop part-way**, click **Stop**. You're back on the
+latest version, and nothing is changed.
+
+**If it says it broke in a version or one you skipped**, any of them could
+be the one: look at what each changed.
+
+**You can now** go to the version that broke it, see what it changed, and
+[bring back the track](#bring-back-one-track-from-an-old-version) from the
+version before.
+
 ## Mark milestones, add tags and write notes
 
 Mark the versions that matter, like the demo you sent out or the master, so
@@ -1144,6 +1183,8 @@ to Changes, Tasks, Branches, History.
 - **Project check**: the songs in the project, the Live that saved them,
   their plugins, and where the samples are. See
   [Check the project](#check-the-project-plugins-samples-which-live).
+- **Find when it broke…** (with three or more versions): see
+  [Find the version that broke it](#find-the-version-that-broke-it).
 - **Export…**: see [Export your song's information](#export-your-songs-information).
 - **Notion…**: see [Connect Notion](#connect-notion).
 - **Milestones…** and **Stages…**: see

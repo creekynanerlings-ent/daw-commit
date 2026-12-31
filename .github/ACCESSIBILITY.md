@@ -18,6 +18,9 @@ want every part of the plug-in's window to work for them. Our aim is
 - **Messages are read out.** A screen reader announces what a step did
   ("Saved"), and errors are announced at once. Errors stay on screen until
   you close them, so you have time to read them.
+- **Listening works without the mouse.** The player's play button, its
+  position slider (which says "1:05 of 3:20") and A / B are ordinary
+  controls, and Find when it broke says each step's question out loud.
 - **Text follows your computer's text size,** and the window rearranges
   itself when it's small or the text is large.
 - **Colours are easy to read.** Text and controls meet WCAG AA contrast in
@@ -26,7 +29,7 @@ want every part of the plug-in's window to work for them. Our aim is
 - **Less motion** when your computer asks for reduced motion.
 - **The user guide's pictures** all have alt text that says what they show.
 - **Checked automatically:** an accessibility check (axe) runs in the tests
-  on every tab, the ⋯ menu and the dialogs. Colour contrast is checked in a
+  on every tab, the ⋯ menu, the dialogs, a version's tracks and the player. Colour contrast is checked in a
   real browser on each screen, in dark and light.
 
 ## What isn't there yet
@@ -36,6 +39,8 @@ We'd rather tell you than have you find out:
 - **No one who uses a screen reader every day has tested it yet,** with
   VoiceOver on a Mac or NVDA on Windows. The checks above catch a lot, but
   not everything.
+- **The player's waveform is only a picture.** A screen reader hears the
+  position and the time, but not where the loud parts are.
 - **Windows' high-contrast themes** aren't handled: the window keeps its
   own colours.
 - **The first "Starting…" page** the plug-in shows, before the window
