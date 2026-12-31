@@ -702,6 +702,11 @@ def create_app(api: API) -> FastAPI:
         """dcm tracks: a set's tracks in a version, and which today's set still has."""
         return _cli(_project(project), "tracks", "--", ref, set)
 
+    @app.get("/api/blame")
+    def blame(project: str = "", ref: str = Query(min_length=1), set: str = Query(min_length=1)) -> Response:
+        """dcm blame: the version that last changed each track of a set, on the way to a version."""
+        return _cli(_project(project), "blame", "--", ref, set)
+
     @app.post("/api/bring")
     def bring(body: m.Bring) -> Response:
         """dcm bring: one track put back as it was in a version (dcm discard --undo takes it back)."""

@@ -46,38 +46,39 @@ This guide has four parts:
 12. [Bring back one file](#bring-back-one-file)
 13. [Bring back one track from an old version](#bring-back-one-track-from-an-old-version)
 14. [Listen to a version](#listen-to-a-version)
-15. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
-16. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
-17. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
-18. [Take back one version (undo)](#take-back-one-version-undo)
-19. [Try an idea on a branch](#try-an-idea-on-a-branch)
-20. [Keep the idea (merge)](#keep-the-idea-merge)
-21. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
-22. [Export your song's information](#export-your-songs-information)
-23. [Connect Notion](#connect-notion)
-24. [Use your own Notion template](#use-your-own-notion-template)
-25. [Switch between dark and light](#switch-between-dark-and-light)
-26. [Get help and report a problem](#get-help-and-report-a-problem)
-27. [Remove DAW Commit](#remove-daw-commit)
+15. [See when a track last changed](#see-when-a-track-last-changed)
+16. [Mark milestones, add tags and write notes](#mark-milestones-add-tags-and-write-notes)
+17. [Make your own milestones and stages](#make-your-own-milestones-and-stages)
+18. [Back up a version as a Live Set](#back-up-a-version-as-a-live-set)
+19. [Take back one version (undo)](#take-back-one-version-undo)
+20. [Try an idea on a branch](#try-an-idea-on-a-branch)
+21. [Keep the idea (merge)](#keep-the-idea-merge)
+22. [Answer Live when it closes your song](#answer-live-when-it-closes-your-song)
+23. [Export your song's information](#export-your-songs-information)
+24. [Connect Notion](#connect-notion)
+25. [Use your own Notion template](#use-your-own-notion-template)
+26. [Switch between dark and light](#switch-between-dark-and-light)
+27. [Get help and report a problem](#get-help-and-report-a-problem)
+28. [Remove DAW Commit](#remove-daw-commit)
 
 **Part 3: Reference**
 
-28. [Words](#words)
-29. [The window](#the-window)
-30. [Settings](#settings)
-31. [Problems and messages](#problems-and-messages)
-32. [Limits](#limits)
-33. [Where things are kept](#where-things-are-kept)
+29. [Words](#words)
+30. [The window](#the-window)
+31. [Settings](#settings)
+32. [Problems and messages](#problems-and-messages)
+33. [Limits](#limits)
+34. [Where things are kept](#where-things-are-kept)
 
 **Part 4: How it works**
 
-34. [Versions, in studio terms](#versions-in-studio-terms)
-35. [Live's Save and a version](#lives-save-and-a-version)
-36. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
-37. [Branches and merges](#branches-and-merges)
-38. [Milestones and stages](#milestones-and-stages)
-39. [Privacy: what it sends where](#privacy-what-it-sends-where)
-40. [Good habits](#good-habits)
+35. [Versions, in studio terms](#versions-in-studio-terms)
+36. [Live's Save and a version](#lives-save-and-a-version)
+37. [Why Live closes and reopens your song](#why-live-closes-and-reopens-your-song)
+38. [Branches and merges](#branches-and-merges)
+39. [Milestones and stages](#milestones-and-stages)
+40. [Privacy: what it sends where](#privacy-what-it-sends-where)
+41. [Good habits](#good-habits)
 
 ---
 
@@ -585,6 +586,31 @@ there.
 open it in Live instead.
 
 **You can now** hear what changed between two versions in seconds.
+
+## See when a track last changed
+
+Find the version where a track got the way it is, like when the bass
+started to sound muddy, and who saved it.
+
+1. In **History**, click a version (the latest, to start from today).
+2. Under **What it changed**, click **Tracks** next to your song's set.
+
+   Each track says **last changed in** a version, how long ago, and who
+   saved it. **changed here** means this version changed it.
+
+   [Screenshot: a version's Tracks list with "last changed in" under each track]
+
+3. Click **last changed in…** to open that version and see what it changed.
+
+- It follows the versions that led to the one you picked, as **This
+  branch** does in History. A track changed on another branch shows the
+  version that merged it.
+- Moving a track into a group, changing its sends, or adding a scene
+  doesn't count as changing it.
+
+**You can now** go straight to the version that changed a part, and
+[bring the track back](#bring-back-one-track-from-an-old-version) from
+before it if you like.
 
 ## Mark milestones, add tags and write notes
 

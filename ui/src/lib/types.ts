@@ -74,6 +74,13 @@ export interface VersionTrack {
   here: boolean // today's set has a track with this id
 }
 
+/** GET /api/blame: the version that last changed a track, on the way to a version. */
+export interface TrackChange {
+  id: string
+  name: string
+  changed: { version: string; time: string; author: string; title: string }
+}
+
 export type TabName = 'changes' | 'tasks' | 'branches' | 'history'
 
 /** GET /api/update: the latest release, when the check is on. */

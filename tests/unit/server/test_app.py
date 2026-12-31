@@ -762,6 +762,8 @@ def test_a_versions_tracks_and_bringing_one_back(client, proj):
     status, r = client.post("/api/bring", {"project": proj, "ref": "HEAD", "set": "Song.als", "track": "nope"})
     assert status == 400 and "no track" in r["error"]["message"]
     assert client.get("/api/tracks", project=proj, ref="HEAD")[0] != 200  # (which set: asked)
+    status, r = client.get("/api/blame", project=proj, ref="HEAD", set="Song.als")
+    assert status == 200 and {t["changed"]["title"] for t in r["result"]["tracks"]} == {"First"}
 
 
 def test_a_versions_audio_for_the_window(client, proj):

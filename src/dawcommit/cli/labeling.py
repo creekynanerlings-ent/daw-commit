@@ -4,6 +4,7 @@ tasks (.r3v/tasks.json; see project/tasks.py)."""
 
 from __future__ import annotations
 
+from ..project import blame as blaming
 from ..project import bring as bringing
 from ..project.labels import clean_tag
 from ..server import settings
@@ -248,4 +249,22 @@ def cmd_bring(args, out: o.Out) -> int:
         out.result("bring", res, lambda: out.lines(
             [f"brought back {n} from {short(res['version'])}" for n in res["tracks"]]
             + [f"put back {p}" for p in res["samples"]], "nothing brought back"))
+    return 0
+
+
+def cmd_blame(args, out: o.Out) -> int:
+    """``dcm blame VERSION SET``: the version that last changed each track, on the way to a version.
+
+    Args:
+        args: The parsed command line.
+        out: Where the result goes (text, or one JSON object with --json).
+
+    Returns:
+        The exit status (0).
+    """
+    with Session(args, out, False, "blame", lock=False) as r:
+        res = blaming.blame(r, args.ref, args.set)
+        out.result("blame", res, lambda: out.lines(
+            [f"{short(t['changed']['version'])}  {t['changed']['time'][:10]}  {t['changed']['author']:<10}  {t['name']}"
+             for t in res["tracks"]], "no tracks"))
     return 0

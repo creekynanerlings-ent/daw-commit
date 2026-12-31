@@ -328,16 +328,7 @@ class _Merger:
         fp = self.fp_mem.get(t.elem)
         if fp is not None:
             return fp
-        parts = [fingerprint(t.elem, *TRACK_SKIP)]
-        for seq in ("MainSequencer", "FreezeSequencer"):
-            slots = t.elem.find(f"DeviceChain/{seq}/ClipSlotList")
-            if slots is None:
-                continue
-            for i, slot in enumerate(slots.children):
-                v = slot.find("ClipSlot/Value")
-                if v is not None and v.children:
-                    parts.append(f"{seq}[{i}]={fingerprint(slot)}")
-        fp = "|".join(parts)
+        fp = track_fingerprint(t)
         self.fp_mem[t.elem] = fp
         return fp
 
@@ -949,6 +940,22 @@ class _Merger:
         self.renumber_pointees()
         self.drop_dangling_envelopes()
         self.result.issues = validate(self.merged)
+
+
+def track_fingerprint(t: Track) -> str:
+    """What a track is, for telling whether two are the same: everything but
+    its sends, placement and empty clip slots (so adding a scene, or moving
+    the track into a group, doesn't count as changing it)."""
+    parts = [fingerprint(t.elem, *TRACK_SKIP)]
+    for seq in ("MainSequencer", "FreezeSequencer"):
+        slots = t.elem.find(f"DeviceChain/{seq}/ClipSlotList")
+        if slots is None:
+            continue
+        for i, slot in enumerate(slots.children):
+            v = slot.find("ClipSlot/Value")
+            if v is not None and v.children:
+                parts.append(f"{seq}[{i}]={fingerprint(slot)}")
+    return "|".join(parts)
 
 
 def _empty_slot(cs: Node) -> bool:

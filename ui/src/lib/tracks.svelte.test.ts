@@ -22,6 +22,7 @@ describe('A version’s tracks', () => {
       { id: '12', name: 'Kick', kind: 'AudioTrack', group: '15', here: true },
       { id: '8', name: 'Pad', kind: 'MidiTrack', group: '', here: false },
     ] })
+    vi.spyOn(api, 'blame').mockResolvedValue([])
     const bring = vi.spyOn(api, 'bring').mockResolvedValue({ version: ver.id, set: 'Song.als', tracks: ['Pad'], copy: false, samples: [], can_undo: true })
     render(VersionTracks, { version: ver, set: 'Song.als' })
     expect(await screen.findByText('Pad')).toBeTruthy()
@@ -41,8 +42,26 @@ describe('A version’s tracks', () => {
     await waitFor(() => expect(said).toHaveBeenLastCalledWith('Added a copy of “Drums” from “drop finally hits”'))
   })
 
+  it('say which version last changed each, and open it', async () => {
+    app.project = '/p'
+    vi.spyOn(api, 'tracks').mockResolvedValue({ version: ver.id, set: 'Song.als', tracks: [
+      { id: '8', name: 'Pad', kind: 'MidiTrack', group: '', here: true },
+      { id: '9', name: 'Bass', kind: 'MidiTrack', group: '', here: true }] })
+    const other = 'b'.repeat(64)
+    vi.spyOn(api, 'blame').mockResolvedValue([
+      { id: '8', name: 'Pad', changed: { version: other, time: '2026-12-18T10:00:00Z', author: 'Sam', title: 'brighter pad' } },
+      { id: '9', name: 'Bass', changed: { version: ver.id, time: '2026-12-20T10:00:00Z', author: 'Sam', title: 'drop finally hits' } }])
+    const onpick = vi.fn()
+    render(VersionTracks, { version: ver, set: 'Song.als', onpick })
+    const who = await screen.findByRole('button', { name: /last changed in “brighter pad” · .* · Sam/ })
+    await fireEvent.click(who)
+    expect(onpick).toHaveBeenCalledWith(other)
+    expect((screen.getByRole('button', { name: /changed here/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('says when the set can’t be read', async () => {
     app.project = '/p'
+    vi.spyOn(api, 'blame').mockResolvedValue([])
     vi.spyOn(api, 'tracks').mockRejectedValue(new Error('Song.als in version aaaa can’t be read as a Live Set'))
     render(VersionTracks, { version: ver, set: 'Song.als' })
     expect(await screen.findByText(/can’t be read as a Live Set/)).toBeTruthy()

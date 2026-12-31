@@ -3,15 +3,16 @@
   // brought back into the song as it is now (the other tracks stay). A
   // group brings the tracks in it. Undo in the message takes it back.
   import { api } from './api'
-  import { dateTime, title } from './format'
+  import { ago, dateTime, title } from './format'
   import { app } from './state.svelte'
-  import type { Version, VersionTrack } from './types'
+  import type { TrackChange, Version, VersionTrack } from './types'
 
-  let { version, set }: { version: Version; set: string } = $props()
+  let { version, set, onpick }: { version: Version; set: string; onpick?: (id: string) => void } = $props()
 
   let list = $state<VersionTrack[] | null>(null)
   let failed = $state('')
   let asking = $state('') // the track whose Bring back is open
+  let changed = $state<Record<string, TrackChange['changed']>>({}) // the version that last changed each
 
   $effect(() => {
     const v = version.id
@@ -19,8 +20,12 @@
     list = null
     failed = ''
     asking = ''
+    changed = {}
     api.tracks(app.project, v, s).then(r => { if (v === version.id && s === set) list = r.tracks },
       e => { failed = (e as Error).message || 'The tracks couldn’t be read' })
+    api.blame(app.project, v, s).then(ts => {
+      if (v === version.id && s === set) changed = Object.fromEntries(ts.map(t => [t.id, t.changed]))
+    }, () => {}) // (who changed it is extra: the list stands without it)
   })
 
   const name = (v: Version) => title(v.message) || dateTime(v.time)
@@ -47,6 +52,12 @@
           <span class="kind faint small">{KIND[t.kind] ?? t.kind}</span>
           <span class="tname">{t.name}</span>
           {#if !t.here}<span class="faint small">not in your song now</span>{/if}
+          {#if changed[t.id]}
+            {@const c = changed[t.id]}
+            <button class="link small who" disabled={!onpick || c.version === version.id} onclick={() => onpick?.(c.version)}
+              title="The version that last changed this track (on the way to this one)">{c.version === version.id ? 'changed here'
+                : `last changed in “${c.title || dateTime(c.time)}”`} · {ago(c.time, app.now)} · {c.author}</button>
+          {/if}
           <button class="ghost tiny" aria-expanded={asking === t.id} disabled={!!app.working}
             onclick={() => (asking = asking === t.id ? '' : t.id)}
             title="Put this track back as it was in this version; the other tracks stay">Bring back…</button>
@@ -99,6 +110,20 @@
   .tname {
     flex: 0 1 auto;
     overflow-wrap: anywhere;
+  }
+
+  .who {
+    color: var(--muted);
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+  }
+
+  .who:not(:disabled) {
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: var(--line);
   }
 
   .ask {

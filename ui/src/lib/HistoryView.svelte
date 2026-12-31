@@ -362,7 +362,7 @@
               <FileHistory path={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
             {/if}
             {#if tracksOpen === f.path && selected}
-              <VersionTracks version={selected} set={f.path} />
+              <VersionTracks version={selected} set={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
             {/if}
             {#if f.details}
               <p class="fsummary muted small">{f.details.summary}</p>

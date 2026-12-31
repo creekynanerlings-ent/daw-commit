@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version, LiveSong, VersionTrack } from './types'
+import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version, LiveSong, TrackChange, VersionTrack } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -178,6 +178,8 @@ export const api = {
     call<{ version: string; restored: string[]; can_undo: boolean }>('POST', 'restore', { project, ref, paths, force }),
   tracks: (project: string, ref: string, set: string) =>
     call<{ version: string; set: string; tracks: VersionTrack[] }>('GET', 'tracks', { project, ref, set }),
+  blame: (project: string, ref: string, set: string) =>
+    call<{ version: string; set: string; tracks: TrackChange[] }>('GET', 'blame', { project, ref, set }).then(r => r.tracks),
   bring: (project: string, ref: string, set: string, track: string, keep_both = false, force = false) =>
     call<{ version: string; set: string; tracks: string[]; copy: boolean; samples: string[]; can_undo: boolean }>(
       'POST', 'bring', { project, ref, set, track, keep_both, force }),

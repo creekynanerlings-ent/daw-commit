@@ -55,6 +55,7 @@ describe('accessibility', () => {
     vi.spyOn(api, 'tracks').mockResolvedValue({ version: id('a'), set: 'Song.als', tracks: [
       { id: '1', name: 'Drums', kind: 'GroupTrack', group: '', here: true },
       { id: '2', name: 'Kick', kind: 'AudioTrack', group: '1', here: false }] })
+    vi.spyOn(api, 'blame').mockResolvedValue([])
     render(VersionTracks, { version: v('a'), set: 'Song.als' })
     await fireEvent.click((await screen.findAllByRole('button', { name: 'Bring back…' }))[0])
     expect(await problems(), 'tracks').toEqual([])
