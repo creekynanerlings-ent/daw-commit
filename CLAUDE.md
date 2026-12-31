@@ -90,6 +90,22 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
   `upstream/`. Never hand-edit `tests/golden/formats.json`: it's generated
   by `cd upstream/r3v && go run ./tools/pyport`. Modules ported from R3V
   name their Go source files in the module docstring.
+- **Git's way, where R3V doesn't decide.** DAW Commit is a version-control
+  tool, and follows Git's well-tried behaviour unless R3V's format or a
+  musician-facing rule says otherwise:
+  - History is never rewritten: a saved version doesn't change. Undo, Keep
+    and bringing a track back make a new version; hiding only hides.
+  - Branch names work like Git's refs: a kind in front with "/"
+    (`idea/louder chorus`) is a file in a folder, and as in Git a name
+    can't be a branch and a kind at once (`idea` and `idea/x`).
+  - Nothing the user hasn't saved is lost without asking: switching parks
+    changes, discarding can be undone, and every write is atomic
+    (`write_atomic`), surviving a crash or a full disk.
+  - Merges are three-way from the common ancestor, and a conflict is shown,
+    never guessed.
+  - When adding something Git already has (blame, bisect, cherry-picking a
+    part), match how Git behaves, then put it in musicians' words: the UI
+    still says version, branch and park, never commit or ref.
 - **The version** is written only in `__version__` in
   `src/dawcommit/__init__.py`. pyproject, CMake and both installers read it
   from there.
