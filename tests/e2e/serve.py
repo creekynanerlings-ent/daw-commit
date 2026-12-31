@@ -15,7 +15,7 @@ The song: Song.als (Live's sample set) and its samples, saved as
   3. "Vital, brighter": the track Vital renamed, Bounces/Mix v2.aif
   4. "Lyrics": lyrics.txt
 then a branch idea/slower with a version of its own ("Slower"), back on
-main with notes.txt changed and not saved (and Song.als as saved: see unrelink), a milestone (Demo) on version 2,
+main with notes.txt changed and not saved, a milestone (Demo) on version 2,
 a tag (rough) on version 3 and two tasks.
 """
 
@@ -83,21 +83,6 @@ def rename_track(set_path: str, tid: str, name: str) -> None:
     s.save(set_path)
 
 
-def unrelink(folder: str, rel: str) -> None:
-    """Puts back the set's bytes as saved in the version the song is on.
-
-    A switch rewrites a set's sample paths for this computer (relinking,
-    as R3V does), and only the index (by the file's size and time) maps
-    the rewritten file back to the version. Each test copies this song,
-    which changes those times, so the copy would show the set as changed
-    with no changes in it. Saved bytes copy cleanly."""
-    from dawcommit.project import Repo
-
-    r = Repo.open(folder)
-    r.export_object(r.load(r.head()).file_map()[rel].hash, os.path.join(folder, rel))
-    dcm(folder, "status")  # (the index learns the file again)
-
-
 def make_song(root: str) -> str:
     """The demo song (see the module's docstring); its folder."""
     p = os.path.join(root, "Song Project")
@@ -119,8 +104,7 @@ def make_song(root: str) -> str:
     dcm(p, "branch", "new", "idea/slower")
     write(p, "lyrics.txt", "verse one, slower")
     dcm(p, "commit", "-m", "Slower")
-    dcm(p, "switch", "main")
-    unrelink(p, "Song.als")
+    dcm(p, "switch", "main")  # (Song.als relinked; each test's copy still counts it as saved)
     versions = [v["id"] if "id" in v else v["version"] for v in dcm(p, "log")["result"]["versions"]]
     dcm(p, "tag", versions[-2], "Demo")  # (a milestone, from the list; newest first: version 2)
     dcm(p, "tag", versions[1], "rough")  # (a tag: version 3)

@@ -984,6 +984,7 @@ class _Base:
                 self._hash_todo(ix, files, todo, work, out)
             finally:
                 progress.finish(self.root)
+            self._relinked_as_saved(ix, [out[i] for i in todo], out)
         result = [f for f in out if f is not None]
         if self.in_use:
             result = self._without_in_use(result)
@@ -1008,6 +1009,65 @@ class _Base:
                 out[i] = FileEntry(files[i].rel, h, n)
                 ix.entries[files[i].rel] = Entry(st.st_size, st.st_mtime_ns, h, 0)
                 ix.dirty = True
+
+    def _relinked_as_saved(self, ix: Index, hashed: list[FileEntry | None], out: list[FileEntry | None]) -> None:
+        """A set just hashed that differs from the version you are on only by
+        the sample paths a switch points at this project counts as that
+        version's set, in out and in the index.
+
+        A switch rewrites a set's project-relative sample paths for this
+        computer (relinking, as R3V does), and only the index (by the file's
+        size and time) maps the rewritten file back to its version. When the
+        time changes but not the song (the folder copied or synced, another
+        computer), the file is hashed again and would show as changed with
+        no change in it."""
+        sets = [e for e in hashed if e is not None and is_set(e.path)]
+        if not sets or not self.head():
+            return
+        head = self.load(self.head()).file_map()
+        swap = {}
+        for e in sets:
+            old = head.get(e.path)
+            if old is not None and old.hash != e.hash and self.relinked_copy(old.hash, e.path):
+                swap[e.path] = FileEntry(e.path, old.hash, old.size)
+        for i, cur in enumerate(out):
+            if cur is not None and cur.path in swap:
+                out[i] = new = swap[cur.path]
+                was = ix.entries[cur.path]
+                ix.entries[cur.path] = Entry(was.size, was.mtime, new.hash, new.size)
+                ix.dirty = True
+
+    def relinked_copy(self, saved_hash: str, rel: str) -> bool:
+        """Whether the set at rel is the stored set saved_hash with nothing
+        changed but the absolute paths of its project-relative samples: the
+        routine rewrite checkout.relink_ref makes, for this folder or for the
+        one the song was copied from. (Live finds such a sample by its path
+        in the project; the absolute one only says where the song was.)
+
+        Args:
+            saved_hash: The stored set's hash.
+            rel: The set's path in the project.
+
+        Returns:
+            True when that's all that differs; False when anything else does,
+            or either can't be read.
+        """
+        from ..als.als import UNREADABLE, LiveSet
+
+        try:
+            saved = LiveSet.from_gzip(self.read_object(saved_hash))
+            here = LiveSet.load(self.abs(rel))
+        except (*UNREADABLE, R3VError):
+            return False
+        for s in (saved, here):
+            for sr in s.root.iter("SampleRef"):
+                fr = sr.child("FileRef")
+                if fr is None or fr.val("LivePackName", "") or fr.val("RelativePathType", "") != "3":
+                    continue
+                path = fr.child("Path")
+                if path is not None and fr.val("RelativePath", ""):
+                    path.set("Value", "")
+        return saved.xml() == here.xml()
 
     def _without_in_use(self, files: list[FileEntry]) -> list[FileEntry]:
         """The files in use as they are in the version you are on; left out

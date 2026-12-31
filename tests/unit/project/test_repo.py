@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import threading
+import time
 
 import pytest
 
@@ -23,6 +24,7 @@ from dawcommit.project import (
 from dawcommit.project.checkout import SWITCHING_FILE
 from dawcommit.store import manifest as mf
 from dawcommit.store.manifest import Manifest
+from dawcommit.store.store import hash_file
 
 from ...conftest import LIVE, assert_clean, read, write
 
@@ -382,6 +384,31 @@ def test_external_samples_kept_and_exported(new_project, monkeypatch, tmp_path):
     paths = [x.path for x in LiveSet.load(os.path.join(root, "Song.als")).sample_refs()]
     assert cached.replace(os.sep, "/") in paths
     assert_clean(r)  # relinked, the set still stands for v1's
+
+
+def test_a_relinked_set_copied_elsewhere_still_stands_for_its_version(repo, tmp_path):
+    """A switch points a set's samples at this project (relinking), and the
+    index maps the rewritten file to its version. Copied (or synced) to
+    another folder, the file's times change and it's hashed again: it must
+    still count as that version's set, not as changed with nothing in it."""
+    v1 = snap(repo, "v1")
+    shutil.copy(LIVE / "Split-A.als", os.path.join(repo.root, "Song.als"))
+    snap(repo, "v2")
+    repo.goto(v1.id, False)
+    song = os.path.join(repo.root, "Song.als")
+    assert hash_file(song)[0] != v1.file_map()["Song.als"].hash  # (relinked: other bytes)
+    copy = str(tmp_path / "copied" / "Song Project")
+    shutil.copytree(repo.root, copy)  # (new file times)
+    later = time.time() + 5
+    os.utime(os.path.join(copy, "Song.als"), (later, later))
+    r = Repo.open(copy)
+    assert_clean(r)
+    assert r.quick_changes() == 0  # (the index learned it)
+    # A real change still shows.
+    s = LiveSet.load(os.path.join(copy, "Song.als"))
+    s.tracks()[0].elem.need("Name/EffectiveName").set("Value", "Renamed")
+    s.save(os.path.join(copy, "Song.als"))
+    assert [(c.path, c.status) for c in r.status()] == [("Song.als", "modified")]
 
 
 def test_discard(repo):

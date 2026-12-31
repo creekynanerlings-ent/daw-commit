@@ -92,6 +92,9 @@ the change that adds it.
 - **External drive** — a copy of the demo song on an exFAT drive (ask
   first): save a version, switch a branch — no `._` files in Changes, it
   works as on the Mac's own disk.
+- **Copied song** — switch a branch and back, then copy the song's folder
+  in Finder and add the copy — Changes says nothing changed (no Song.als
+  "(no changes)").
 
 ## backup
 - **Back up a version** — History › Back up… — a Live Set folder that opens
