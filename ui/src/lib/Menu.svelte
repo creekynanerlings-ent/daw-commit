@@ -170,10 +170,9 @@
 
   .group {
     padding: 4px 10px 2px;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
+    font-weight: 600;
     color: var(--faint);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
 
   .sep {

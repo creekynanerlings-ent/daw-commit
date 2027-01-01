@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChangesView from './ChangesView.svelte'
 import HistoryView from './HistoryView.svelte'
+import ProjectMain from './ProjectMain.svelte'
 import TaskList from './TaskList.svelte'
 import VersionLabels from './VersionLabels.svelte'
 import { api } from './api'
@@ -188,6 +189,7 @@ describe('HistoryView', () => {
     expect(app.latestMilestone?.name).toBe('Master')
     expect(help(/^Tasks ticked off in this version/)?.textContent).toMatch(/1/)
     expect(screen.getByText('Take a')).toBeTruthy()
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter' })) // (folded until asked for)
     await fireEvent.click(screen.getByRole('button', { name: 'Milestones only' }))
     expect(screen.queryByText('Take a')).toBeNull()
     expect(screen.getByText('Take b')).toBeTruthy()
@@ -200,10 +202,8 @@ describe('ChangesView', () => {
     app.versions = [v('a')]
     app.tasks = [task('t-1', 'new bridge'), task('t-2', 'old', true)]
     app.status = { project: 'Song', branch: 'idea', version: v('a').id, on_older_version: false, changes: [] } as unknown as Status
-    render(ChangesView)
-    expect(screen.getByText(/1 task to do on this song/)).toBeTruthy()
-    await fireEvent.click(screen.getByRole('button', { name: 'See tasks' }))
-    expect(app.tab).toBe('tasks')
+    render(ProjectMain)
+    expect(screen.getByRole('tab', { name: /^Tasks/ }).textContent).toMatch(/1/) // (the tab says it, once)
   })
 
   it('saves with what to try next', async () => {
@@ -214,6 +214,7 @@ describe('ChangesView', () => {
     const commit = vi.spyOn(api, 'commit').mockResolvedValue({ saved: { id: 'x'.repeat(64) } } as never)
     render(ChangesView)
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: 'Drums' } })
+    await fireEvent.click(screen.getByRole('button', { name: /Details, next task, milestone/ })) // (folded until asked for)
     await fireEvent.input(screen.getByLabelText('What to try next'), { target: { value: 'vocals' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
     expect(commit).toHaveBeenCalledWith('/p', 'Drums', '', [], 'vocals')
@@ -230,6 +231,7 @@ describe('ChangesView', () => {
     const tag = vi.spyOn(api, 'tag').mockResolvedValue({ version: id } as never)
     render(ChangesView)
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: 'Final' } })
+    await fireEvent.click(screen.getByRole('button', { name: /Details, next task, milestone/ })) // (folded until asked for)
     await fireEvent.click(screen.getByRole('button', { name: '⚑ Master' }))
     await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
     await waitFor(() => expect(tag).toHaveBeenCalledWith('/p', id, 'Master'))

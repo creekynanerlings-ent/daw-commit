@@ -90,7 +90,9 @@
   // with the set, at the version being checked.
   $effect(() => {
     const p = app.project
-    if (p) void bisecting.resume(p)
+    // (only when the song changes: resume reads the search, and Back to
+    // latest clearing it mustn't start a resume that brings it back)
+    if (p) untrack(() => void bisecting.resume(p))
   })
   let about = $state(false)
   let notioning = $state(false)
@@ -143,23 +145,24 @@
 
   let linked = $derived(!!app.notion?.link)
   let notionTrouble = $derived(!!app.notion?.link?.last_error || (linked && !app.notion?.connection.connected))
+  // Grouped by what they're for, so a glance finds the one you want.
   let menu = $derived<MenuItem[]>([
-    ...(onchange ? [{ label: 'Change project…', run: onchange }] : []),
-    { label: 'Project check', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
-    ...(app.versions.length > 2 ? [{ label: 'Find when it broke…', run: () => (bisectAsk = true),
+    ...(onchange ? [{ label: 'Change project…', group: 'Song', run: onchange, hint: 'Pick another song’s project folder for this plugin' }] : []),
+    { label: 'Project check', group: 'Song', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
+    ...(app.versions.length > 2 ? [{ label: 'Find when it broke…', group: 'Song', run: () => (bisectAsk = true),
       hint: 'Something sounds wrong now that was right before: find the version that changed it' }] : []),
-    { label: 'Export…', run: () => (exporting = true), hint: 'Save the song’s versions, notes and tasks as a file, for a spreadsheet or another app' },
-    { label: !linked ? 'Notion…' : notionTrouble ? 'Notion: needs a look' : 'Notion ✓', run: () => (notioning = true),
+    { label: 'Export…', group: 'Song', run: () => (exporting = true), hint: 'Save the song’s versions, notes and tasks as a file, for a spreadsheet or another app' },
+    { label: 'Refresh', group: 'Song', run: () => void app.refresh(), hint: 'Read the project again' },
+    { label: 'Milestones…', group: 'Lists', run: () => (listing = 'milestones'), hint: 'The tags offered for versions: add, rename, colour' },
+    { label: 'Stages…', group: 'Lists', run: () => (listing = 'stages'), hint: 'The stages offered for tasks: add, rename, colour' },
+    { label: !linked ? 'Notion…' : notionTrouble ? 'Notion: needs a look' : 'Notion ✓', group: 'Connect', run: () => (notioning = true),
       hint: 'Link this song to its page in Notion (optional)' },
-    { label: 'Milestones…', run: () => (listing = 'milestones'), hint: 'The tags offered for versions: add, rename, colour' },
-    { label: 'Stages…', run: () => (listing = 'stages'), hint: 'The stages offered for tasks: add, rename, colour' },
-    { label: 'Refresh', run: () => void app.refresh(), hint: 'Read the project again' },
-    { label: 'About and help…', run: () => (about = true), hint: 'The version, the user guide, a problem report for a bug report' },
-    { label: 'Dark', group: 'Appearance', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
-    { label: 'Light', group: 'Appearance', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
-    { label: 'Match my computer', group: 'Appearance', checked: app.appearance === 'system', run: () => void app.setAppearance('system') },
-    { label: 'Reset tab order', group: 'Appearance', run: () => void app.setTabOrder([...TAB_ORDER]),
+    { label: 'Dark', group: 'Window', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
+    { label: 'Light', group: 'Window', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
+    { label: 'Match my computer', group: 'Window', checked: app.appearance === 'system', run: () => void app.setAppearance('system') },
+    { label: 'Reset tab order', group: 'Window', run: () => void app.setTabOrder([...TAB_ORDER]),
       hint: 'Changes, Tasks, Branches, History' },
+    { label: 'About and help…', group: 'Help', run: () => (about = true), hint: 'The version, the user guide, a problem report for a bug report' },
   ])
 </script>
 

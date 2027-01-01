@@ -134,7 +134,7 @@
 </script>
 
 {#snippet stagePick(t: Task)}
-  <select class="chip" class:empty={!t.stage} style:--c={tint(t.stage)} aria-label="Stage of “{t.text}”"
+  <select class="chip" class:empty={!t.stage} class:row-tools={!t.stage} style:--c={tint(t.stage)} aria-label="Stage of “{t.text}”"
     value={t.stage ?? ''} onchange={e => setStage(t, (e.currentTarget as HTMLSelectElement).value)}>
     <option value="">{t.stage ? 'No stage' : '+ Stage'}</option>
     {#each stages as s}<option value={s}>{s}</option>{/each}
@@ -178,7 +178,7 @@
         <span class="notin faint small" title="Notion left this stage out: {sync.stages_left_out[t.stage]}"
           aria-label="“{t.stage}” isn't in Notion: {sync.stages_left_out[t.stage]}">Not in Notion</span>
       {/if}
-      <span class="tools">
+      <span class="tools row-tools">
         <button class="ghost tiny" aria-label="Rename the task “{t.text}”" onclick={() => startEdit(t)}>Rename</button>
         <button class="ghost tiny" aria-label="Remove the task “{t.text}”" onclick={() => remove(t)}>Remove</button>
       </span>
@@ -314,10 +314,9 @@
   .list {
     list-style: none;
     margin: 0;
-    padding: 4px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
+    padding: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
 
   li {

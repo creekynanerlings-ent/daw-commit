@@ -10,3 +10,7 @@ This product is a Python port of R3V, which carries this notice:
 
 Files ported from R3V name their Go source at the top and were modified:
 translated from Go to Python.
+
+The window uses the Atkinson Hyperlegible Next typeface (ui/src/fonts),
+Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors, under
+the SIL Open Font License 1.1 (ui/src/fonts/OFL.txt).

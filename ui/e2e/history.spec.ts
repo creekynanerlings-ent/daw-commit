@@ -18,6 +18,7 @@ test('a milestone and a tag show on their versions; Milestones only hides the re
   await tab(page, 'History').click()
   await expect(version(page, 'First bounce')).toContainText('Demo')
   await expect(version(page, 'Vital, brighter')).toContainText('rough')
+  await page.getByRole('button', { name: 'Filter' }).click() // (folded until asked for)
   await page.getByRole('button', { name: 'Milestones only' }).click()
   await expect(page.locator('button.version')).toHaveCount(1)
 })

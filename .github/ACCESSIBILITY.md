@@ -30,7 +30,13 @@ want every part of the plug-in's window to work for them. Our aim is
   itself when it's small or the text is large.
 - **Colours are easy to read.** Text and controls meet WCAG AA contrast in
   both the dark and the light window, and the window can follow your
-  computer's dark or light setting (**⋯ → Appearance**).
+  computer's dark or light setting (**⋯ → Window**).
+- **A typeface made to be read easily:** Atkinson Hyperlegible Next,
+  from the Braille Institute, whose letters and numbers can't be mistaken
+  for each other (l, I and 1; 0 and O). It's built in, so it works offline.
+- **Row buttons are dimmed, never hidden:** a task's or a file's buttons
+  are grey until you point at the row or Tab to it, and the grey still meets
+  the contrast rule.
 - **Less motion** when your computer asks for reduced motion.
 - **The user guide's pictures** all have alt text that says what they show.
 - **Checked automatically:** an accessibility check (axe) runs in the tests

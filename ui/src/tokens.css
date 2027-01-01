@@ -1,4 +1,7 @@
-/* DAW Commit's look: purple. Every colour, size and radius the app uses,
+/* DAW Commit's look: a device in Live's rack. Graphite like Live's own
+   theme, thin lines instead of cards, colour only where it means something
+   (branches like track colours, changes, stages), and purple only for what
+   you act on. Every colour, size and radius the app uses,
    by role; components say var(--accent), never a value. Dark by default (it
    sits in Live, beside Live's own dark theme); light with data-theme="light",
    or with data-theme="system" when the computer is light (the Appearance
@@ -9,31 +12,31 @@
   color-scheme: dark;
 
   /* Surfaces, deepest first. */
-  --bg: #0e0a15;
-  --bg-sunken: #0a0710;
-  --panel: #161021;
-  --panel-2: #1e162c;
-  --panel-3: #281d3a;
-  --hover: #2c2140;
+  --bg: #262628;
+  --bg-sunken: #1d1d1f;
+  --panel: #2a2a2d;
+  --panel-2: #313134;
+  --panel-3: #3b3b3f;
+  --hover: #38383c;
 
   /* Lines. (line-input: a field's border, 3:1 against what's around it.) */
-  --line-soft: rgba(205, 180, 255, .07);
-  --line: rgba(205, 180, 255, .12);
-  --line-strong: rgba(205, 180, 255, .22);
-  --line-input: #6e6188;
+  --line-soft: rgba(255, 255, 255, .05);
+  --line: rgba(255, 255, 255, .09);
+  --line-strong: rgba(255, 255, 255, .18);
+  --line-input: #7a7a80;
 
   /* Text. */
-  --text: #f1ecfa;
-  --muted: #ab9ec2;
-  --faint: #948aa8;
+  --text: #ece9e2;
+  --muted: #bcb8af;
+  --faint: #aca89f;
 
   /* The accent: violet, for what to do next. */
-  --accent: #a678ff;
-  --accent-hover: #b993ff;
-  --accent-ink: #13081f;
-  --accent-soft: rgba(166, 120, 255, .16);
-  --accent-line: #4d3285;
-  --accent-text: #dccbff;
+  --accent: #a78bfa;
+  --accent-hover: #b9a2fb;
+  --accent-ink: #160f27;
+  --accent-soft: rgba(167, 139, 250, .16);
+  --accent-line: #5c4b92;
+  --accent-text: #d9ccff;
 
   /* Purples for branches and lanes, from the palette. */
   --purple-1: #a678ff;
@@ -56,14 +59,14 @@
   /* Kinds of message. */
   --ok: #6ee0b4;
   --warn: #f2c46d;
-  --warn-bg: #2c2315;
-  --warn-line: #5d4a22;
+  --warn-bg: #332c1f;
+  --warn-line: #5d4d2a;
   --danger: #ff6b8b;
-  --danger-bg: #2e1520;
-  --danger-line: #6a2a3d;
+  --danger-bg: #361f25;
+  --danger-line: #6a3340;
   --info: #93b2ff;
-  --info-bg: #1b1d35;
-  --info-line: #343c72;
+  --info-bg: #242839;
+  --info-line: #3c4468;
 
   /* Changes: added, removed, changed. */
   --add: #6ee0b4;
@@ -81,46 +84,46 @@
   --stage-admin: #f2c46d;
 
   /* Type. */
-  --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* In rem, so text follows the browser's or system's text size (16px a
-     rem by default: 11, 12, 13, 15 and 19px). */
+     rem by default: 11, 12, 13, 15 and 20px). */
   --fs-xs: .6875rem;
   --fs-sm: .75rem;
   --fs: .8125rem;
   --fs-lg: .9375rem;
-  --fs-xl: 1.1875rem;
+  --fs-xl: 1.25rem;
 
   /* Shape. */
-  --r-sm: 5px;
-  --r: 8px;
-  --r-lg: 12px;
-  --shadow: 0 10px 30px rgba(5, 0, 15, .45);
+  --r-sm: 4px;
+  --r: 6px;
+  --r-lg: 8px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .45);
 }
 
 :root[data-theme="light"] {
     color-scheme: light;
-    --bg: #f6f3fb;
-    --bg-sunken: #eee8f7;
-    --panel: #ffffff;
-    --panel-2: #f3eefb;
-    --panel-3: #e9e0f7;
-    --hover: #ece3fa;
-    --line-soft: rgba(60, 25, 120, .07);
-    --line: rgba(60, 25, 120, .13);
-    --line-strong: rgba(60, 25, 120, .24);
-    --line-input: #8d7ea9;
-    --text: #1c1229;
-    --muted: #56486e;
-    --faint: #6c5e84;
-    --accent: #7738f0;
-    --accent-hover: #6a2bdf;
+    --bg: #e8e7e3;
+    --bg-sunken: #f5f4f1;
+    --panel: #efeeea;
+    --panel-2: #e3e1dc;
+    --panel-3: #d9d7d1;
+    --hover: #dddbd5;
+    --line-soft: rgba(0, 0, 0, .06);
+    --line: rgba(0, 0, 0, .11);
+    --line-strong: rgba(0, 0, 0, .22);
+    --line-input: #85837d;
+    --text: #1d1c1a;
+    --muted: #4f4c46;
+    --faint: #5f5b55;
+    --accent: #6a3cdc;
+    --accent-hover: #5b2ec8;
     --accent-ink: #ffffff;
-    --accent-soft: rgba(122, 60, 240, .11);
-    --accent-line: #c9b0f7;
-    --accent-text: #4b1ea3;
+    --accent-soft: rgba(106, 60, 220, .11);
+    --accent-line: #bcaaf0;
+    --accent-text: #45209f;
     --ok: #107352;
-    --warn: #8d5a00;
+    --warn: #7f5100;
     --warn-bg: #fdf3dd;
     --warn-line: #ecd29d;
     --danger: #bd294c;
@@ -131,7 +134,7 @@
     --info-line: #bfcaf6;
     --add: #107352;
     --del: #bd294c;
-    --mod: #8d5a00;
+    --mod: #7f5100;
     --add-soft: rgba(19, 138, 99, .1);
     --del-soft: rgba(201, 44, 81, .1);
     --lane-0: #7738f0;
@@ -147,35 +150,35 @@
   --stage-editing: #5d5670;
   --stage-mixing: #3550c8;
   --stage-mastering: #b42c81;
-  --stage-admin: #8d5a00;
-  --shadow: 0 10px 30px rgba(50, 20, 100, .14);
+  --stage-admin: #7f5100;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .16);
 }
 
 /* "Match my computer": light when the computer is. */
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] {
       color-scheme: light;
-      --bg: #f6f3fb;
-      --bg-sunken: #eee8f7;
-      --panel: #ffffff;
-      --panel-2: #f3eefb;
-      --panel-3: #e9e0f7;
-      --hover: #ece3fa;
-      --line-soft: rgba(60, 25, 120, .07);
-      --line: rgba(60, 25, 120, .13);
-      --line-strong: rgba(60, 25, 120, .24);
-      --line-input: #8d7ea9;
-      --text: #1c1229;
-      --muted: #56486e;
-      --faint: #6c5e84;
-      --accent: #7738f0;
-      --accent-hover: #6a2bdf;
+      --bg: #e8e7e3;
+      --bg-sunken: #f5f4f1;
+      --panel: #efeeea;
+      --panel-2: #e3e1dc;
+      --panel-3: #d9d7d1;
+      --hover: #dddbd5;
+      --line-soft: rgba(0, 0, 0, .06);
+      --line: rgba(0, 0, 0, .11);
+      --line-strong: rgba(0, 0, 0, .22);
+      --line-input: #85837d;
+      --text: #1d1c1a;
+      --muted: #4f4c46;
+      --faint: #5f5b55;
+      --accent: #6a3cdc;
+      --accent-hover: #5b2ec8;
       --accent-ink: #ffffff;
-      --accent-soft: rgba(122, 60, 240, .11);
-      --accent-line: #c9b0f7;
-      --accent-text: #4b1ea3;
+      --accent-soft: rgba(106, 60, 220, .11);
+      --accent-line: #bcaaf0;
+      --accent-text: #45209f;
       --ok: #107352;
-      --warn: #8d5a00;
+      --warn: #7f5100;
       --warn-bg: #fdf3dd;
       --warn-line: #ecd29d;
       --danger: #bd294c;
@@ -186,7 +189,7 @@
       --info-line: #bfcaf6;
       --add: #107352;
       --del: #bd294c;
-      --mod: #8d5a00;
+      --mod: #7f5100;
       --add-soft: rgba(19, 138, 99, .1);
       --del-soft: rgba(201, 44, 81, .1);
       --lane-0: #7738f0;
@@ -202,8 +205,8 @@
     --stage-editing: #5d5670;
     --stage-mixing: #3550c8;
     --stage-mastering: #b42c81;
-    --stage-admin: #8d5a00;
-    --shadow: 0 10px 30px rgba(50, 20, 100, .14);
+    --stage-admin: #7f5100;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .16);
   }
 }
 

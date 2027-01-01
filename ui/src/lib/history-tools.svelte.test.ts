@@ -43,6 +43,7 @@ describe('HistoryView: stars and hiding', () => {
     history([v('b', { star: true }), v('a')])
     await fireEvent.click(screen.getByRole('button', { name: 'Star “Take a”' }))
     expect(star).toHaveBeenCalledWith('/p', 'a'.padEnd(64, '0'), false)
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter' })) // (folded until asked for)
     await fireEvent.click(screen.getByRole('button', { name: '★ Starred' }))
     expect(screen.queryByText('Take a')).toBeNull()
     expect(screen.getByText('Take b')).toBeTruthy()
@@ -51,6 +52,7 @@ describe('HistoryView: stars and hiding', () => {
   it('leaves hidden versions out until “Show hidden”', async () => {
     history([v('b'), v('a', { hidden: true })])
     expect(screen.queryByText('Take a')).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter' })) // (folded until asked for)
     await fireEvent.click(screen.getByRole('button', { name: 'Show hidden (1)' }))
     expect(screen.getByText('Take a')).toBeTruthy()
   })
@@ -116,6 +118,7 @@ describe('HistoryView: finding a version', () => {
   it('filters by when it was saved', async () => {
     app.now = new Date('2026-12-28T12:00:00Z')
     history([v('new', { time: '2026-12-27T10:00:00Z' }), v('old', { time: '2026-11-01T10:00:00Z' })])
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter' })) // (folded until asked for)
     const when = screen.getByRole('combobox', { name: 'When it was saved' })
     await fireEvent.change(when, { target: { value: 'week' } })
     expect(screen.queryByText('Take old')).toBeNull()

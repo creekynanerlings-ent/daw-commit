@@ -287,13 +287,14 @@ you try something risky.
    **If nothing shows up**, save in Live again, then wait 5 seconds or
    click **⋯** → **Refresh**.
 
-3. Check the line above the note box. It says **Saving on main** (or the
+3. Check the line under the note box. It says **Saving on main** (or the
    name of the branch you're on). To save on another branch, click
    **Switch…** first.
 4. Type a short note in **"What changed?"**, like *new drum groove*.
-   - To write more, use the **Details** box under it.
+   - To write more, click **+ Details, next task, milestone** under it,
+     then use the **Details** box.
    - To remind yourself what to do next, type it in
-     **What to try next?**: it's added to the song's
+     **What to try next?** (in the same fold): it's added to the song's
      [tasks](#keep-a-to-do-list-for-the-song).
 5. Press **Enter**, or click **Save version**.
 
@@ -428,8 +429,9 @@ saved it.
    **In short** line, and in the names of tracks, devices and samples.
    *bass* finds every version where you wrote about the bass, changed its
    level, or had a track called Bass.
-3. To narrow it down, pick **Past week**, **Past month** or
-   **Pick dates…**, or click **★ Starred** or **Milestones only**.
+3. To narrow it down, click **Filter**, then pick **Past week**,
+   **Past month** or **Pick dates…**, or click **★ Starred** or
+   **Milestones only**.
 
    ![The search box with "bass" typed in and a starred version in the list](images/history-find.png)
 
@@ -702,8 +704,8 @@ To mark a version you've already saved:
 - To add, rename or colour milestones, use ⋯ → **Milestones…** (see
   [Make your own milestones and stages](#make-your-own-milestones-and-stages)).
 
-To see only the versions with a milestone, click **Milestones only** above
-the list. Click it again to see every version.
+To see only the versions with a milestone, click **Filter**, then
+**Milestones only** above the list. Click it again to see every version.
 
 ![Milestones only: only the versions marked Mix, Arrangement locked and Demo](images/history-milestones.png)
 
@@ -793,7 +795,7 @@ keep.
   share it, or open it on another computer. It goes in a new folder next to
   your project, like *Song (2026-12-21, 3f9c2a1b) Project*.
 
-1. In **History**, click the version, then **Back up this version…**. (Or,
+1. In **History**, click the version, then its **⋯** → **Back up this version…**. (Or,
    in **Branches**, click a branch's **⋯** → **Back up…** for its newest
    version.)
 
@@ -832,7 +834,7 @@ and now want the bass back up but keep the chop.
 a version are kept.
 
 1. In **History**, click the version to take back.
-2. Click **Undo this version**.
+2. Click its **⋯** (next to **Go to this version**) → **Undo this version**.
 
    You should see what goes back.
 
@@ -1127,7 +1129,7 @@ or duplicate Music Projects yourself first: DAW Commit only makes it after
 ## Switch between dark and light
 
 1. Click **⋯** at the top right.
-2. Under **Appearance**, click **Dark**, **Light**, or **Match my computer**
+2. Under **Window**, click **Dark**, **Light**, or **Match my computer**
    (light or dark with your Mac's or PC's own setting).
 
    You should see the window change straight away. It's kept for every song
@@ -1254,7 +1256,7 @@ to Changes, Tasks, Branches, History.
 - **Refresh**: read the project again.
 - **About and help…**: the version, the user guide, the new-version check
   and the problem report.
-- **Appearance**: **Dark**, **Light** or **Match my computer**, and
+- **Window**: **Dark**, **Light** or **Match my computer**, and
   **Reset tab order**.
 
 **Labels and bars at the top:**
@@ -1304,7 +1306,7 @@ at it, where you found it in the browser). DAW Commit doesn't show those.
 
 All of these are kept on this computer, for every song.
 
-- **Appearance** (⋯ menu): Dark (the usual), Light, or Match my computer.
+- **Window** (⋯ menu): Dark (the usual), Light, or Match my computer.
 - **Milestones** and **Stages** (⋯ menu): the lists offered for tags and
   tasks, with their colours and order.
 - **Tell me when a new version is out** (⋯ → About and help…): off unless

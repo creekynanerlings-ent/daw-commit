@@ -190,10 +190,9 @@
   .list {
     list-style: none;
     margin: 0;
-    padding: 6px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
+    padding: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
 
   li {
@@ -230,11 +229,8 @@
 
   .tag {
     font-weight: 400;
-    font-size: var(--fs-xs);
-    padding: 1px 7px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--accent-ink);
+    font-size: var(--fs-sm);
+    color: var(--accent-text);
     margin-left: 6px;
   }
 

@@ -107,9 +107,9 @@ class Bisecting {
     this.step++
   }
 
-  private keep(): void {
+  private keep(): Promise<unknown> {
     const s = this.search
-    void api.saveBisect(this.project, s ? s.save(this.at, this.done?.broke ?? null) : null).catch(() => undefined)
+    return api.saveBisect(this.project, s ? s.save(this.at, this.done?.broke ?? null) : null).catch(() => undefined)
   }
 
   async answer(a: Answer): Promise<void> {
@@ -127,11 +127,11 @@ class Bisecting {
       const unsure = s.list.slice(s.bad + 1, s.good).filter(x => s.skipped.has(x.id))
       this.done = { broke: s.list[s.bad], unsure }
       this.at = null
-      this.keep()
+      void this.keep()
       return
     }
     this.at = v
-    this.keep() // (before going: the window may not outlive the step)
+    void this.keep() // (before going: the window may not outlive the step)
     await app.act('Going to the next version to check', () => api.goto(app.project, v.id), m => AppState.moveNote(m),
       { action: 'goto', body: { ref: v.id } }).catch(() => undefined)
   }
@@ -141,7 +141,9 @@ class Bisecting {
     this.search = null
     this.at = null
     this.done = null
-    this.keep()
+    // The engine forgets the search before going back, or a window that
+    // starts again with the set would pick the old search up.
+    await this.keep()
     if (app.status?.on_older_version)
       await app.act('Going back', () => api.goto(app.project, 'latest'), () => 'Back on the latest version',
         { action: 'goto', body: { ref: 'latest' } }).catch(() => undefined)

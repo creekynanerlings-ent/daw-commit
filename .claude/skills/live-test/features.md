@@ -103,7 +103,8 @@ the change that adds it.
 ## window
 - **Tab order** — drag a tab; ⋯ › Reset tab order — kept after reopening;
   back to Changes, Tasks, Branches, History.
-- **Dark and light** — ⋯ › Appearance — the window follows.
+- **Dark and light** — ⋯ › Window › Dark / Light — the window follows.
+- **The new look** — open each tab beside Live — graphite like Live's own window, the Atkinson font; Changes is one line with **● Save version** (+ Details, next task, milestone folds out); History shows only the search and **Filter**; a version's Back up and Undo are in its ⋯; a task's or file's buttons are grey until you point at the row.
 - **Small window / large text** — make the plug-in window small — nothing
   cut off.
 - **Less to read, and the help line** — open the plug-in window and go through each tab, the ⋯ menu and its dialogs: each shows a few short lines. Point at a button or line, or Tab to it: the strip along the window's foot says what it does, and clears when you leave. In the hand-off dialog a warning's **How?** opens the user guide in the browser at "Answer Live when it closes your song". With Live's text bigger (or the Mac's larger text), the strip still shows two whole lines.

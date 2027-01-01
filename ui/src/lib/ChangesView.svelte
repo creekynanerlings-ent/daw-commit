@@ -9,8 +9,6 @@
 
   let changes = $derived(app.status?.changes ?? [])
   let older = $derived(app.status?.on_older_version ?? false)
-  // The song's tasks, the same on every branch: waiting here when you come back to the song.
-  let openTasks = $derived(app.tasks.filter(t => !t.done).length)
   // The version you're on, by its name.
   let lastSaved = $derived.by(() => {
     const id = app.status?.version
@@ -61,19 +59,15 @@
     {/if}
   </div>
 
-  {#if openTasks}
-    <p class="reminder muted">
-      {openTasks} task{openTasks === 1 ? '' : 's'} to do on this song
-      <button class="ghost tiny" onclick={() => app.jump('tasks')}>See tasks</button>
-    </p>
-  {/if}
-
-  <p class="reminder muted where">
-    {#if older}On an older version of <b class="branch">{app.branch}</b>{:else}Saving on <b class="branch">{app.branch}</b>{/if}
-    <button class="ghost tiny" aria-label="Switch… (opens Branches)" onclick={() => app.jump('branches')}>Switch…</button>
-  </p>
-  <div class="card">
-    <CommitBox disabled={!changes.length || older || !!app.working} oncommit={commit} />
+  <div class="card save-card">
+    <CommitBox disabled={!changes.length || older || !!app.working} oncommit={commit}>
+      {#snippet where()}
+        <span class="muted">
+          {#if older}On an older version of <b class="branch">{app.branch}</b>{:else}Saving on <b class="branch">{app.branch}</b>{/if}
+          <button class="ghost tiny" aria-label="Switch… (opens Branches)" onclick={() => app.jump('branches')}>Switch…</button>
+        </span>
+      {/snippet}
+    </CommitBox>
   </div>
 
   {#if app.status?.parked?.length}
@@ -94,7 +88,7 @@
 </section>
 
 <style>
-  .where .branch {
+  .branch {
     color: var(--accent-text);
     font-weight: 600;
   }
@@ -105,7 +99,19 @@
     gap: 14px;
   }
 
+  /* Sections divided by a line, as in Live's browser; only the save line
+     sits on a panel, as the thing to do here. */
   .card {
+    border-top: 1px solid var(--line);
+    padding: 12px 2px 0;
+  }
+
+  .card:first-child {
+    border-top: 0; /* (the tabs' own line is above it) */
+    padding-top: 2px;
+  }
+
+  .card.save-card {
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
@@ -134,13 +140,6 @@
     margin: 6px 0;
   }
 
-  .reminder {
-    margin: -4px 2px;
-    font-size: var(--fs-sm);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
 
   .tiny {
     font-size: var(--fs-sm);

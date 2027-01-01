@@ -120,7 +120,8 @@ describe('where Back up is', () => {
     vi.spyOn(api, 'diff').mockResolvedValue([])
     render(HistoryView)
     await fireEvent.click(screen.getByText('decreased bass'))
-    expect(await screen.findByRole('button', { name: 'Back up this version…' })).toBeTruthy()
+    await fireEvent.click(await screen.findByRole('button', { name: 'More for this version' }))
+    expect(await screen.findByRole('menuitem', { name: 'Back up this version…' })).toBeTruthy() // (in the version's ⋯)
     expect(screen.queryByRole('button', { name: 'Open as a copy' })).toBeNull()
   })
 
