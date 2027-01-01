@@ -7,6 +7,8 @@
   import type { Version } from './types'
 
   const name = (v: Version) => `“${title(v.message) || dateTime(v.time)}”`
+  // (the song is at the version being checked: not when Live kept it open)
+  const there = (v: Version) => !app.status?.version || v.id.startsWith(app.status.version) || app.status.version.startsWith(v.id)
   let left = $derived((bisecting.step, bisecting.search?.left() ?? 0))
 </script>
 
@@ -26,6 +28,12 @@
     {:else if bisecting.at && (app.handoff || app.asking)}
       <p class="lead" role="status">Opening {name(bisecting.at)} in Live…</p>
       <p class="small faint">When Live has it open, play it, and say here whether it's fine.</p>
+    {:else if bisecting.at && !there(bisecting.at)}
+      <p class="lead" role="status">The song isn't at {name(bisecting.at)} yet: Live kept it open, so nothing changed.</p>
+      <div class="ways">
+        <button class="primary" disabled={!!app.working} onclick={() => bisecting.go()}>Try again</button>
+        <button class="ghost" disabled={!!app.working} onclick={() => bisecting.stop()}>Stop</button>
+      </div>
     {:else if bisecting.at}
       <p class="lead" role="status">Checking {name(bisecting.at)}: play the song in Live. Is it fine here?</p>
       <div class="ways">

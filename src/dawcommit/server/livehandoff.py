@@ -323,8 +323,13 @@ def ahead(root: str, action: str, body: dict, live: str | None = None) -> dict:
         try:
             from ..project import Repo
             r = Repo.open(root)
-            id = r.latest() if ref == "latest" else r.resolve_version_or_branch(ref)[0]
-            f = r.load(id).file_map().get(set_)
+            id, branch = (r.latest(), r.branch_name()) if ref == "latest" else r.resolve_version_or_branch(ref)
+            if action == "goto":
+                branch = r.branch_name()
+            at = "" if id == (r.latest() if action == "goto" else r.branch_heads().get(branch, "")) else id
+            # (changes parked there come back with it: their set is the one Live opens)
+            back = r.parked_at(branch, at)
+            f = r.load(back["version"] if back else id).file_map().get(set_)
             if f is not None:
                 s = LiveSet.from_gzip(r.read_object(f.hash))
                 res["window_gone"] = not any(p.name == PLUGIN_NAME for p in s.plugin_refs())

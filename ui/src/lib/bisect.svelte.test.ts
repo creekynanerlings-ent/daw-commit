@@ -79,6 +79,22 @@ describe('Find when it broke', () => {
     expect(screen.getByRole('button', { name: "It's fine here" })).toBeTruthy()
   })
 
+  it('says so when Live kept the song open, and offers to try again', async () => {
+    app.project = '/p'
+    bisecting.search = new Search(list)
+    bisecting.at = list[4]
+    app.status = { project: '/p', branch: 'main', version: list[0].id, on_older_version: false, changes: [] }
+    const goto = vi.spyOn(api, 'goto').mockResolvedValue({} as never)
+    vi.spyOn(api, 'saveBisect').mockResolvedValue(null)
+    vi.spyOn(app, 'act').mockImplementation(async (_w: string, fn: () => Promise<unknown>) => fn() as never)
+    render(BisectBar)
+    expect(await screen.findByText(/isn't at “Take 5” yet: Live kept it open/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: "It's fine here" })).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(goto).toHaveBeenCalledWith('/p', list[4].id)
+    app.status = null
+  })
+
   it('a new window with no search kept shows nothing', async () => {
     app.project = '/p'
     vi.spyOn(api, 'bisect').mockResolvedValue(null)

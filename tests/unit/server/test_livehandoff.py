@@ -319,3 +319,20 @@ def test_cancel_in_live_ends_the_wait_at_once(tmp_path, monkeypatch):
     j = _wait(h, root, timeout=1)
     assert j.state == "cancelled" and "nothing changed" in j.message
     assert run.calls == []
+
+
+
+def test_ahead_reads_the_parked_set_that_comes_back(repo, monkeypatch):
+    """Going back to the latest brings its parked changes back: DAW Commit
+    added there since the last version comes back too, and so does the window."""
+    older = repo.snapshot("before the plug-in").id
+    with open(repo.abs("notes.txt"), "w") as f:
+        f.write("a second version\n")
+    repo.snapshot("still before")
+    _with_daw_commit(repo)  # (added, not saved as a version)
+    repo.goto(older, False)  # (parks it at main's latest)
+    monkeypatch.setattr(livecheck, "open_set", lambda root: "Song.als")
+    assert repo.parked_at("main", "") is not None
+    assert livehandoff.ahead(repo.root, "goto", {"ref": "latest"}, live="")["window_gone"] is False
+    repo.drop_parked(repo.parked_at("main", ""))
+    assert livehandoff.ahead(repo.root, "goto", {"ref": "latest"}, live="")["window_gone"] is True

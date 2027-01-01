@@ -119,7 +119,7 @@ class Bisecting {
     await this.go()
   }
 
-  private async go(): Promise<void> {
+  async go(): Promise<void> {
     const s = this.search
     if (!s) return
     const v = s.next()
