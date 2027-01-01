@@ -233,3 +233,89 @@ def test_waits_for_live_to_finish_saving(tmp_path, monkeypatch):
     h.start(root, "merge", {"branch": "idea"})
     assert _wait(h, root).state == "done"
     assert seen == [b"saved by Live, finished"]
+
+
+# --- before the hand-off: what to warn about (ahead) ---
+
+def _with_daw_commit(repo) -> None:
+    """Renames the set's plug-in to DAW Commit, as if it were on a track."""
+    from dawcommit.als.als import LiveSet
+    p = repo.abs("Song.als")
+    s = LiveSet.load(p)
+    for info in s.root.iter("Vst3PluginInfo"):
+        info.need("Name").set("Value", livehandoff.PLUGIN_NAME)
+    s.save(p)
+
+
+def test_ahead_says_when_the_window_wont_come_back(repo, monkeypatch):
+    before = repo.snapshot("before the plug-in").id
+    _with_daw_commit(repo)
+    repo.snapshot("with the plug-in")
+    monkeypatch.setattr(livecheck, "open_set", lambda root: "Song.als")
+    gone = livehandoff.ahead(repo.root, "goto", {"ref": before}, live="12.3.1")
+    assert gone["set"] == "Song.als" and gone["window_gone"] is True
+    assert livehandoff.ahead(repo.root, "goto", {"ref": "latest"}, live="12.3.1")["window_gone"] is False
+    assert livehandoff.ahead(repo.root, "bring", {}, live="12.3.1")["window_gone"] is False  # (the set stays)
+
+
+def test_ahead_says_when_live_will_want_save_as(repo, monkeypatch):
+    monkeypatch.setattr(livecheck, "open_set", lambda root: "Song.als")
+    saved = livehandoff.ahead(repo.root, "switch", {"branch": "main"}, live="12.4.17")["saved_with"]
+    assert saved.startswith("Ableton Live 12.")
+    x, y = livehandoff._version(saved)[:2]
+    assert livehandoff.ahead(repo.root, "switch", {}, live=f"{x}.{y + 1}")["older"] is True
+    assert livehandoff.ahead(repo.root, "switch", {}, live=f"{x}.{y}.99")["older"] is False  # (a fix release saves over it)
+    assert livehandoff.ahead(repo.root, "switch", {}, live="")["older"] is False  # (Live's version unknown: no warning)
+
+
+def test_ahead_with_the_set_closed_says_nothing(repo, monkeypatch):
+    monkeypatch.setattr(livecheck, "open_set", lambda root: "")
+    assert livehandoff.ahead(repo.root, "goto", {"ref": "latest"}) == {
+        "set": "", "saved_with": "", "live": "", "older": False, "window_gone": False}
+
+
+def test_running_live_from_the_log_folder(tmp_path, monkeypatch):
+    from dawcommit.platform import livelog
+    monkeypatch.setattr(livelog, "newest_log", lambda: str(tmp_path / "Live 12.4.17" / "Log.txt"))
+    assert livehandoff.running_live() == "12.4.17"
+    monkeypatch.setattr(livelog, "newest_log", lambda: "")
+    assert livehandoff.running_live() == ""
+
+
+# --- Cancel in Live's save question, from Live's log (cancel_watch) ---
+
+def _log_line(log, text: str) -> None:
+    with open(log, "a") as f:
+        f.write(f"2027-01-01T14:50:11.589970: info: {text}\n")
+
+
+def test_cancel_watch_sees_cancel_in_lives_log(tmp_path):
+    log = tmp_path / "Log.txt"
+    _log_line(log, "Exception: products/live/Live/UiWidgets/Src/MessageBox.cpp:679: silent exception thrown")  # (before: not this one)
+    said = livehandoff.cancel_watch(str(log))
+    assert said() is False
+    _log_line(log, "Exception: products/live/Live/UiWidgets/Src/MessageBox.cpp:679: silent exception thrown")
+    assert said() is True
+
+
+def test_cancel_watch_ignores_a_box_after_live_let_go(tmp_path):
+    log = tmp_path / "Log.txt"
+    log.write_text("")
+    said = livehandoff.cancel_watch(str(log))
+    _log_line(log, "Default App: Begin ExchangeDocument")
+    _log_line(log, "Exception: products/live/Live/UiWidgets/Src/MessageBox.cpp:679: silent exception thrown")
+    assert said() is False
+
+
+def test_cancel_watch_without_a_log_never_says_so(tmp_path):
+    assert livehandoff.cancel_watch(str(tmp_path / "nope.txt"))() is False
+    assert livehandoff.cancel_watch("")() is False
+
+
+def test_cancel_in_live_ends_the_wait_at_once(tmp_path, monkeypatch):
+    live, run = FakeLive("Song.als", cancels=True), FakeRun()
+    h, root = _setup(tmp_path, monkeypatch, live, run, said_cancel=lambda: (lambda: True))
+    h.start(root, "switch", {"branch": "idea"})
+    j = _wait(h, root, timeout=1)
+    assert j.state == "cancelled" and "nothing changed" in j.message
+    assert run.calls == []

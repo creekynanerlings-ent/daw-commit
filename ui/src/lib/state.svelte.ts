@@ -4,7 +4,7 @@
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
 import { ink } from './colors'
-import type { Appearance, TabName, BackupJob, Progress, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
+import type { Appearance, TabName, BackupJob, Progress, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, HandOffAhead, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -16,6 +16,7 @@ export interface Asking {
   what: string
   set: string
   action: Handover['action']
+  ahead?: HandOffAhead | null // what to warn about (the engine's look before it starts)
   answer: (yes: boolean) => void
 }
 
@@ -377,11 +378,15 @@ export class AppState {
   /** Asks, then has the engine take the action through Live (livehandoff). */
   async handOver(what: string, set: string, h: Handover): Promise<void> {
     const name = set && set !== '?' ? set.replace(/\.als$/i, '') : 'the set'
-    const yes = await new Promise<boolean>(answer => (this.asking = { what, set: name, action: h.action, answer }))
+    const b = h.body as { branch?: string; ref?: string }
+    const ahead = await api.liveActionAhead(this.project, h.action, b.branch ?? '', b.ref ?? '').catch(() => null)
+    const yes = await new Promise<boolean>(answer => (this.asking = { what, set: name, action: h.action, ahead, answer }))
     this.asking = null
     if (!yes) return
     try {
-      this.handoff = await api.liveAction(this.project, h.action, h.body)
+      const started = await api.liveAction(this.project, h.action, h.body)
+      // (the engine names the set once its thread starts: until then, the one asked about)
+      this.handoff = started.set ? started : { ...started, set: set && set !== '?' ? set : '' }
     } catch (e) {
       const err = e as ApiError
       this.toast('error', err.message, err.hint)
@@ -424,7 +429,7 @@ export class AppState {
     if ((h.action === 'switch' || h.action === 'goto') && r) return AppState.moveNote(r as Move)
     if (h.action === 'merge') return r?.action === 'up-to-date' ? 'Nothing new to merge' : 'Merged'
     if (h.action === 'undo') return 'Took that version back'
-    if (h.action === 'discard') return h.result?.result?.undone ? 'Put back' : 'Discarded'
+    if (h.action === 'discard') return h.result?.result?.undone ? 'Put back as it was' : 'Discarded'
     if (h.action === 'parked') return 'Done with the parked changes'
     return 'Done'
   }

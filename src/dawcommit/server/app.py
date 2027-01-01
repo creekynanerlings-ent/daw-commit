@@ -102,6 +102,10 @@ class API:
         self.active = 0  # requests being answered now (the summaries filler waits for none)
         self.filler = summaryfill.Filler(lambda: self.active) if fill_summaries else None
         self.notion_pending: dict | None = None  # (a Connect with Notion under way: its PKCE verifier, only here)
+        # Find when it broke, per project: where the search is. Kept here, not
+        # in the page, because each step has Live reopen the set, and the
+        # plug-in and its window start again with it.
+        self.bisects: dict[str, dict] = {}
 
     def busy(self) -> bool:
         """Work still running (a backup copying, Live handing a set over):
@@ -839,6 +843,28 @@ def create_app(api: API) -> FastAPI:
             api.handoffs.seen(p)
         job = api.handoffs.get(p)
         return _ok(None if job is None or job.seen else job.public())
+
+    @app.get("/api/bisect")
+    def bisect_state(api: Engine, project: str = "") -> Response:
+        """Where Find when it broke is in this project (null: not running)."""
+        return _ok(api.bisects.get(_project(project)))
+
+    @app.put("/api/bisect")
+    def put_bisect_state(api: Engine, body: m.BisectState) -> Response:
+        """Keeps where Find when it broke is (the page's search, as it gave it); null ends it."""
+        p = _project(body.project)
+        if body.state is None:
+            api.bisects.pop(p, None)
+        else:
+            api.bisects[p] = body.state
+        return _ok(api.bisects.get(p))
+
+    @app.get("/api/live-action/ahead")
+    def live_action_ahead(project: str = "", action: str = "", branch: str = "", ref: str = "") -> Response:
+        """Before a hand-off: whether Live will want Save As… (the set was saved
+        by an older Live), and whether the window will close for good (the
+        version it goes to has no DAW Commit in its set)."""
+        return _ok(livehandoff.ahead(_project(project), action, {"branch": branch, "ref": ref}))
 
     @app.post("/api/live-action/stop")
     def live_action_stop(api: Engine, body: m.ProjectBody) -> Response:

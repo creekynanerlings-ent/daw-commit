@@ -22,6 +22,22 @@
         Live has the set open and would save over the files, so Live closes it, DAW Commit does this, and Live
         opens the set again. Playback stops.
       </p>
+      {#if app.asking.ahead?.window_gone}
+        <p class="warn">
+          <b>This window closes and doesn't come back</b>: that version was saved before DAW Commit was on a track.
+          To come back, add DAW Commit to any track in Live (Plug-Ins › Creeky Nanerlings Productions) and choose
+          this song: it carries on where you left off.
+        </p>
+      {/if}
+      {#if app.asking.ahead?.older}
+        <p class="warn">
+          “{app.asking.set}” was last saved by {app.asking.ahead.saved_with.replace(/^Ableton /, '')}, older than your
+          Live {app.asking.ahead.live}, so Live may say it can't save over it and offer <b>Save As…</b>. If you haven't
+          changed anything since it opened, choose <b>Don't Save</b> in Live's first question instead. If you have,
+          choose Cancel there, save it in Live under the same name in the same folder (File › Save Live Set As…,
+          then Replace), and try again.
+        </p>
+      {/if}
       <SaveAdvice action={app.asking.action} set={app.asking.set} />
       <div class="buttons">
         <button class="ghost" onclick={() => app.asking?.answer(false)}>Cancel</button>
@@ -72,6 +88,13 @@
 
   p {
     margin: 0 0 10px;
+  }
+
+  .warn {
+    border: 1px solid var(--warn-line, var(--line));
+    background: var(--warn-bg, transparent);
+    border-radius: var(--r);
+    padding: 8px 10px;
   }
 
   .buttons {

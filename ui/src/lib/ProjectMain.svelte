@@ -85,6 +85,12 @@
   let exporting = $state(false)
   let bisectAsk = $state(false)
   let bisectingNow = $derived(bisecting.active)
+  // A Find when it broke the engine kept: this window may have just started
+  // with the set, at the version being checked.
+  $effect(() => {
+    const p = app.project
+    if (p) void bisecting.resume(p)
+  })
   let about = $state(false)
   let notioning = $state(false)
   let listing = $state<'' | 'milestones' | 'stages'>('')

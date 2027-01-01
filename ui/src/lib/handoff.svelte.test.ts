@@ -46,6 +46,23 @@ describe('LiveHandOff', () => {
     expect(marked()).toBe('Save')
   })
 
+  it('warns when the window won’t come back, and how to bring it back', () => {
+    app.asking = { what: 'Going to that version', set: 'Song', action: 'goto', answer: () => {},
+      ahead: { set: 'Song.als', saved_with: 'Ableton Live 12.3.1', live: '12.3.1', older: false, window_gone: true } }
+    render(LiveHandOff)
+    expect(screen.getByText(/This window closes and doesn't come back/)).toBeTruthy()
+    expect(screen.getByText(/Creeky Nanerlings Productions/)).toBeTruthy()
+    expect(screen.queryByText(/Save As…/)).toBeNull()
+  })
+
+  it('warns when Live will offer Save As… for a set an older Live saved', () => {
+    app.asking = { what: 'Switching', set: 'Song', action: 'switch', answer: () => {},
+      ahead: { set: 'Song.als', saved_with: 'Ableton Live 12.3.1', live: '12.4.17', older: true, window_gone: false } }
+    render(LiveHandOff)
+    expect(screen.getByText(/last saved by Live 12\.3\.1, older than your Live 12\.4\.17/)).toBeTruthy()
+    expect(screen.queryByText(/This window closes/)).toBeNull()
+  })
+
   it('stops saying it once Live let go of the set', () => {
     app.handoff = { action: 'merge', state: 'working', set: 'Song.als', message: '', ok: false, result: null }
     render(LiveHandOff)

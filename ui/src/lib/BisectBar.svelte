@@ -23,6 +23,9 @@
         <button onclick={() => bisecting.stop()} disabled={!!app.working}>Back to latest</button>
       </div>
       <p class="small faint">In History, its tracks' <b>Bring back…</b> puts a track back as it was before.</p>
+    {:else if bisecting.at && (app.handoff || app.asking)}
+      <p class="lead" role="status">Opening {name(bisecting.at)} in Live…</p>
+      <p class="small faint">When Live has it open, play it, and say here whether it's fine.</p>
     {:else if bisecting.at}
       <p class="lead" role="status">Checking {name(bisecting.at)}: play the song in Live. Is it fine here?</p>
       <div class="ways">

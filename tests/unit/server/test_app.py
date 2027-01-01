@@ -927,3 +927,23 @@ def test_progress_while_reading_a_songs_files(client, proj, monkeypatch):
     assert got and got[0]["total"] >= 8008 and got[0]["files"] >= 2
     assert progress.get(proj) is None  # (over)
     assert client.get("/api/progress", project=proj)[1]["result"] is None
+
+
+def test_bisect_state_kept_for_the_next_window(client, proj):
+    """Find when it broke: each step has Live reopen the set, and the plug-in's
+    window starts again, so the engine keeps where the search is."""
+    assert client.get("/api/bisect", project=proj) == (200, {"ok": True, "result": None})
+    state = {"list": [{"id": "b"}, {"id": "a"}], "bad": 0, "good": 1, "skipped": [], "at": "a", "broke": None}
+    status, r = client.req("PUT", "/api/bisect", {"project": proj, "state": state})
+    assert status == 200 and r["result"] == state
+    assert client.get("/api/bisect", project=proj)[1]["result"] == state
+    assert client.req("PUT", "/api/bisect", {"project": proj, "state": None})[1]["result"] is None
+    assert client.get("/api/bisect", project=proj)[1]["result"] is None
+
+
+def test_live_action_ahead(client, proj, monkeypatch):
+    monkeypatch.setattr(livecheck, "open_set", lambda root: "Song.als")
+    assert client.post("/api/commit", {"project": proj, "message": "v1"})[0] == 200
+    status, r = client.get("/api/live-action/ahead", project=proj, action="goto", ref="latest")
+    assert status == 200 and r["result"]["set"] == "Song.als"
+    assert r["result"]["window_gone"] is True  # (the sample set has no DAW Commit on a track)

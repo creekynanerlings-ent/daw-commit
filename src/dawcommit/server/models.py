@@ -269,6 +269,11 @@ class Open(ProjectBody):
     absolute: str = ""
 
 
+class BisectState(ProjectBody):
+    """PUT /api/bisect: where Find when it broke is (the page's own shape), or null to end it."""
+    state: dict[str, Any] | None = None
+
+
 class LiveAction(ProjectBody):
     """POST /api/live-action: what to do while Live closes the set; the
     action's own fields (branch, ref, resolve, ...) go on to it as they are."""

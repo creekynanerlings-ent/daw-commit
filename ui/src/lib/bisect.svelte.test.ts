@@ -19,7 +19,10 @@ afterEach(() => {
   bisecting.search = null
   bisecting.at = null
   bisecting.done = null
+  bisecting.project = ''
   app.versions = []
+  app.handoff = null
+  app.asking = null
 })
 
 describe('Find when it broke', () => {
@@ -48,6 +51,7 @@ describe('Find when it broke', () => {
     app.project = '/p'
     app.versions = list
     const goto = vi.spyOn(api, 'goto').mockResolvedValue({} as never)
+    const kept = vi.spyOn(api, 'saveBisect').mockResolvedValue(null)
     vi.spyOn(app, 'act').mockImplementation(async (_w: string, fn: () => Promise<unknown>) => fn() as never)
     render(BisectBar)
     await bisecting.start(list[8], list[0])
@@ -58,5 +62,37 @@ describe('Find when it broke', () => {
     }
     expect(await screen.findByText(/It broke in “Take 6”/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'See what it changed' })).toBeTruthy()
+    // (each step told the engine first: the window may not outlive it)
+    expect(kept.mock.calls[kept.mock.calls.length - 1][1]).toMatchObject({ broke: list[3].id, at: null })
+  })
+
+  it('keeps going in a new window: Live reopened the set at the version being checked', async () => {
+    app.project = '/p'
+    const s = new Search(list)
+    s.answer(list[4], 'fine')
+    vi.spyOn(api, 'bisect').mockResolvedValue(s.save(list[2], null))
+    vi.spyOn(api, 'saveBisect').mockResolvedValue(null)
+    render(BisectBar)
+    await bisecting.resume('/p')
+    expect(await screen.findByText(/Checking “Take 7”: play the song in Live/)).toBeTruthy()
+    expect(bisecting.search!.good).toBe(4)
+    expect(screen.getByRole('button', { name: "It's fine here" })).toBeTruthy()
+  })
+
+  it('a new window with no search kept shows nothing', async () => {
+    app.project = '/p'
+    vi.spyOn(api, 'bisect').mockResolvedValue(null)
+    await bisecting.resume('/p')
+    expect(bisecting.active).toBe(false)
+  })
+
+  it('waits for Live to open the version before asking about it', async () => {
+    app.project = '/p'
+    bisecting.search = new Search(list)
+    bisecting.at = list[4]
+    app.handoff = { action: 'goto', state: 'closing', set: 'Song.als', message: '', ok: false, result: null }
+    render(BisectBar)
+    expect(await screen.findByText(/Opening “Take 5” in Live…/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: "It's fine here" })).toBeNull()
   })
 })

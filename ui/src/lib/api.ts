@@ -2,7 +2,7 @@
 // A failure throws ApiError with the command's error code, hint and, for a
 // merge, its conflicts.
 
-import type { Action, ActionsInfo, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version, LiveSong, TrackChange, VersionTrack } from './types'
+import type { Action, ActionsInfo, BisectSaved, HandOffAhead, BackupJob, BackupResult, BackupSize, Branch, Change, Choice, CommitResult, Conflict, DiffFile, FileVersion, HandOff, Labels, ListKind, ListResult, Live, MergePreview, MergeResult, Move, NotionInfo, NotionProfile, NotionSong, NotionSync, Progress, Project, ProjectCheck, Settings, Shown, Status, Tags, Task, TaskOp, UndoPreview, UndoResult, UpdateInfo, Version, LiveSong, TrackChange, VersionTrack } from './types'
 
 export class ApiError extends Error {
   code: string
@@ -237,6 +237,11 @@ export const api = {
     call<HandOff>('POST', 'live-action', { project, action, ...body }),
   liveActionState: (project: string, seen = false) =>
     call<HandOff | null>('GET', 'live-action', { project, seen: seen ? 1 : '' }),
+  /** Where Find when it broke is (the engine keeps it while Live reopens the set). */
+  bisect: (project: string) => call<BisectSaved | null>('GET', 'bisect', { project }),
+  saveBisect: (project: string, state: BisectSaved | null) => call<BisectSaved | null>('PUT', 'bisect', { project, state }),
+  liveActionAhead: (project: string, action: string, branch = '', ref = '') =>
+    call<HandOffAhead>('GET', 'live-action/ahead', { project, action, branch, ref }),
   stopLiveAction: (project: string) => call<{ stopped: boolean }>('POST', 'live-action/stop', { project }),
   /** On an older version: it becomes the latest, as a new version. */
   keep: (project: string, message: string) => call<CommitResult>('POST', 'keep', { project, message }),

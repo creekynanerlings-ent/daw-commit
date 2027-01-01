@@ -74,10 +74,11 @@ def _live_not_running():
     Session-wide, so module-scoped fixtures (the stress tests' template
     project, which switches branches) are covered too: a function-scoped
     patch came after them."""
-    from dawcommit.platform import livecheck
+    from dawcommit.platform import livecheck, livelog
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(livecheck, "live_pids", lambda: [])
+        mp.setattr(livelog, "log_dirs", lambda: [])  # (nor its log: the tests of it give theirs)
         yield
 
 
