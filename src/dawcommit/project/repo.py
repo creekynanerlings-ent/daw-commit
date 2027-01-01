@@ -168,6 +168,73 @@ def join_inside(base: str, rel: str) -> str:
     return path
 
 
+class LinkInPath(UnsafePath):
+    """A file would be written through a folder that is a link (a symlink or,
+    on Windows, a junction) to somewhere else: as Git, nothing is written."""
+
+    def __init__(self, rel: str) -> None:
+        R3VError.__init__(self, f"{rel!r} is inside a folder that links to somewhere else on this computer: "
+                          "nothing was written there. Replace the link with a real folder, then try again")
+
+
+def _is_junction(path: str) -> bool:
+    """Whether path is a Windows junction (os.path.isjunction, from Python 3.12)."""
+    f = getattr(os.path, "isjunction", None)
+    return bool(f and f(path))
+
+
+def no_links_below(root: str, path: str, rel: str) -> None:
+    """Refuses a path whose folders below root include a link.
+
+    A song folder sent by someone else can hold a link such as ``Samples`` ->
+    ``~/Library/LaunchAgents``; writing a version's files through it would
+    put them anywhere. Git refuses to write "beyond a symbolic link", and so
+    does this.
+
+    Args:
+        root: The project's folder.
+        path: The OS path about to be written or removed (from join_inside).
+        rel: The stored path, for the message.
+
+    Raises:
+        LinkInPath: A folder between root and the file is a link.
+    """
+    inner = os.path.relpath(os.path.dirname(path), root)
+    if inner == os.curdir:
+        return
+    d = root
+    for part in inner.split(os.sep):
+        d = os.path.join(d, part)
+        if os.path.islink(d) or _is_junction(d):
+            raise LinkInPath(rel)
+
+
+def check_record(name: str, branch: str, tip: str) -> None:
+    """Refuses a project whose ``.r3v/config.json`` names a branch or a
+    version that can't be one (a crafted project: a branch like
+    ``../../.zshrc`` would be written outside the project).
+
+    Args:
+        name: The project's folder, for the message.
+        branch: The config's branch ("" for main).
+        tip: The config's tip ("" when on the latest).
+
+    Raises:
+        UnsafePath: Either is not what DAW Commit or R3V would write.
+    """
+    from .branches import check_branch_name  # (branches imports this module)
+
+    if tip and not mf.valid_hash(tip):
+        raise UnsafePath(f".r3v/config.json: tip {tip!r}")
+    if branch:
+        try:
+            check_branch_name(branch)
+        except R3VError:
+            raise UnsafePath(f".r3v/config.json: branch {branch!r}") from None
+        if branch != branch.strip():
+            raise UnsafePath(f".r3v/config.json: branch {branch!r}")
+
+
 class NamesCollide(R3VError):
     """A version has files whose names this drive takes for one, so writing
     it here would lose one of them without a word."""
@@ -526,16 +593,26 @@ class _Base:
             cfg = Config(json.loads(f.read()))
         if os.path.exists(os.path.join(d, META_DIR, "workspace.json")):
             raise R3VError("this folder is an R3V workspace: open it with R3V")
+        check_record(d, cfg.branch, cfg.tip)
         return cls(d, cfg)
 
     def save_config(self) -> None:
         """Writes the config to ``.r3v/config.json`` (atomically)."""
         write_atomic(os.path.join(self.dir, "config.json"), self.config.encode())
 
-    def abs(self, rel: str) -> str:
+    def abs(self, rel: str, write: bool = False) -> str:
         """A slash-separated project-relative path as an OS path, never outside
-        the project (see join_inside)."""
-        return join_inside(self.root, rel)
+        the project (see join_inside).
+
+        Args:
+            rel: The stored path.
+            write: The file is about to be written, moved or removed: also
+                refused when one of its folders is a link (no_links_below).
+        """
+        path = join_inside(self.root, rel)
+        if write:
+            no_links_below(self.root, path, rel)
+        return path
 
     # --- identity ---
 
@@ -628,12 +705,18 @@ class _Base:
 
         Returns:
             The path of ``.r3v/snapshots/<id>.json``.
+
+        Raises:
+            UnsafePath: id isn't a version's id (64 lowercase hex).
         """
+        if not mf.valid_hash(id):
+            raise UnsafePath(f"version {id!r}")  # (an id from a crafted record: ../../x)
         return os.path.join(self.dir, "snapshots", id + ".json")
 
     def has_snapshot(self, id: str) -> bool:
-        """Whether a version's manifest is on this computer."""
-        return os.path.exists(self.snapshot_path(id))
+        """Whether a version's manifest is on this computer (never, for a
+        string that can't be a version's id)."""
+        return mf.valid_hash(id) and os.path.exists(self.snapshot_path(id))
 
     def stored_versions(self) -> list[str]:
         """The ids of every version kept on this computer.

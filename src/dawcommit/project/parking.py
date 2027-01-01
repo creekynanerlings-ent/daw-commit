@@ -11,6 +11,7 @@ import os
 from typing import TYPE_CHECKING, Any
 
 from .. import gojson
+from ..store import manifest as mf
 from ..store.manifest import Manifest
 from ..store.store import sync_file, write_atomic
 from .branches import branch_file, branch_files, remove_branch_file
@@ -222,7 +223,7 @@ class ParkingMixin:
         try:
             with open(path) as f:
                 for id in f.read().split():
-                    if id not in keep and id not in parked:
+                    if id not in keep and id not in parked and mf.valid_hash(id):
                         try:
                             os.remove(self.snapshot_path(id))
                         except FileNotFoundError:
@@ -284,7 +285,7 @@ class ParkingMixin:
         if p is None:
             raise R3VError("nothing is parked there")
         old = self.discarded_parked()
-        if old is not None and old.get("version") != p["version"]:
+        if old is not None and old.get("version") != p["version"] and mf.valid_hash(str(old.get("version"))):
             try:
                 os.remove(self.snapshot_path(old["version"]))
             except FileNotFoundError:

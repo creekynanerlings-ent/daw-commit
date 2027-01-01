@@ -212,7 +212,7 @@ class CheckoutMixin:
                 ix.record(self.abs(dst), dst, h, want[dst].size)
                 continue
             try:
-                store_remove(self.abs(p))
+                store_remove(self.abs(p, write=True))
             except FileNotFoundError:
                 pass
             self.remove_empty_folders(p)
@@ -221,7 +221,7 @@ class CheckoutMixin:
             if have.get(f.path) == f.hash:
                 continue
             try:
-                self.export_object(f.hash, self.abs(f.path))  # write what's new or changed
+                self.export_object(f.hash, self.abs(f.path, write=True))  # write what's new or changed
             except OSError as e:
                 raise R3VError(f"{f.path}: {e}") from None
             ix.record(self.abs(f.path), f.path, f.hash, f.size)
@@ -257,12 +257,13 @@ class CheckoutMixin:
         Returns:
             False when something else is there already or the move failed.
         """
-        dst = self.abs(to)
-        if os.path.exists(dst) and os.path.normcase(self.abs(frm)) != os.path.normcase(dst):
+        dst = self.abs(to, write=True)
+        src = self.abs(frm, write=True)
+        if os.path.exists(dst) and os.path.normcase(src) != os.path.normcase(dst):
             return False  # something is there already
         try:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            os.rename(self.abs(frm), dst)
+            os.rename(src, dst)
         except OSError:
             return False
         self.remove_empty_folders(frm)
@@ -271,7 +272,7 @@ class CheckoutMixin:
     def remove_empty_folders(self: Repo, path: str) -> None:
         """Removes the folders a removed file leaves empty, up to the
         project's."""
-        d = os.path.dirname(self.abs(path))
+        d = os.path.dirname(self.abs(path, write=True))
         while d != self.root and d.startswith(self.root):
             try:
                 os.rmdir(d)
@@ -640,14 +641,14 @@ class CheckoutMixin:
         f = m.file_map().get(source)
         if f is None:
             try:
-                store_remove(self.abs(path))
+                store_remove(self.abs(path, write=True))
             except FileNotFoundError:
                 pass
             self.remove_empty_folders(path)
             return
         f = FileEntry(path, f.hash, f.size)
         self.ensure_hashes([f.hash])
-        self.export_object(f.hash, self.abs(path))
+        self.export_object(f.hash, self.abs(path, write=True))
         ix = self.load_index()
         ix.record(self.abs(path), f.path, f.hash, f.size)
         if is_set(path):
@@ -780,11 +781,11 @@ class CheckoutMixin:
         self.ensure_hashes([f["hash"] for f in rec.get("files", [])])
         ix = self.load_index()
         for f in rec.get("files", []):
-            self.export_object(f["hash"], self.abs(f["path"]))
+            self.export_object(f["hash"], self.abs(f["path"], write=True))
             ix.record(self.abs(f["path"]), f["path"], f["hash"], f["size"])
         for p in rec.get("removed", []):
             try:
-                store_remove(self.abs(p))
+                store_remove(self.abs(p, write=True))
             except FileNotFoundError:
                 pass
             self.remove_empty_folders(p)
