@@ -25,7 +25,7 @@ describe('the help line at the window’s foot', () => {
     expect(line()).toBe('Stops syncing this song.')
     await fireEvent.pointerLeave(b)
     expect(line()).toBe('')
-    await fireEvent.focusIn(b)
+    b.focus() // (the keyboard's focus: jsdom counts it as :focus-visible)
     expect(hint.text).toBe('Stops syncing this song.')
     a.update('Something else.')
     expect(hint.text).toBe('Something else.')
