@@ -54,8 +54,8 @@ Three layers, each driving the one below:
    - `diff/` gives setting-level diffs and the plain-words summaries.
    - `merge/` does a track-level three-way merge of sets.
    - `notion/` is the optional Notion sync (MCP OAuth or REST token).
-   - `platform/` checks whether Live is running and has a set open, plus
-     file locks.
+   - `platform/` checks whether Live is running and has a set open
+     (`livelog.py` finds the song from Live's own log), plus file locks.
 2. **The server** (`src/dawcommit/server`): FastAPI on Uvicorn on 127.0.0.1.
    - Each route runs the matching `dcm … --json` command in-process
      (`run_cli` in `app.py`), so the API answers exactly what the CLI does.

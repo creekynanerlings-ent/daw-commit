@@ -94,8 +94,8 @@ This guide has four parts:
   both kinds of Mac.
 - The installer file, from the
   [Releases page](https://github.com/creekynanerlings-ent/daw-commit/releases):
-  - Mac: **DAW Commit 0.3.2.pkg**
-  - Windows: **DAW Commit 0.3.2 Setup.exe**
+  - Mac: **DAW Commit 0.4.0.pkg**
+  - Windows: **DAW Commit 0.4.0 Setup.exe**
 - A song saved as a **Live project**: a folder with your `.als` file and a
   folder called **Ableton Project Info** inside it. Live makes this folder
   the first time you save a song, so if you've saved your song once, you
@@ -105,7 +105,7 @@ This guide has four parts:
 
 Before you start, **quit Ableton Live**.
 
-1. Double-click `DAW Commit 0.3.2.pkg`.
+1. Double-click `DAW Commit 0.4.0.pkg`.
 2. If your Mac says the installer **"can't be opened"** or is from an
    **"unidentified developer"**: this is expected, because the installer
    isn't signed yet. To open it:
@@ -126,7 +126,7 @@ to install.
 
 Before you start, **close Ableton Live**.
 
-1. Double-click `DAW Commit 0.3.2 Setup.exe`.
+1. Double-click `DAW Commit 0.4.0 Setup.exe`.
 2. If Windows shows **"Windows protected your PC"**: click **More info**,
    then **Run anyway**. This appears because the installer isn't signed
    yet.
@@ -173,9 +173,7 @@ You do this once for each song.
    for"** your song's name, with its folder under it. Check it's the right
    song, and click **Turn on versions**.
 
-   ![The plugin asks which project this is, with a Use Night Bus button](images/first-which-project.png)
-
-   [Screenshot: the new "Turn on versions for Night Bus?" question, with the folder and the two buttons]
+   ![The plugin asks "Turn on versions for Night Bus?", with the song's folder under it, and the buttons Not this song… and Turn on versions](images/first-which-project.png)
 
    **If the song has versions already** (it was used with DAW Commit on
    another computer, or its folder was moved), the window asks **"Show the
@@ -533,7 +531,7 @@ Before you start, save in Live (**⌘S** or **Ctrl+S**).
    The set's tracks as they were then are listed. **not in your song now**
    marks a track you've deleted since.
 
-   [Screenshot: a version's Tracks list, with Bring back… open on Drums]
+   ![A version's tracks, with Bring back… open on Bass: Bring back, Keep both and Cancel](images/history-bring-back.png)
 
 3. Click **Bring back…** next to the track.
 4. Click **Bring back** to put the track in place of today's, or
@@ -575,7 +573,7 @@ kept with that version.
    You should see the player, with **▶** (play), the position and the
    waveform.
 
-   [Screenshot: the player in History, with A and B open and the waveform]
+   ![The player in History, with A: Mix v1 bounced and B: Mix v2: brighter top, play, the waveform and the time](images/history-listen.png)
 
 3. To compare, click another version and click **▶ Listen** next to its
    file. The first is now **A** and the second **B**. Click **A** or **B**
@@ -606,7 +604,7 @@ started to sound muddy, and who saved it.
    Each track says **last changed in** a version, how long ago, and who
    saved it. **changed here** means this version changed it.
 
-   [Screenshot: a version's Tracks list with "last changed in" under each track]
+   ![A version's tracks, each with "changed here" or "last changed in" a version, when and by whom, and Bring back…](images/history-tracks.png)
 
 3. Click **last changed in…** to open that version and see what it changed.
 
@@ -639,7 +637,7 @@ it, as when you go to a version.
    You should see "Checking *a version*: play the song in Live. Is it fine
    here?" at the top of the window.
 
-   [Screenshot: the Find when it broke bar, asking about a version]
+   ![The Find when it broke bar: Checking "Added a vocal chop": play the song in Live. Is it fine here? with It's fine here, It's wrong here, Can't tell (skip) and Stop](images/history-broke.png)
 
 4. Play the song in Live (or [listen to its bounce](#listen-to-a-version)),
    then click **It's fine here** or **It's wrong here**. If you can't tell
@@ -684,9 +682,7 @@ To mark a version you've already saved:
 1. In **History**, click the version.
 2. Click **+ Milestone**, then click one of the milestones offered.
 
-   ![A version's labels: the Mix milestone, with + Milestone open showing Demo, Arrangement locked, Sent to label, Master and Released](images/tags-version.png)
-
-   [Screenshot: the version's labels with + Milestone and + Tag, a ⚑ Mix milestone and a grey tag]
+   ![A version's labels: the ⚑ Demo milestone and a grey "rough mix" tag, with + Milestone open showing Arrangement locked, Mix, Sent to label, Master and Released](images/tags-version.png)
 
    You should see the milestone, with its ⚑ and colour, next to the version
    in the list. The top of the window shows the latest milestone on the way
@@ -869,9 +865,7 @@ drop, without touching your main song.
 3. Type a name, like *faster chorus*, in the **New branch** box, and click
    **Start branch**.
 
-   ![A branch name typed into the New branch box, next to Start branch](images/branches-start.png)
-
-   [Screenshot: the Branches tab with the Kind box set to Idea, and "It will be called “idea/faster chorus”" under it]
+   ![The Kind box set to Idea, "stripped-back verse" typed beside it, Start branch, and "It will be called “idea/stripped-back verse”" under it](images/branches-start.png)
 
    The kind goes in front of the name, with a "/": *idea/faster chorus*,
    *mix/warmer*, *edit/radio*. Under the box, "It will be called…" shows

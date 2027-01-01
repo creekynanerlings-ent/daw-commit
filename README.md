@@ -110,10 +110,11 @@ later): a Universal plug-in with an engine for each chip.
 
 In Live: Browser > Plug-Ins > DAW Commit, and drop it on any track (the
 Main track is a good place). Audio passes through untouched. Open its window:
-the first time it asks which project the set belongs to (it suggests the one
-open in Live) and remembers it in the set; then it shows four tabs: Tasks,
-Changes (what changed since your last version, and the box to save one),
-Branches and History. It starts the
+the first time it finds the song Live has open (from Live's own log) and asks
+to turn on versions for it, or to show them if it has some already, and
+remembers it in the set; then it shows four tabs: Changes (what changed since
+your last version, and the box to save one), Tasks, Branches and History,
+which you can drag into your own order. It starts the
 engine itself and the engine stops on its own a while after Live closes.
 
 Only the plug-in and the app's own page can use the engine. One engine runs
@@ -174,6 +175,7 @@ cd ui && npm install
 npm run dev        # with `dcm serve` running: live reload at http://localhost:5173/#t=<its token>
 npm test && npm run check
 npm run build      # into src/dawcommit/server/web (committed: dcm serve needs no Node)
+npm run e2e        # Playwright: the built page against a real engine, in WebKit and Chromium
 ```
 
 The engine's server is FastAPI on Uvicorn (`src/dawcommit/server/`: `app.py`
