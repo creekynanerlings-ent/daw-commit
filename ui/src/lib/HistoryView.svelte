@@ -367,7 +367,10 @@
       {:else if files && files.length}
         {@const song = songChanged(files)}
         {@const sets = files.filter(f => f.status !== 'deleted' && /\.als$/i.test(f.path))}
-        {@const sounds = files.filter(f => f.status !== 'deleted' && AUDIO.test(f.path) && !/^samples\//i.test(f.path))}
+        <!-- (to listen to: what this version added or changed; in the first version, which added
+             everything, the bounces and mixes, not every sample the song plays) -->
+        {@const sounds = files.filter(f => f.status !== 'deleted' && AUDIO.test(f.path)
+          && (!!selected?.parents.length || !/^samples\//i.test(f.path)))}
         {#if song && !selected?.parents.length}
           <!-- The first version added everything: saying so is enough. -->
           <p class="muted">The first version: the song as it was then.</p>

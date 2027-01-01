@@ -12,6 +12,32 @@ afterEach(() => {
 })
 
 describe('the help line at the window’s foot', () => {
+  it('changes only when the control whose text it shows changes its text', () => {
+    const b = document.createElement('button')
+    document.body.append(b)
+    const a = help(b, '')
+    a.update('Copies in the background.') // (nothing pointed at: it stays empty)
+    expect(hint.text).toBe('')
+    hint.text = 'Another control’s text.'
+    a.update('Something new.')
+    expect(hint.text).toBe('Another control’s text.')
+    a.destroy()
+  })
+
+  it('reaches lines of text with the keyboard, and a disabled button’s reason as a tooltip', async () => {
+    const p = document.createElement('p')
+    const b = document.createElement('button')
+    document.body.append(p, b)
+    help(p, 'Cancel in Live stops here.')
+    expect(p.getAttribute('tabindex')).toBe('0') // (in the Tab order while it has help)
+    b.disabled = true
+    help(b, 'You’re on this version.')
+    expect(b.getAttribute('title')).toBe('You’re on this version.')
+    b.disabled = false
+    await new Promise(r => setTimeout(r)) // (the change is noticed)
+    expect(b.hasAttribute('title')).toBe(false)
+  })
+
   it('shows what the control under the pointer or focus does, and goes when it leaves', async () => {
     render(HelpLine)
     const b = document.createElement('button')

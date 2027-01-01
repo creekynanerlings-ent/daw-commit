@@ -278,6 +278,9 @@ def test_running_live_from_the_log_folder(tmp_path, monkeypatch):
     from dawcommit.platform import livelog
     monkeypatch.setattr(livelog, "newest_log", lambda: str(tmp_path / "Live 12.4.17" / "Log.txt"))
     assert livehandoff.running_live() == "12.4.17"
+    # (Windows: ...\\Live 12.4.17\\Preferences\\Log.txt)
+    monkeypatch.setattr(livelog, "newest_log", lambda: str(tmp_path / "Ableton" / "Live 12.4.17" / "Preferences" / "Log.txt"))
+    assert livehandoff.running_live() == "12.4.17"
     monkeypatch.setattr(livelog, "newest_log", lambda: "")
     assert livehandoff.running_live() == ""
 
@@ -292,8 +295,28 @@ def _log_line(log, text: str) -> None:
 def test_cancel_watch_sees_cancel_in_lives_log(tmp_path):
     log = tmp_path / "Log.txt"
     _log_line(log, "Exception: products/live/Live/UiWidgets/Src/MessageBox.cpp:679: silent exception thrown")  # (before: not this one)
-    said = livehandoff.cancel_watch(str(log))
+    said = livehandoff.cancel_watch(str(log), grace=0)
     assert said() is False
+    _log_line(log, "Exception: products/live/Live/UiWidgets/Src/MessageBox.cpp:679: silent exception thrown")
+    assert said() is True
+
+
+def test_cancel_watch_waits_for_live_to_let_go_after_another_answer(tmp_path):
+    # (Save or Don't Save may log a message box too, then Live lets the set go)
+    log = tmp_path / "Log.txt"
+    log.write_text("")
+    said = livehandoff.cancel_watch(str(log), grace=60)
+    _log_line(log, "Exception: products/live/Live/UiWidgets/Src/MessageBox.cpp:679: silent exception thrown")
+    assert said() is False  # (not yet: Live may still let go)
+    _log_line(log, "Default App: Begin ExchangeDocument")
+    assert said() is False
+
+
+def test_cancel_watch_reads_past_a_long_log(tmp_path):
+    log = tmp_path / "Log.txt"
+    log.write_text("")
+    said = livehandoff.cancel_watch(str(log), grace=0)
+    _log_line(log, "x" * 400_000)
     _log_line(log, "Exception: products/live/Live/UiWidgets/Src/MessageBox.cpp:679: silent exception thrown")
     assert said() is True
 
@@ -301,7 +324,7 @@ def test_cancel_watch_sees_cancel_in_lives_log(tmp_path):
 def test_cancel_watch_ignores_a_box_after_live_let_go(tmp_path):
     log = tmp_path / "Log.txt"
     log.write_text("")
-    said = livehandoff.cancel_watch(str(log))
+    said = livehandoff.cancel_watch(str(log), grace=0)
     _log_line(log, "Default App: Begin ExchangeDocument")
     _log_line(log, "Exception: products/live/Live/UiWidgets/Src/MessageBox.cpp:679: silent exception thrown")
     assert said() is False

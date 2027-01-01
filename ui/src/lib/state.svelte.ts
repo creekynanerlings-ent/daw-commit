@@ -379,8 +379,14 @@ export class AppState {
   async handOver(what: string, set: string, h: Handover): Promise<void> {
     const name = set && set !== '?' ? set.replace(/\.als$/i, '') : 'the set'
     const b = h.body as { branch?: string; ref?: string }
-    const ahead = await api.liveActionAhead(this.project, h.action, b.branch ?? '', b.ref ?? '').catch(() => null)
-    const yes = await new Promise<boolean>(answer => (this.asking = { what, set: name, action: h.action, ahead, answer }))
+    if (this.asking) return // (one question at a time: a second click waits for this one)
+    const yes = await new Promise<boolean>(answer => {
+      const q = { what, set: name, action: h.action, ahead: null, answer }
+      this.asking = q
+      // (the dialog shows at once; the engine's warnings fill in when it has read the set)
+      void api.liveActionAhead(this.project, h.action, b.branch ?? '', b.ref ?? '').then(
+        ahead => { if (this.asking?.answer === answer) this.asking = { ...q, ahead } }, () => {})
+    })
     this.asking = null
     if (!yes) return
     try {

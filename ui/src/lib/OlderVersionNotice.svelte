@@ -5,20 +5,18 @@
   // latest, this version as the latest again (a new version on top, nothing
   // lost), or a new branch that starts here.
   import { help } from './hint.svelte'
-  import BranchKind from './BranchKind.svelte'
+  import BranchGroup from './BranchGroup.svelte'
   import Menu from './Menu.svelte'
   import { api } from './api'
-  import { clashWith, fullName, slashIn, type Kind } from './branchkinds'
+  import { clashWith, fullName, slashIn } from './branchkinds'
   import { short, title } from './format'
   import { app } from './state.svelte'
 
   let { what = 'Saving a version, merging, switching branches and undo' }: { what?: string } = $props()
 
   let name = $state('')
-  let kind = $state<Kind>('idea')
-  let milestone = $state('')
-  let custom = $state('')
-  let clash = $derived(slashIn(name, custom) || clashWith(fullName(kind, milestone, name, custom), app.branches))
+  let group = $state('idea')
+  let clash = $derived(slashIn(name, group) || clashWith(fullName(group, name, app.branches), app.branches))
   let keeping = $state(false) // the description box for Keep this one
   let branching = $state(false) // the form for Start a branch from here
   let keepMessage = $state('')
@@ -48,7 +46,7 @@
 
   async function branchHere(e: Event) {
     e.preventDefault()
-    const n = fullName(kind, milestone, name, custom)
+    const n = fullName(group, name, app.branches)
     if (!n) return
     await app.act('Starting a branch', () => api.newBranch(app.project, n),
       () => `You're on ${n} now, starting from this version: you can save and bring it in later`)
@@ -74,9 +72,9 @@
 </div>
 {#if branching}
   <form class="more" onsubmit={branchHere}>
-    <BranchKind bind:kind bind:milestone bind:custom />
+    <BranchGroup bind:group />
     <!-- svelte-ignore a11y_autofocus -->
-    <input placeholder="New branch name" bind:value={name} aria-label="Branch to start from this version" autofocus
+    <input placeholder="Name" bind:value={name} aria-label="Branch to start from this version" autofocus
       autocapitalize="off" autocorrect="off" spellcheck="false" />
     <button type="button" class="ghost" onclick={() => (branching = false)}>Cancel</button>
     <button type="submit" class="primary" disabled={!name.trim() || !!clash || !!app.working}>Start branch</button>

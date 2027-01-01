@@ -284,7 +284,10 @@ def running_live() -> str:
     """The running Live's version ("12.4.17"), from the folder its newest log is in; "" if unknown."""
     from ..platform import livelog
     log = livelog.newest_log()
-    v = _version(os.path.basename(os.path.dirname(log))) if log else ()
+    # (the folder named for Live: ".../Live 12.4.17/Log.txt" on a Mac,
+    # "...\\Live 12.4.17\\Preferences\\Log.txt" on Windows)
+    parts = os.path.normpath(os.path.dirname(log)).replace("\\", "/").split("/") if log else []
+    v = next((x for x in (_version(p) for p in reversed(parts) if p.lower().startswith("live ")) if x), ())
     return ".".join(map(str, v)) if v else ""
 
 
@@ -338,11 +341,14 @@ def ahead(root: str, action: str, body: dict, live: str | None = None) -> dict:
     return res
 
 
-_CLOSED_A_BOX = "MessageBox.cpp"  # Live's log, when its save question is closed with Cancel
+_CLOSED_A_BOX = "MessageBox.cpp:679: silent exception"  # Live's log, when its save question is closed with Cancel
+# How long after that line Live must still not have let go of the set: the
+# other answers (Save, Don't Save) may log a message-box line too, then let go.
+_CANCEL_GRACE = 2.0
 _LET_GO = "Begin ExchangeDocument"  # Live's log, when it lets the set go for another
 
 
-def cancel_watch(log: str | None = None) -> Callable[[], bool]:
+def cancel_watch(log: str | None = None, grace: float = _CANCEL_GRACE) -> Callable[[], bool]:
     """Watches Live's log from now on: the function it gives says whether
     Live's save question was closed with Cancel (a message-box line, with no
     set let go before it). A hint from an undocumented log, like livelog's:
@@ -356,16 +362,21 @@ def cancel_watch(log: str | None = None) -> Callable[[], bool]:
         start = -1
     if start < 0:
         return lambda: False
+    seen_at: list[float] = []  # when the message-box line was first seen
 
     def said() -> bool:
         try:
             with open(path, "rb") as f:
                 f.seek(start)
-                text = f.read(256 * 1024).decode("utf-8", errors="replace")
+                text = f.read().decode("utf-8", errors="replace")  # (to the end: what Live logged since)
         except OSError:
             return False
         box, go = text.find(_CLOSED_A_BOX), text.find(_LET_GO)
-        return box >= 0 and (go < 0 or box < go)
+        if box < 0 or 0 <= go:
+            return False  # (no answer yet, or Live let the set go: not Cancel)
+        if not seen_at:
+            seen_at.append(time.monotonic())
+        return time.monotonic() - seen_at[0] >= grace
     return said
 
 

@@ -24,7 +24,8 @@ want every part of the plug-in's window to work for them. Our aim is
 - **Few words on screen, the rest on demand.** What a control does shows
   in the help line along the window's foot when you point at it or reach
   it with Tab, and a screen reader hears the same words as the control's
-  description. Tests fail when a line goes over 15 words or a dialog over
+  description. A line of text with more to say is in the Tab order too,
+  and a button that's turned off says why in a tooltip. Tests fail when a line goes over 15 words or a dialog over
   40 (`ui/src/test-words.ts`).
 - **Text follows your computer's text size,** and the window rearranges
   itself when it's small or the text is large.

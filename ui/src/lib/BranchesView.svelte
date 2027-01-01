@@ -1,23 +1,21 @@
 <script lang="ts">
   import { help } from './hint.svelte'
   import BackupDialog from './BackupDialog.svelte'
-  import BranchKind from './BranchKind.svelte'
+  import BranchGroup from './BranchGroup.svelte'
   import MergeDialog from './MergeDialog.svelte'
   import Menu from './Menu.svelte'
   import { api } from './api'
   import { withSomethingNew } from './incoming'
-  import { clashWith, fullName, groups, slashIn, type Kind } from './branchkinds'
+  import { clashWith, fullName, groups, slashIn } from './branchkinds'
   import { branchColors } from './graph'
   import { ago, title } from './format'
   import { AppState, app } from './state.svelte'
   import type { Branch } from './types'
 
   let name = $state('')
-  let kind = $state<Kind>('idea')
-  let milestone = $state('')
-  let custom = $state('')
-  let whole = $derived(fullName(kind, milestone, name, custom))
-  let clash = $derived(slashIn(name, custom) || clashWith(whole, app.branches))
+  let group = $state('idea')
+  let whole = $derived(fullName(group, name, app.branches))
+  let clash = $derived(slashIn(name, group) || clashWith(whole, app.branches))
   let folded = $state<Record<string, boolean>>({})
   let byKind = $derived(groups(app.branches, app.milestones))
   let older = $derived(app.status?.on_older_version ?? false)
@@ -56,8 +54,8 @@
 <section class="branches">
   {#if !older}
   <form class="new" onsubmit={create}>
-    <BranchKind bind:kind bind:milestone bind:custom />
-    <input placeholder="New branch, e.g. “louder chorus”" bind:value={name} aria-label="New branch name"
+    <BranchGroup bind:group />
+    <input placeholder="Name, e.g. “louder chorus”" bind:value={name} aria-label="New branch name"
       autocapitalize="off" autocorrect="off" spellcheck="false" />
     <button class="primary" type="submit" disabled={!name.trim() || !!clash || !!app.working}>Start branch</button>
   </form>

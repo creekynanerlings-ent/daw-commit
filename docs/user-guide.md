@@ -249,8 +249,8 @@ A **branch** is a separate path for your song. Versions you save on a
 branch don't touch your main song, which is called **main**. Try this on
 your tutorial song, using what you learned above:
 
-1. In the **Branches** tab, start a branch called *slower*. With the kind
-   **Idea**, it's called *idea/slower*.
+1. In the **Branches** tab, start a branch called *slower*. With the group
+   *idea*, it's called *idea/slower*.
 2. In Live, lower the tempo, save, and save a version on the branch.
 3. Switch back to **main**, and listen: main still has the faster tempo.
 4. Switch to *idea/slower* again. If you like it better, merge it into
@@ -869,23 +869,21 @@ drop, without touching your main song.
 ### Start a branch
 
 1. Click the **Branches** tab.
-2. Pick what kind of branch it is, in the box before the name:
-   - **Idea**: something to try, like a different drop or a new bass.
-   - **Milestone**: work towards a milestone, like the mix. Pick which one
-     in the box next to it.
-   - **Custom…**: your own kind, typed in the box that appears, like
-     *vocals* or *edit* (for a radio edit or a club mix). Leave that box
-     empty for just the name you type.
-   - Kinds your branches already use, like *vocals*, are in the list too,
-     so you don't have to type them again.
-3. Type a name, like *faster chorus*, in the **New branch** box, and click
+2. In the **Group** box, type what the branch is for. It starts as *idea*,
+   for something to try, like a different drop or a new bass. Other
+   groups could be *mix*, *vocals* or *edit* (for a radio edit or a club
+   mix). The groups your branches already use are suggested as you type.
+   Leave it empty for no group.
+3. Type a name, like *faster chorus*, in the **Name** box, and click
    **Start branch**.
 
-   ![The Kind box set to Idea, "stripped-back verse" typed beside it, Start branch, and "It will be called “idea/stripped-back verse”" under it](images/branches-start.png)
+   ![The Group box with idea, "stripped-back verse" typed beside it, Start branch, and "It will be called “idea/stripped-back verse”" under it](images/branches-start.png)
 
-   The kind goes in front of the name, with a "/": *idea/faster chorus*,
-   *mix/warmer*, *vocals/take 2*. Under the box, "It will be called…" shows
-   the whole name.
+   [Screenshot: the Group box, a "/", and the Name box]
+
+   The group goes in front of the name, with a "/": *idea/faster chorus*,
+   *mix/warmer*, *vocals/take 2*. Under the boxes, "It will be called…"
+   shows the whole name.
 
    You should see the name at the top of the plugin change to
    *on idea/faster chorus*. The branch starts from the version you're on,
@@ -897,20 +895,20 @@ drop, without touching your main song.
 Each branch shows its latest version. **See its versions** next to it opens
 **History** at that version.
 
-The Branches tab shows main and branches without a kind first, then a
-heading for each kind (**Ideas**, your milestones, **Edits**, then any
-others), with how many branches it has. Click a heading to fold it away
+The Branches tab shows main and branches without a group first, then a
+heading for each group (**Ideas**, your milestones' names, **Edits**, then
+any others), with how many branches it has. Click a heading to fold it away
 or open it again.
 
-- The kind comes from the box before the name. A name can't have a "/"
-  in it: the plugin says "Pick the kind from the menu, not with “/”".
-  Your own kinds show under a heading of their own (**vocals**).
+- Neither box can have a "/" in it: the plugin says "Use the two boxes:
+  no “/” in either". A group you type shows under a heading of its own
+  (**vocals**).
 - A name can't use `\ : * ? " < > |`, have an empty part (`a//b`), or be
   longer than 100 characters.
-- As in Git, a branch can't be named like a kind that's in use: with a
+- As in Git, a branch can't be named like a group that's in use: with a
   branch called *idea*, there can't be an *idea/…* branch, and the other
   way round. The plugin says so under the box before you start it: pick
-  another kind, or another name.
+  another group, or another name.
 - If you also share the song through R3V's own team sharing, give a branch
   you share there a name without a "/": R3V's sharing doesn't take one.
 
@@ -1202,7 +1200,7 @@ there.
 | **Stage** | What kind of work a task is: Recording, Editing, Mixing, Mastering or Admin. |
 | **main** | Your main song: the everyday path your versions go on. |
 | **Branch** | A separate path for trying an idea. Versions saved there don't touch main. |
-| **Kind (of branch)** | What a branch is for, written in front of its name with a "/": *idea/…*, *mix/…*, *edit/…*, or your own. |
+| **Group (of a branch)** | What a branch is for, written in front of its name with a "/": *idea/…*, *mix/…*, *vocals/…*. Branches with the same group are listed together. |
 | **Switch** | Move your song to another branch. |
 | **Merge** | Bring the changes from one branch into another, usually into main. |
 | **Both changed the same setting** | During a merge, both branches set the same knob or fader to different values, so you pick one. |

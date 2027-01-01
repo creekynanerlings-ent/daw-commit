@@ -127,11 +127,11 @@ class Bisecting {
       const unsure = s.list.slice(s.bad + 1, s.good).filter(x => s.skipped.has(x.id))
       this.done = { broke: s.list[s.bad], unsure }
       this.at = null
-      void this.keep()
+      await this.keep()
       return
     }
     this.at = v
-    void this.keep() // (before going: the window may not outlive the step)
+    await this.keep() // (before going: the window may not outlive the step)
     await app.act('Going to the next version to check', () => api.goto(app.project, v.id), m => AppState.moveNote(m),
       { action: 'goto', body: { ref: v.id } }).catch(() => undefined)
   }

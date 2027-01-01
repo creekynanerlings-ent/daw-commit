@@ -4,30 +4,30 @@
 
 import type { Branch, ListItem } from './types'
 
-export type Kind = 'idea' | 'milestone' | 'custom'
-
-export const KINDS: { kind: Kind; label: string; hint: string }[] = [
-  { kind: 'idea', label: 'Idea', hint: 'Something to try: a different drop, a new bass' },
-  { kind: 'milestone', label: 'Milestone', hint: 'Work towards a milestone: mix, master' },
-  { kind: 'custom', label: 'Custom…', hint: 'Your own kind, in front of the name: vocals/take 2' },
-]
-
-/** A branch's whole name: the kind's part in front (a Custom kind left empty: just the name). */
-export function fullName(kind: Kind, milestone: string, name: string, custom = ''): string {
+/** A branch's whole name: its group, a "/", then the name (no group: just the name).
+ * A group the song's branches already use keeps the case it has there. */
+export function fullName(group: string, name: string, branches: Branch[] = []): string {
   const n = name.trim()
   if (!n) return ''
-  const front = kind === 'idea' ? 'idea' : kind === 'milestone' ? milestone.trim().toLowerCase() : custom.trim().toLowerCase()
-  return front ? `${front}/${n}` : n
+  const g = group.trim()
+  if (!g) return n
+  const same = branches.map(b => kindOf(b.name)).find(k => k && k.toLowerCase() === g.toLowerCase())
+  return `${same ?? g.toLowerCase()}/${n}`
 }
 
-/** In the window the kind comes only from the menu: why a name or a Custom kind can't have a "/" ("" when neither has). */
-export const slashIn = (name: string, custom = ''): string =>
-  name.includes('/') || custom.includes('/') ? 'Pick the kind from the menu, not with “/”.' : ''
+/** In the window a branch's group and name each have a box: why one can't have a "/" ("" when neither has). */
+export const slashIn = (name: string, group = ''): string =>
+  name.includes('/') || group.includes('/') ? 'Use the two boxes: no “/” in either.' : ''
 
-/** The kinds the song's branches use that the menu doesn't already have (Idea, the milestones): to offer again. */
-export function usedKinds(branches: Branch[], milestones: ListItem[]): string[] {
-  const built = new Set(['', 'idea', ...milestones.map(m => m.name.toLowerCase())])
-  return [...new Set(branches.map(b => kindOf(b.name).toLowerCase()))].filter(k => !built.has(k)).sort()
+/** The groups to suggest: idea, then the ones the song's branches use, A–Z. */
+export function usedGroups(branches: Branch[]): string[] {
+  const seen = new Map<string, string>()
+  for (const b of branches) {
+    const k = kindOf(b.name)
+    if (k && !seen.has(k.toLowerCase())) seen.set(k.toLowerCase(), k)
+  }
+  seen.delete('idea')
+  return ['idea', ...[...seen.values()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))]
 }
 
 /** The kind part of a branch's name ("" for none): all but its last part. */
@@ -69,9 +69,9 @@ export function clashWith(name: string, branches: Branch[]): string {
   for (const b of branches) {
     const k = b.name.toLowerCase()
     if (k.startsWith(low + '/'))
-      return `There’s a branch “${b.name}”, so “${name.trim()}” is the name of a kind. Pick another name or kind.`
+      return `There’s a branch “${b.name}”, so “${name.trim()}” is the name of a group. Pick another name or group.`
     if (low.startsWith(k + '/'))
-      return `There’s already a branch “${b.name}”, so “${name.trim()}” can’t be made. Pick another name or kind.`
+      return `There’s already a branch “${b.name}”, so “${name.trim()}” can’t be made. Pick another name or group.`
   }
   return ''
 }
