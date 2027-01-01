@@ -1,6 +1,7 @@
 <script lang="ts">
   // The files changed since the version the project is on, each with one
   // line saying what changed; a row unfolds into the details.
+  import { help } from './hint.svelte'
   import FileDetails from './FileDetails.svelte'
   import FileHistory from './FileHistory.svelte'
   import SetChanges from './SetChanges.svelte'
@@ -32,16 +33,16 @@
           <span class="what">
             <span class="path">
               {#if c.from}<span class="faint">{c.from} → </span>{/if}{c.path}
-              {#if c.live}<span class="faint live" title="The Live that last saved it">· saved with {c.live.replace(/^Ableton /, '')}</span>{/if}
+              {#if c.live}<span class="faint live" use:help={'The Live that last saved it'}>· saved with {c.live.replace(/^Ableton /, '')}</span>{/if}
             </span>
             {#if d?.summary}<span class="summary muted">{d.summary}</span>{/if}
           </span>
         </button>
         {#if c.weight}
-          <span class="weight {c.weight}" title="The biggest kind of change in the set">{WEIGHT_LABEL[c.weight]}</span>
+          <span class="weight {c.weight}" use:help={'The biggest kind of change in the set'}>{WEIGHT_LABEL[c.weight]}</span>
         {/if}
         {#if c.status !== 'added' && c.status !== 'untracked'}
-          <button class="ghost hist" aria-expanded={historyOf === c.path} title="The versions that changed this file"
+          <button class="ghost hist" aria-expanded={historyOf === c.path} use:help={'The versions that changed this file'}
             onclick={() => (historyOf = historyOf === c.path ? '' : c.path)}>History</button>
         {/if}
         {#if ondiscard}

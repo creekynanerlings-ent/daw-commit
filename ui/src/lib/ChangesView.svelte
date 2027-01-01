@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { help } from './hint.svelte'
   import ChangeList from './ChangeList.svelte'
   import CommitBox from './CommitBox.svelte'
   import { api } from './api'
@@ -56,7 +57,7 @@
     {#if changes.length}
       <ChangeList {changes} details={app.status?.details} ondiscard={discard} />
     {:else}
-      <p class="empty muted">Save your set in Live (⌘S / Ctrl+S) and your changes show up here.</p>
+      <p class="empty muted">Save in Live (⌘S / Ctrl+S) to see changes here.</p>
     {/if}
   </div>
 
@@ -77,8 +78,7 @@
 
   {#if app.status?.parked?.length}
     <div class="card">
-      <h3>Parked changes</h3>
-      <p class="muted small">Changes you had when you went to another branch or version: they wait for you there.</p>
+      <h3 use:help={'Changes you had when you went to another branch or version: they wait for you there.'}>Parked changes</h3>
       {#each app.status.parked as p (p.branch + '@' + (p.at ?? ''))}
         {@const place = p.at ? `${p.branch}@${p.at}` : p.branch}
         <div class="parked">
@@ -129,10 +129,6 @@
     font-size: var(--fs);
   }
 
-  .small {
-    font-size: var(--fs-sm);
-    margin: 0 0 8px;
-  }
 
   .empty {
     margin: 6px 0;

@@ -4,6 +4,7 @@
   // move it by dragging or Alt+↑/↓; give it a stage (Recording, Mixing...).
   // Ticking and removing say so with Undo. Changes go to the engine
   // (dcm task) through app.task, which shows them at once.
+  import { help } from './hint.svelte'
   import { fade } from 'svelte/transition'
   import { ago, title } from './format'
   import { app } from './state.svelte'
@@ -148,7 +149,7 @@
     ondragleave={() => { if (over === t.id) over = null }}
     ondrop={e => drop(e, t)}>
     {#if !t.done}
-      <span class="grip" draggable="true" aria-hidden="true" title="Drag to move (or Alt+↑/↓)"
+      <span class="grip" draggable="true" aria-hidden="true" use:help={'Drag to move (or Alt+↑/↓)'}
         ondragstart={e => { dragging = t.id; e.dataTransfer?.setData('text/plain', t.text) }}
         ondragend={() => (dragging = over = null)}>⠿</span>
     {/if}
@@ -221,7 +222,7 @@
     <ul class="list" aria-label="To do" bind:this={list}>
       {#each shown as t, i (t.id)}{@render row(t, i)}{/each}
     </ul>
-    <p class="hint faint">Click a task to tick it off. Drag ⠿ or press Alt+↑/↓ to move it.</p>
+    <p class="hint faint" use:help={'Drag ⠿, or press Alt+↑/↓, to move a task.'}>Click a task to tick it off.</p>
   {:else if filter}
     <p class="empty muted">Nothing left to do for {filter}.</p>
   {:else if done.length}
@@ -229,8 +230,7 @@
   {:else}
     <div class="empty">
       <p class="lead">No tasks yet</p>
-      <p class="muted">Add what’s left to do on the song, e.g. “re-record the second verse” or “check the mix on headphones”.
-        Tasks are for the whole song: they stay the same on every branch and version.</p>
+      <p class="muted" use:help={'Tasks are for the whole song: the same on every branch and version.'}>Add what’s left to do, like “re-record verse 2”.</p>
     </div>
   {/if}
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   // The Kind choice in front of a new branch's name: Idea, Milestone (with
   // the milestone list), Edit or None. A "/" typed in the name wins.
+  import { help } from './hint.svelte'
   import { KINDS, type Kind } from './branchkinds'
   import { app } from './state.svelte'
 
@@ -13,7 +14,7 @@
 </script>
 
 <select bind:value={kind} aria-label="Kind of branch" disabled={own}
-  title={own ? 'The name has its own kind (before the “/”)' : KINDS.find(k => k.kind === kind)?.hint}>
+  use:help={own ? 'The name has its own kind (before the “/”)' : KINDS.find(k => k.kind === kind)?.hint}>
   {#each KINDS as k (k.kind)}<option value={k.kind}>{k.label}</option>{/each}
 </select>
 {#if kind === 'milestone' && !own}

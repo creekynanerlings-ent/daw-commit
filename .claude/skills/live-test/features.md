@@ -106,6 +106,7 @@ the change that adds it.
 - **Dark and light** — ⋯ › Appearance — the window follows.
 - **Small window / large text** — make the plug-in window small — nothing
   cut off.
+- **Less to read, and the help line** — open the plug-in window and go through each tab, the ⋯ menu and its dialogs: each shows a few short lines. Point at a button or line, or Tab to it: the strip along the window's foot says what it does, and clears when you leave. In the hand-off dialog a warning's **How?** opens the user guide in the browser at "Answer Live when it closes your song". With Live's text bigger (or the Mac's larger text), the strip still shows two whole lines.
 
 ## drives
 - **External drive** — a copy of the demo song on an exFAT drive (ask

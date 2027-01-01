@@ -4,6 +4,7 @@
   // it), so say so where those buttons are, with the ways on: back to the
   // latest, this version as the latest again (a new version on top, nothing
   // lost), or a new branch that starts here.
+  import { help } from './hint.svelte'
   import BranchKind from './BranchKind.svelte'
   import { api } from './api'
   import { clashWith, fullName, type Kind } from './branchkinds'
@@ -56,13 +57,11 @@
     <b>You're on an older version of {app.branch}</b>
     {#if here}(“{title(here.message)}”){/if}.
   </p>
-  <p class="why">
-    {what} need the latest version, because a new version goes on top of it. Look and listen here, then:
-  </p>
+  <p class="why" use:help={`${what} need the latest version, because a new version goes on top of it.`}>Look and listen, then:</p>
   <div class="ways">
     <button class="primary" onclick={back} disabled={!!app.working}>Back to latest</button>
     <button onclick={askKeep} disabled={!!app.working || keeping}
-      title="Save this version (with any changes) as a new version on top of the latest. Nothing is lost.">Make this the latest</button>
+      use:help={'Save this version (with any changes) as a new version on top of the latest. Nothing is lost.'}>Make this the latest</button>
     <span class="or">or</span>
     <form onsubmit={branchHere}>
       <BranchKind bind:kind bind:milestone {name} />
@@ -73,10 +72,7 @@
   </div>
   {#if keeping}
     <form class="keep" onsubmit={keep}>
-      <p class="why">
-        Saves this version, with anything you changed, as a new version on top of the latest. The newer versions stay
-        in History.
-      </p>
+      <p class="why" use:help={'The newer versions stay in History.'}>A new version on top of the latest.</p>
       <div class="row">
         <input bind:value={keepMessage} aria-label="Describe the new version" />
         <button type="button" onclick={() => (keeping = false)}>Cancel</button>

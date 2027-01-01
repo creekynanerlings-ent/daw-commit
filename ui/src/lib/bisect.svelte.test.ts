@@ -6,6 +6,9 @@ import { Search, bisecting } from './bisect.svelte'
 import { app } from './state.svelte'
 import type { Version } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const v = (n: number): Version =>
   ({ id: String(n).repeat(64).slice(0, 64), parents: [], message: `Take ${n}`, author: 'Sam', time: '2026-12-20T15:05:00Z', made_on: 'main' }) as Version
 
@@ -74,7 +77,7 @@ describe('Find when it broke', () => {
     vi.spyOn(api, 'saveBisect').mockResolvedValue(null)
     render(BisectBar)
     await bisecting.resume('/p')
-    expect(await screen.findByText(/Checking “Take 7”: play the song in Live/)).toBeTruthy()
+    expect(await screen.findByText(/“Take 7”: is it fine here\?/)).toBeTruthy()
     expect(bisecting.search!.good).toBe(4)
     expect(screen.getByRole('button', { name: "It's fine here" })).toBeTruthy()
   })
@@ -88,7 +91,8 @@ describe('Find when it broke', () => {
     vi.spyOn(api, 'saveBisect').mockResolvedValue(null)
     vi.spyOn(app, 'act').mockImplementation(async (_w: string, fn: () => Promise<unknown>) => fn() as never)
     render(BisectBar)
-    expect(await screen.findByText(/isn't at “Take 5” yet: Live kept it open/)).toBeTruthy()
+    expect(await screen.findByText(/isn't at “Take 5” yet/)).toBeTruthy()
+    expect(help(/Live kept the song open/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: "It's fine here" })).toBeNull()
     await fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(goto).toHaveBeenCalledWith('/p', list[4].id)

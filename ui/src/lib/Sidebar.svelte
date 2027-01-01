@@ -1,5 +1,6 @@
 <script lang="ts">
   // The projects the app knows: pick one, or add a project folder.
+  import { help } from './hint.svelte'
   import { ApiError, api } from './api'
   import { ago } from './format'
   import { app } from './state.svelte'
@@ -84,7 +85,7 @@
           onclick={() => app.open(p.path)}>
           <span class="pname">
             {p.name}{#if p.missing}<span class="faint"> (gone)</span>{/if}
-            {#if p.changes}<span class="dot" title="Changes not saved as a version yet"><span class="sr-only">, changes not saved as a version</span></span>{/if}
+            {#if p.changes}<span class="dot" use:help={'Changes not saved as a version yet'}><span class="sr-only">, changes not saved as a version</span></span>{/if}
           </span>
           {#if where(p)}<span class="where faint">{where(p)}{#if p.todos}{' · '}☐ {p.todos}<span class="sr-only"> open tasks</span>{/if}</span>{/if}
         </button>

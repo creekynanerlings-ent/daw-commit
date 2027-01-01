@@ -6,6 +6,9 @@ import { api } from './api'
 import { app } from './state.svelte'
 import type { Project, Version } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const tick = () => new Promise(r => setTimeout(r, 0))
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -177,7 +180,7 @@ describe('Sidebar: where each project is at', () => {
     expect(names()[0]).toMatch(/^Midnight Drive/)
     const line = screen.getByRole('button', { name: /^Midnight Drive/ }).querySelector('.where')?.textContent ?? ''
     expect(line).toMatch(/^main · Dec 25, 2026 · Mix · ☐ 2/)
-    expect(screen.getByTitle('Changes not saved as a version yet')).toBeTruthy()
+    expect(help(/^Changes not saved as a version yet/)).toBeTruthy()
     await fireEvent.change(screen.getByRole('combobox', { name: 'Order of the projects' }), { target: { value: 'oldest' } })
     expect(names()[0]).toMatch(/^Old idea/)
   })

@@ -55,6 +55,8 @@ class OpenLink(Body):
     """POST /api/open-link: one of the project's own pages on GitHub, by name."""
 
     name: Literal["guide", "issue", "privacy", "release"] = required()
+    # the guide only: a heading to open it at, as GitHub names it ("answer-live-when-it-closes-your-song")
+    section: str = Field("", pattern=r"^[a-z0-9-]{0,80}$")
 
 
 class OpenApp(Body):

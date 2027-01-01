@@ -178,7 +178,7 @@ describe('finding the song Live has open', () => {
       '/api/current': () => [200, saved ? { project: '', found: { set: '/M/S Project/S.als', project: '/M/S Project' } } : { project: '', found: null, untitled: true }],
     })
     render(PluginView)
-    expect(await screen.findByText(/This song isn't saved yet/)).toBeTruthy()
+    expect(await screen.findByText(/Save the song in Live first/)).toBeTruthy()
     saved = true
     await fireEvent.click(screen.getByRole('button', { name: 'Look again' }))
     expect(await screen.findByText('Turn on versions for S?')).toBeTruthy()

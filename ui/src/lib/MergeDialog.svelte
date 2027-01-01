@@ -1,6 +1,7 @@
 <script lang="ts">
   // Merging a branch into yours: what comes in, then for each setting both
   // branches changed differently, which branch's value to keep.
+  import { help } from './hint.svelte'
   import Modal from './Modal.svelte'
   import ConflictPicker from './ConflictPicker.svelte'
   import { ApiError, api } from './api'
@@ -68,8 +69,7 @@
     </ul>
     {#if preview.conflicts.length}
       <h3>Changed differently on both branches</h3>
-      <p class="muted small">Pick which branch's value to keep. Everything else both branches changed is
-        combined automatically.</p>
+      <p class="muted small" use:help={'Everything else both branches changed is combined for you.'}>Pick which to keep.</p>
       <ConflictPicker conflicts={preview.conflicts} bind:choices ours={app.branch} theirs={branch} />
     {:else}
       <p class="muted small">Changes from both branches are combined; nothing clashes.</p>

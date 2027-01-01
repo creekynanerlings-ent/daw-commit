@@ -35,7 +35,7 @@ describe('A version’s tracks', () => {
     await waitFor(() => expect(said).toHaveBeenCalledWith('Brought back “Pad” from “drop finally hits”'))
 
     await fireEvent.click(buttons[0])
-    expect(screen.getByText(/and the tracks in it/)).toBeTruthy()
+    expect(screen.getByText(/and its tracks/)).toBeTruthy()
     bring.mockResolvedValue({ version: ver.id, set: 'Song.als', tracks: ['Drums (from drop finally hits)'], copy: true, samples: [], can_undo: true })
     await fireEvent.click(screen.getByRole('button', { name: 'Keep both' }))
     expect(bring).toHaveBeenLastCalledWith('/p', ver.id, 'Song.als', '15', true)

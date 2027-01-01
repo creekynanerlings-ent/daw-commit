@@ -5,6 +5,9 @@ import OlderVersionNotice from './OlderVersionNotice.svelte'
 import { app } from './state.svelte'
 import type { Status } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 function on(older: boolean) {
   app.status = { project: 'Song', branch: 'main', version: 'aaaaaaaaaa', on_older_version: older, changes: [] } as Status
   app.branches = [
@@ -23,7 +26,7 @@ describe('on an older version', () => {
     on(true)
     render(OlderVersionNotice)
     expect(screen.getByText(/You're on an older version of main/)).toBeTruthy()
-    expect(screen.getByText(/merging.*need the latest version/)).toBeTruthy()
+    expect(help(/merging.*need the latest version/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back to latest' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Start a branch from here' })).toBeTruthy()
   })

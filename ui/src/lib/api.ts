@@ -198,7 +198,7 @@ export const api = {
   /** Whether a newer release is out (only when the check is turned on). */
   update: () => call<UpdateInfo>('GET', 'update'),
   /** Opens one of DAW Commit's own pages on GitHub in the browser. */
-  openLink: (name: 'guide' | 'issue' | 'privacy' | 'release') => call('POST', 'open-link', { name }),
+  openLink: (name: 'guide' | 'issue' | 'privacy' | 'release', section = '') => call('POST', 'open-link', { name, section }),
   /** The window's settings for this computer (not the song). */
   settings: () => call<Settings>('GET', 'settings'),
   saveSettings: (s: Partial<Settings>) => call<Settings>('PUT', 'settings', s),

@@ -3,6 +3,7 @@
   // one (off unless turned on), the user guide and the privacy note, and a
   // problem report to paste into a bug report. The report is shown to copy:
   // nothing is sent anywhere from here.
+  import { help } from './hint.svelte'
   import Modal from './Modal.svelte'
   import { api } from './api'
   import { app } from './state.svelte'
@@ -49,9 +50,7 @@
 
 <Modal label="About DAW Commit" {onclose} width={600}>
   <h2>DAW Commit {version}</h2>
-  {#if build}<p class="small warn">This is a test build ({build}), made to try out changes. It isn’t a release.</p>{/if}
-  <p class="muted small">Version control for Ableton Live: save versions of your song, try ideas on branches, and
-    merge them back.</p>
+  {#if build}<p class="small warn" use:help={'Made to try out changes. It isn’t a release.'}>Test build ({build})</p>{/if}
 
   <div class="links">
     <button class="ghost" onclick={() => open('guide')}>User guide</button>
@@ -60,8 +59,7 @@
 
   <label class="check">
     <input type="checkbox" checked={app.checkUpdates} onchange={e => void app.setCheckUpdates(e.currentTarget.checked)} />
-    <span>Tell me when a new version is out
-      <span class="faint small">Asks GitHub once a day. Nothing about you or your songs is sent.</span></span>
+    <span use:help={'Asks GitHub once a day. Nothing about you or your songs is sent.'}>Tell me when a new version is out</span>
   </label>
   {#if app.update?.newer}
     <p class="small">DAW Commit {app.update.latest} is out.
@@ -69,9 +67,7 @@
   {/if}
 
   <h3>Something not working?</h3>
-  <p class="muted small">Make a problem report and paste it into a bug report. It says which DAW Commit, which
-    computer and which Live, and the end of the engine’s log, with your user name, keys and email addresses taken
-    out. Read it before you share it.</p>
+  <p class="muted small" use:help={'Which DAW Commit, computer and Live, and the end of the engine’s log, with your user name, keys and emails taken out.'}>Paste a problem report into a bug report. Read it first.</p>
   {#if !report}
     <button disabled={making} onclick={makeReport}>{making ? 'Making it…' : 'Make a problem report'}</button>
   {:else}

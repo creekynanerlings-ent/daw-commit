@@ -3,6 +3,7 @@
   // time. With two open, A/B switches between them at the same point, so a
   // change is heard right where it happens. It plays in the window, never
   // through Live.
+  import { help } from './hint.svelte'
   import { listening } from './listen.svelte'
 
   let players: HTMLAudioElement[] = $state([])
@@ -72,7 +73,7 @@
       <div class="ab" role="radiogroup" aria-label="Which one plays">
         {#each listening.clips as c, i (c.key)}
           <button role="radio" aria-checked={listening.on === i} class:on={listening.on === i} onclick={() => swap(i)}
-            title="Play this one from the same point">{i === 0 ? 'A' : 'B'}: {c.label}</button>
+            use:help={'Play this one from the same point'}>{i === 0 ? 'A' : 'B'}: {c.label}</button>
         {/each}
       </div>
     {/if}
@@ -88,7 +89,7 @@
       <div class="what small"><span class="faint">{listening.clips.length > 1 ? (listening.on === 0 ? 'A' : 'B') : playing ? 'Playing' : 'Ready to play'}:</span>
         {clip.path.split('/').pop()} <span class="faint">· {clip.label}</span></div>
       {#if failed[clip.key]}
-        <p class="small warn">This file can’t be played here. Open it in Live, or back up the version and play it from there.</p>
+        <p class="small warn" use:help={'Open it in Live, or back up the version and play it from there.'}>Can’t play this file here.</p>
       {:else}
         <div class="controls">
           <button class="primary tiny play" aria-label={playing ? 'Pause' : 'Play'} onclick={toggle}>{playing ? '❚❚' : '▶'}</button>

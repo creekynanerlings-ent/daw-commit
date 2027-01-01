@@ -4,6 +4,9 @@ import NotionDialog from './NotionDialog.svelte'
 import { api } from './api'
 import { app } from './state.svelte'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const tick = () => new Promise(r => setTimeout(r, 0))
 const settle = async () => {
   for (let i = 0; i < 6; i++) await tick()
@@ -58,7 +61,7 @@ describe('NotionDialog', () => {
     expect(songs).toHaveBeenCalled()
     await fireEvent.click(screen.getByRole('button', { name: 'Create NIGHT BUS…' }))
     expect(link).not.toHaveBeenCalled() // (asked first)
-    expect(screen.getByRole('alertdialog').textContent).toContain('Status Idea')
+    expect(help(/Status Idea and Project Type Song/)).toBeTruthy()
     await fireEvent.click(screen.getByRole('button', { name: 'Create NIGHT BUS' }))
     await settle()
     expect(link).toHaveBeenCalledWith('/p', '', true, '')

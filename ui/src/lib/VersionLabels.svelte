@@ -4,6 +4,7 @@
   // life, from the shared list (⋯ → Milestones…); a tag is any word to find
   // the version by, kept with the song.
   // They're kept beside the history, so adding them changes no version.
+  import { help } from './hint.svelte'
   import { api } from './api'
   import { app } from './state.svelte'
   import type { Version } from './types'
@@ -102,17 +103,17 @@
           <button type="submit" class="primary tiny" disabled={busy || !renamed.trim()}>Rename</button>
         </form>
       {:else}
-        <span class="tag"><button class="name" title="Rename it on this version" aria-label="{t}: rename it on this version"
+        <span class="tag"><button class="name" use:help={'Rename it on this version'} aria-label="{t}: rename it on this version"
           disabled={busy || !!app.working} onclick={() => { renaming = t; renamed = t }}>{t}</button><button class="x"
           aria-label="Remove the tag {t}" disabled={busy || !!app.working} onclick={() => tag(t, true)}>×</button></span>
       {/if}
     {/each}
     <button class="ghost tiny" aria-expanded={adding === 'milestone'} disabled={!!app.working || !offered.length}
       onclick={() => (adding = adding === 'milestone' ? '' : 'milestone')}
-      title="Mark a step in the song's life: Demo, Mix, Master…">{adding === 'milestone' ? 'Close' : '+ Milestone'}</button>
+      use:help={"Mark a step in the song's life: Demo, Mix, Master…"}>{adding === 'milestone' ? 'Close' : '+ Milestone'}</button>
     <button class="ghost tiny" aria-expanded={adding === 'tag'} disabled={!!app.working}
       onclick={() => (adding = adding === 'tag' ? '' : 'tag')}
-      title="Any word to find this version by, like “mix v3”">{adding === 'tag' ? 'Close' : '+ Tag'}</button>
+      use:help={'Any word to find this version by, like “mix v3”'}>{adding === 'tag' ? 'Close' : '+ Tag'}</button>
   </div>
   {#if adding === 'milestone'}
     <div class="picker">

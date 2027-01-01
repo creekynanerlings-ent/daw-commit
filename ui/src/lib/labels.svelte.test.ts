@@ -8,6 +8,9 @@ import { api } from './api'
 import { app } from './state.svelte'
 import type { Status, Task, Version } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const tick = () => new Promise(r => setTimeout(r, 0))
 
 const v = (id: string, extra: Partial<Version> = {}): Version =>
@@ -166,7 +169,7 @@ describe('TaskList', () => {
   it('says what tasks are for when there are none', () => {
     render(TaskList, { tasks: [] })
     expect(screen.getByText('No tasks yet')).toBeTruthy()
-    expect(screen.getByText(/same on every branch and version/)).toBeTruthy()
+    expect(help(/same on every branch and version/)).toBeTruthy()
   })
 })
 
@@ -183,7 +186,7 @@ describe('HistoryView', () => {
     expect(screen.getByText('Master')).toBeTruthy()
     expect(screen.getByText('rough')).toBeTruthy()
     expect(app.latestMilestone?.name).toBe('Master')
-    expect(screen.getByTitle('Tasks ticked off in this version').textContent).toMatch(/1/)
+    expect(help(/^Tasks ticked off in this version/)?.textContent).toMatch(/1/)
     expect(screen.getByText('Take a')).toBeTruthy()
     await fireEvent.click(screen.getByRole('button', { name: 'Milestones only' }))
     expect(screen.queryByText('Take a')).toBeNull()
@@ -240,7 +243,7 @@ describe('the header', () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     app.versions = [v('c', { tags: ['rough'] }), v('b', { tags: ['Mix'] }), v('a', { tags: ['Demo'] })]
     render(ProjectMain)
-    expect(screen.getByTitle('The latest milestone on the way to where you are').textContent).toMatch(/⚑ Mix ·/)
+    expect(help(/^The latest milestone on the way to where you are/)?.textContent).toMatch(/⚑ Mix ·/)
     app.versions = []
     app.status = null
   })

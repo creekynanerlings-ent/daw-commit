@@ -2,14 +2,16 @@
   // In the plug-in, an action that rewrites the project's files while Live has
   // its set open: ask first (Live will close the set and open it again), then
   // show the hand-off until the set closes (the plug-in's window goes with it).
+  import HowLink from './HowLink.svelte'
   import SaveAdvice from './SaveAdvice.svelte'
   import { dialog } from './dialog'
+  import { help } from './hint.svelte'
   import { app } from './state.svelte'
 
   const steps: Record<string, string> = {
-    closing: 'Waiting for Live to close the set…',
-    working: 'Rewriting the project’s files…',
-    reopening: 'Opening the set again in Live…',
+    closing: 'Waiting for Live…',
+    working: 'Changing the files…',
+    reopening: 'Opening the song again…',
   }
 </script>
 
@@ -17,26 +19,18 @@
   <div class="scrim" role="presentation">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="handoff-title"
       use:dialog={{ onescape: () => app.asking?.answer(false) }}>
-      <h2 id="handoff-title">{app.asking.what}: Live closes “{app.asking.set}” for a moment</h2>
-      <p>
-        Live has the set open and would save over the files, so Live closes it, DAW Commit does this, and Live
-        opens the set again. Playback stops.
-      </p>
+      <h2 id="handoff-title">{app.asking.what}</h2>
+      <p use:help={'Live would save over the files DAW Commit changes, so it closes the song, DAW Commit does this, and Live opens it again. Playback stops.'}>
+        Live closes “{app.asking.set}” for a moment.</p>
       {#if app.asking.ahead?.window_gone}
-        <p class="warn">
-          <b>This window closes and doesn't come back</b>: that version was saved before DAW Commit was on a track.
-          To come back, add DAW Commit to any track in Live (Plug-Ins › Creeky Nanerlings Productions) and choose
-          this song: it carries on where you left off.
-        </p>
+        <p class="warn" use:help={'That version was saved before DAW Commit was on a track. Add DAW Commit to any track (Plug-Ins › Creeky Nanerlings Productions) and choose this song: it carries on where you left off.'}>
+          <b>This window closes with the song.</b> Add DAW Commit to a track to come back.
+          <HowLink section="answer-live-when-it-closes-your-song" /></p>
       {/if}
       {#if app.asking.ahead?.older}
-        <p class="warn">
-          “{app.asking.set}” was last saved by {app.asking.ahead.saved_with.replace(/^Ableton /, '')}, older than your
-          Live {app.asking.ahead.live}, so Live may say it can't save over it and offer <b>Save As…</b>. If you haven't
-          changed anything since it opened, choose <b>Don't Save</b> in Live's first question instead. If you have,
-          choose Cancel there, save it in Live under the same name in the same folder (File › Save Live Set As…,
-          then Replace), and try again.
-        </p>
+        <p class="warn" use:help={`Saved by ${app.asking.ahead.saved_with.replace(/^Ableton /, '')}, older than your Live ${app.asking.ahead.live}: Live won't save over it.`}>
+          <b>Live may offer Save As…</b> Changed nothing? Choose Don't Save.
+          <HowLink section="answer-live-when-it-closes-your-song" /></p>
       {/if}
       <SaveAdvice action={app.asking.action} set={app.asking.set} />
       <div class="buttons">
@@ -52,8 +46,8 @@
     <div class="row">
       <span>{steps[app.handoff.state] ?? 'Working…'}</span>
       {#if app.handoff.state === 'closing'}
-        <span class="muted small">Chose Cancel in Live?</span>
-        <button class="ghost" onclick={() => app.stopHandOff()}>Stop</button>
+        <button class="ghost" onclick={() => app.stopHandOff()}
+          use:help={"Stops waiting. Use it if Live's question is gone and this bar stays."}>Stop</button>
       {/if}
     </div>
     {#if app.handoff.state === 'closing'}

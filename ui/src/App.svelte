@@ -4,6 +4,7 @@
   import Sidebar from './lib/Sidebar.svelte'
   import Toasts from './lib/Toasts.svelte'
   import ConfirmDialog from './lib/ConfirmDialog.svelte'
+  import HelpLine from './lib/HelpLine.svelte'
   import { app } from './lib/state.svelte'
 
   // ?view=plugin: the VST3's window (one project, the plugin's); else the
@@ -53,6 +54,7 @@
 {/if}
 <ConfirmDialog />
 <Toasts />
+<HelpLine />
 
 <style>
   .shell {

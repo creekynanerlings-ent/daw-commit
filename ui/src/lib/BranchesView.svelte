@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { help } from './hint.svelte'
   import BackupDialog from './BackupDialog.svelte'
   import BranchKind from './BranchKind.svelte'
   import MergeDialog from './MergeDialog.svelte'
@@ -72,10 +73,8 @@
   </form>
   {#if clash}<p class="small warn will" role="status">{clash}</p>
   {:else if whole && whole !== name.trim()}<p class="faint small will">It will be called “{whole}”.</p>{/if}
-  <p class="muted small">
-    A branch is a place to try something: it starts from the version you're on and takes your changes with it.
-    Switching back parks what you haven't saved as a version until you return.
-  </p>
+  <p class="muted small" use:help={"It starts from the version you're on and takes your changes with it. Switching back parks what you haven't saved until you return."}>
+    A place to try an idea.</p>
   {/if}
 
   {#each byKind as g (g.kind)}

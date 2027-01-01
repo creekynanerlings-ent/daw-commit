@@ -2,6 +2,7 @@
   // The project check (R3V's Inventory): the sets, the Live that saved each
   // and the plugins it uses, and where the samples are, missing ones first.
   // It only reads the folder: nothing changes.
+  import { help } from './hint.svelte'
   import Modal from './Modal.svelte'
   import { api } from './api'
   import { bytes } from './format'
@@ -37,8 +38,7 @@
     {#if s.missing.length}
       <section class="missing" role="alert">
         <h3>{plural(s.missing.length, 'sample')} missing</h3>
-        <p class="small">Your sets use these, but they aren't where the sets say. In Live, use
-          <b>File › Manage Files</b> to find them.</p>
+        <p class="small" use:help={"Your sets use these, but they aren't where the sets say."}>Find them in Live: <b>File › Manage Files</b>.</p>
         <ul>{#each s.missing as m}<li title={m}>{fileName(m)} <span class="faint">{m}</span></li>{/each}</ul>
       </section>
     {/if}

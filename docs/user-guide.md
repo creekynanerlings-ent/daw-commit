@@ -167,6 +167,9 @@ You do this once for each song.
 3. Click the **wrench icon** on the plugin, in the device area at the
    bottom of the screen. The plugin's window opens.
 
+   Point at anything in the window to see what it does, in the line along
+   its bottom.
+
    ![The wrench icon in the DAW Commit device's title bar](images/live-wrench.png)
 
 4. The window finds the song Live has open and asks **"Turn on versions
@@ -584,7 +587,7 @@ kept with that version.
 - WAV, AIFF and MP3 play everywhere. FLAC and OGG may not play on an older
   Mac.
 
-**If it says the file can't be played here**, open it in Live instead, or
+**If it says "Can't play this file here"**, open it in Live instead, or
 [back up the version](#back-up-a-version-as-a-live-set) and play it from
 there.
 
@@ -635,8 +638,8 @@ it, as when you go to a version.
 3. Click **Start**.
 
    While Live closes and reopens the song, you see "Opening *a version* in
-   Live…". Then you should see "Checking *a version*: play the song in
-   Live. Is it fine here?" at the top of the window.
+   Live…". Then you should see "*A version*: is it fine here?" at the top
+   of the window. Play the song in Live, then answer.
 
    ![The Find when it broke bar: Checking "Added a vocal chop": play the song in Live. Is it fine here? with It's fine here, It's wrong here, Can't tell (skip) and Stop](images/history-broke.png)
 
@@ -998,7 +1001,7 @@ While your song is open, Live closes it for a moment and opens it again.
 
    You should see how it went in the plugin window.
 
-**If the window warns "This window closes and doesn't come back"**, the
+**If the window warns "This window closes with the song"**, the
 version or branch you're going to was saved before DAW Commit was on a
 track. After Live reopens the song, add DAW Commit to any track
 (**Plug-Ins** › **Creeky Nanerlings Productions**) and open it to carry
@@ -1207,6 +1210,12 @@ there.
 | **R3V** | The version-control tool DAW Commit is built on. Its files are the `.r3v` folder and `.r3v.yaml`. |
 
 ## The window
+
+**The help line** along the bottom of the window says what a button, box
+or line does when you point at it, or reach it with **Tab**, like Live's
+Info View. The window itself keeps to a few words; the rest is there.
+Some warnings have a **How?** link, which opens this guide at the right
+section.
 
 **Tabs**, left to right at first:
 

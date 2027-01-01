@@ -2,6 +2,7 @@
   // A set's tracks as they were in a version, in History: each can be
   // brought back into the song as it is now (the other tracks stay). A
   // group brings the tracks in it. Undo in the message takes it back.
+  import { help } from './hint.svelte'
   import { api } from './api'
   import { ago, dateTime, title } from './format'
   import { app } from './state.svelte'
@@ -56,18 +57,17 @@
             {#if changed[t.id]}
               {@const c = changed[t.id]}
               <button class="link small who" disabled={!onpick || c.version === version.id} onclick={() => onpick?.(c.version)}
-                title="The version that last changed this track (on the way to this one)">{c.version === version.id ? 'changed here'
+                use:help={'The version that last changed this track (on the way to this one)'}>{c.version === version.id ? 'changed here'
                   : `last changed in “${c.title || dateTime(c.time)}”`} · {ago(c.time, app.now)} · {c.author}</button>
             {/if}
           </span>
           <button class="ghost tiny" aria-expanded={asking === t.id} disabled={!!app.working}
             onclick={() => (asking = asking === t.id ? '' : t.id)}
-            title="Put this track back as it was in this version; the other tracks stay">Bring back…</button>
+            use:help={'Put this track back as it was in this version; the other tracks stay'}>Bring back…</button>
         </div>
         {#if asking === t.id}
           <div class="ask" role="group" aria-label="Bring back {t.name}">
-            <p class="small">Put “{t.name}”{t.kind === 'GroupTrack' ? ' and the tracks in it' : ''} as it was in
-              “{name(version)}” into your song? Your other tracks stay as they are.</p>
+            <p class="small" use:help={'Your other tracks stay as they are.'}>Bring back “{t.name}”{t.kind === 'GroupTrack' ? ' and its tracks' : ''} from “{name(version)}”?</p>
             <div class="buttons">
               <button class="primary tiny" disabled={!!app.working} onclick={() => bring(t, false)}>Bring back</button>
               {#if t.here}

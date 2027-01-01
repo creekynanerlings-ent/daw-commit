@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { help } from './hint.svelte'
   import AudioPlayer from './AudioPlayer.svelte'
   import BackupDialog from './BackupDialog.svelte'
   import FileHistory from './FileHistory.svelte'
@@ -294,7 +295,7 @@
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
               {#each (v.tags ?? []).filter(t => app.isMilestone(t)) as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}><span aria-hidden="true">⚑ </span>{t}</span>{/each}
               {#each (v.tags ?? []).filter(t => !app.isMilestone(t)) as t}<span class="word">{t}</span>{/each}
-              {#if v.tasks_done?.length}<span class="todo-count" title="Tasks ticked off in this version">✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
+              {#if v.tasks_done?.length}<span class="todo-count" use:help={'Tasks ticked off in this version'}>✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
               {#if v.hidden}<span class="faint"> · hidden</span>{/if}
             </span>
           </span>
@@ -320,7 +321,7 @@
           <button class="ghost tiny" aria-pressed={!!current.star} disabled={!!app.working}
             onclick={() => current && mark(current, 'star', !current.star)}>{current.star ? '★ Starred' : '☆ Star'}</button>
           <button class="ghost tiny" disabled={!!app.working || (!current.hidden && current.id === here)}
-            title={current.hidden ? 'Show it in history again' : current.id === here ? 'You’re on this version' : 'Leave it out of history (nothing is deleted)'}
+            use:help={current.hidden ? 'Show it in history again' : current.id === here ? 'You’re on this version' : 'Leave it out of history (nothing is deleted)'}
             onclick={() => current && mark(current, 'hide', !current.hidden)}>{current.hidden ? 'Show in history' : 'Hide'}</button>
         </span>
       </p>
@@ -331,10 +332,10 @@
           {selected.id === app.versions[0]?.id ? 'Go to latest' : 'Go to this version'}
         </button>
         <button disabled={!!app.working} onclick={() => (backingUp = selected)}
-          title="Save this version as a Live Set you can open any time">Back up this version…</button>
+          use:help={'Save this version as a Live Set you can open any time'}>Back up this version…</button>
         {#if selected.parents.length && !app.status?.on_older_version && app.versions.some(v => v.id === selected?.id)}
           <button disabled={!!app.working} onclick={() => (undoing = selected)}
-            title="A new version that takes back what this one changed; everything after it stays">Undo this version</button>
+            use:help={'A new version that takes back what this one changed; everything after it stays'}>Undo this version</button>
         {/if}
       </div>
       <VersionLabels version={current} part="tags" />
@@ -350,19 +351,19 @@
               <span class="fpath">{#if f.from}<span class="faint">{f.from} → </span>{/if}{f.path}{#if f.status === 'renamed' && f.edited}<span class="faint"> (and changed)</span>{/if}</span>
               {#if f.status !== 'deleted'}
                 <button class="ghost tiny" disabled={!!app.working} onclick={() => selected && restore(selected, f.path)}
-                  title="Put this file back as it was in this version; the rest of the song stays">Restore this file</button>
+                  use:help={'Put this file back as it was in this version; the rest of the song stays'}>Restore this file</button>
               {/if}
               <button class="ghost tiny" aria-expanded={fileOpen === f.path}
                 onclick={() => (fileOpen = fileOpen === f.path ? '' : f.path)}>History of this file</button>
               {#if f.status !== 'deleted' && AUDIO.test(f.path)}
                 <button class="ghost tiny" disabled={listening.loading === `${selected?.id}:${f.path}`}
                   onclick={() => selected && listening.add(selected.id, title(selected.message) || dateTime(selected.time), f.path, app.project)}
-                  title={listening.clips.length ? 'Listen to it here; with one already open, A/B compares them' : 'Listen to it here, without opening Live'}>▶ Listen</button>
+                  use:help={listening.clips.length ? 'Listen to it here; with one already open, A/B compares them' : 'Listen to it here, without opening Live'}>▶ Listen</button>
               {/if}
               {#if f.status !== 'deleted' && /\.als$/i.test(f.path)}
                 <button class="ghost tiny" aria-expanded={tracksOpen === f.path}
                   onclick={() => (tracksOpen = tracksOpen === f.path ? '' : f.path)}
-                  title="This set's tracks as they were here: bring one back into your song">Tracks</button>
+                  use:help={"This set's tracks as they were here: bring one back into your song"}>Tracks</button>
               {/if}
             </div>
             {#if fileOpen === f.path}
@@ -389,7 +390,7 @@
         <p class="faint small">Version id: <span class="mono">{selected.id}</span>{#if selected.made_on} · saved on {selected.made_on}{/if}</p>
       </details>
     {:else}
-      <p class="muted pick">Pick a version to see what it changed, go back to it, or back it up as a Live Set.</p>
+      <p class="muted pick">Pick a version to see what it changed.</p>
     {/if}
   </aside>
 </section>

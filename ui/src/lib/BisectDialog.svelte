@@ -1,6 +1,7 @@
 <script lang="ts">
   // Starts Find when it broke: pick a version where it sounded right, and
   // one where it's wrong (the latest, unless you pick another).
+  import { help } from './hint.svelte'
   import Modal from './Modal.svelte'
   import { bisecting } from './bisect.svelte'
   import { dateTime, title } from './format'
@@ -26,9 +27,8 @@
 
 <Modal label="Find when it broke" {onclose} width={560}>
   <h2>Find when it broke</h2>
-  <p class="muted small">Something sounds wrong now that sounded right before: a click, a muddy bass, a part gone. DAW
-    Commit goes to versions in between, and you say whether each one is fine, until the version that broke it is
-    found. Each check goes to a version, so Live reopens the song if it's open.</p>
+  <p class="muted small" use:help={"DAW Commit goes to versions in between and you say if each is fine, until the one that broke it is found. Live reopens the song for each."}>
+    Say where it last sounded right; DAW Commit finds the version that broke it.</p>
   <form onsubmit={go}>
     <label>Where it sounded right
       <select bind:value={fine}>

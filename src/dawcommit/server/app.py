@@ -520,6 +520,8 @@ def create_app(api: API) -> FastAPI:
                 url = updates.RELEASES
         else:
             url = LINKS[body.name]
+            if body.name == "guide" and body.section:
+                url += "#" + body.section
         _open_url(url)
         return _ok({"opened": url})
 

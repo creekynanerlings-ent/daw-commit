@@ -3,6 +3,7 @@
   // in the Live set. The first time, it asks which: the project whose set is
   // open in Live, or a folder picked in the system's dialog; a folder not
   // tracked yet can be, there and then.
+  import { help } from './hint.svelte'
   import ProjectMain from './ProjectMain.svelte'
   import { ApiError, api } from './api'
   import { bridge } from './bridge'
@@ -123,11 +124,11 @@
         {#if found.versions}
           <h1>Show the versions of {found.name || name(found.project)}?</h1>
           <p class="muted">{found.project}</p>
-          <p class="muted">This is the song open in Live, and it has versions already. The plugin remembers it in the song.</p>
+          <p class="muted">The song open in Live, with versions already.</p>
         {:else}
           <h1>Turn on versions for {found.name || name(found.project)}?</h1>
           <p class="muted">{found.project}</p>
-          <p class="muted">This is the song open in Live. DAW Commit adds a hidden <code>.r3v</code> folder there, where your versions are kept. The plugin remembers it in the song.</p>
+          <p class="muted" use:help={'DAW Commit adds a hidden .r3v folder there, where your versions are kept. The plugin remembers the song.'}>The song open in Live.</p>
         {/if}
         <div class="buttons">
           <button onclick={() => { found = null; step = 'choose' }}>Not this song…</button>
@@ -136,7 +137,7 @@
       {:else if step === 'track'}
         <h1>Turn on versions for {name(pending)}?</h1>
         <p class="muted">{pending}</p>
-        <p class="muted">DAW Commit adds a hidden <code>.r3v</code> folder there, where your versions are kept. Then you save your first version from the Changes tab.</p>
+        <p class="muted" use:help={'DAW Commit adds a hidden .r3v folder there, where your versions are kept.'}>Then save your first version in Changes.</p>
         <div class="buttons">
           <button onclick={change}>Back</button>
           <button class="primary" disabled={busy} onclick={track}>{busy ? 'Starting…' : 'Turn on versions'}</button>
@@ -144,9 +145,9 @@
       {:else}
         <h1>Which project is this?</h1>
         {#if untitled}
-          <p class="note">This song isn't saved yet. Save it in Live (⌘S / Ctrl+S), then click <strong>Look again</strong>.</p>
+          <p class="note">Save the song in Live first (⌘S / Ctrl+S), then <strong>Look again</strong>.</p>
         {/if}
-        <p class="muted">Pick the Live project folder this set belongs to (the one with “Ableton Project Info” in it). The plugin remembers it in the set.</p>
+        <p class="muted" use:help={'The folder with “Ableton Project Info” in it. The plugin remembers it in the set.'}>Pick the song's project folder.</p>
         <div class="choices">
           {#if suggested}
             <button class="primary" onclick={() => use(suggested)}>Use {name(suggested)} <span class="faint">(open in Live)</span></button>

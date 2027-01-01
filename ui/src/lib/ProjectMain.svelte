@@ -5,6 +5,7 @@
   // it keeps its filters, search, open version and scroll position. The app shows it beside the project list; the plugin shows it
   // alone. Everything that isn't the work itself (Project check, Export,
   // Notion, Refresh, Appearance) is in the header's ⋯ menu.
+  import { help } from './hint.svelte'
   import BackupProgress from './BackupProgress.svelte'
   import { ago, bytes } from './format'
   import BranchesView from './BranchesView.svelte'
@@ -169,13 +170,13 @@
       <span>on <span class="branch">{app.branch}</span></span>
       {#if app.status?.on_older_version}<span class="past-tag">older version</span>{/if}
       {#if app.latestMilestone}
-        <span class="latest" title="The latest milestone on the way to where you are"
+        <span class="latest" use:help={'The latest milestone on the way to where you are'}
           style:--c={app.colorOf('milestones', app.latestMilestone.name) || null}>⚑ {app.latestMilestone.name} · {ago(app.latestMilestone.time, app.now)}</span>
       {/if}
       {#if app.liveBlocks}
-        <span class="pill live" title={bridge.present
+        <span class="pill live" use:help={(bridge.present
           ? 'Switching, going back or merging closes the set in Live for a moment and opens it again: you’ll be asked first.'
-          : 'Save and close the set in Live before switching, going back or merging: Live would save over the files.'}>
+          : 'Save and close the set in Live before switching, going back or merging: Live would save over the files.')}>
           <span class="dot" aria-hidden="true"></span>{app.liveBlocks === '?' ? 'Live is open' : 'Open in Live'}</span>
       {/if}
       {#if linked}
@@ -208,7 +209,7 @@
   </div>
 {/if}
 {#if app.status?.recovered}
-  <div class="banner info">A switch that stopped half-way was put back: your files are as they were before it.</div>
+  <div class="banner info">A switch that stopped half-way was put back. Nothing was lost.</div>
 {/if}
 
 <BisectBar />
@@ -224,7 +225,7 @@
     <button role="tab" id="tab-{t}" aria-controls="panel-{t}" aria-selected={app.tab === t} tabindex={app.tab === t ? 0 : -1}
       class:on={app.tab === t} class:dragging={dragging === t} class:land-before={landing === i && dragging !== t}
       class:land-after={landing === TABS.length && i === TABS.length - 1 && dragging !== t}
-      draggable="true" title="Drag to move it (Alt+←/→)"
+      draggable="true" use:help={'Drag to move it (Alt+←/→)'}
       ondragstart={e => { dragging = t; e.dataTransfer?.setData('text/plain', t) }} ondragend={() => { dragging = ''; landing = -1 }}
       ondragover={e => over(e, i)} ondrop={dropped} onclick={() => (app.tab = t)} onkeydown={e => tabKeys(e, t)}>
       {NAMES[t]}{#if n}<span class="count" class:soft={t === 'branches'}>{n}<span class="sr-only">{t === 'tasks' ? ' to do' : t === 'changes' ? ' changed' : ''}</span></span>{/if}

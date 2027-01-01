@@ -21,8 +21,14 @@ body {
   font: var(--fs)/1.45 var(--font);
 }
 
+/* The help line (HelpLine.svelte) is a strip along the window's foot, like
+   Live's Info View: the window ends above it, so it never covers anything. */
+:root {
+  --helpline-h: 2.75rem; /* two lines of small text, growing with the text size */
+}
+
 #app {
-  height: 100%;
+  height: calc(100% - var(--helpline-h));
 }
 
 button,

@@ -141,6 +141,13 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
   for musicians:
   - Use plain words, and the same terms everywhere: version, branch, park,
     milestone, stage, project check.
+  - **Little to read in the window.** Show only what the next step needs;
+    the why, options and edge cases go in the help line (`use:help`, from
+    `lib/hint.svelte.ts`: shown along the window's foot, like Live's Info
+    View), a tooltip for a short name or value, a fold, or a **How?**
+    (`HowLink`) to the guide. A message is one line; one main button per
+    dialog. Every window test fails when a line goes over 15 words or a
+    dialog over 40 (`ui/src/test-words.ts`).
   - Don't use "commit", which only the CLI says.
   - The guide is in four parts (Start here, How to, Reference, How it
     works). Each How-to section follows one pattern: when you'd do it,

@@ -12,6 +12,9 @@ import { api } from './api'
 import { app } from './state.svelte'
 import type { FileVersion, Status, Version } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const ver = (id: string, message: string, parents: string[] = []): Version =>
   ({ id, time: '2026-12-21T10:00:00Z', author: 'yi', message, parents })
 const v1 = ver('a1a1a1a1a1a1', 'first mix'), v2 = ver('b2b2b2b2b2b2', 'louder bass', [v1.id])
@@ -35,7 +38,7 @@ describe('Make this the latest', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Make this the latest' }))
     const box = screen.getByRole('textbox', { name: 'Describe the new version' }) as HTMLInputElement
     expect(box.value).toBe('Back to “first mix”')
-    expect(screen.getByText(/The newer versions stay/)).toBeTruthy()
+    expect(help(/The newer versions stay/)).toBeTruthy()
     await fireEvent.click(screen.getByRole('button', { name: 'Save as latest' }))
     expect(keep).toHaveBeenCalledWith('/Music/Song Project', 'Back to “first mix”')
     await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('ok', expect.stringMatching(/is the latest again/)))

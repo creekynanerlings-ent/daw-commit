@@ -21,6 +21,11 @@ want every part of the plug-in's window to work for them. Our aim is
 - **Listening works without the mouse.** The player's play button, its
   position slider (which says "1:05 of 3:20") and A / B are ordinary
   controls, and Find when it broke says each step's question out loud.
+- **Few words on screen, the rest on demand.** What a control does shows
+  in the help line along the window's foot when you point at it or reach
+  it with Tab, and a screen reader hears the same words as the control's
+  description. Tests fail when a line goes over 15 words or a dialog over
+  40 (`ui/src/test-words.ts`).
 - **Text follows your computer's text size,** and the window rearranges
   itself when it's small or the text is large.
 - **Colours are easy to read.** Text and controls meet WCAG AA contrast in
@@ -50,6 +55,9 @@ We'd rather tell you than have you find out:
   loads, hasn't been checked.
 - **Live's own windows**, such as the Plug-Ins list, the device's wrench
   and the "Save changes?" question, are Ableton's, not ours.
+- **The help line's words reach a screen reader as a description**
+  (`aria-description`). VoiceOver and NVDA read it, but some older screen
+  readers don't: they hear only the control's name.
 - **A few steps in the user guide** point at a picture. The words say what
   to do, but some say it more clearly with the picture.
 

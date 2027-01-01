@@ -2,6 +2,7 @@
   // Undoing a version: a new version taking back what it changed, keeping
   // everything after it. Where a later version changed the same setting,
   // pick: keep it as it is now, or take it back.
+  import { help } from './hint.svelte'
   import Modal from './Modal.svelte'
   import ConflictPicker from './ConflictPicker.svelte'
   import { ApiError, api } from './api'
@@ -58,16 +59,14 @@
   {:else if preview.action === 'nothing'}
     <p>Nothing to undo: what that version changed is already gone.</p>
   {:else}
-    <p class="muted">
-      A new version takes back what “{title(version.message) || 'this version'}” changed{#if preview.changes.length}{' '}in
-      {preview.changes.length} file{preview.changes.length === 1 ? '' : 's'}{/if}. Everything done after it stays.
+    <p class="muted" use:help={'A new version takes it back; everything done after it stays.'}>
+      Takes back what “{title(version.message) || 'this version'}” changed.
     </p>
     <ul class="incoming">
       {#each preview.changes as c (c.path)}<li><span class="faint">{STATUS_WORD[c.status] ?? c.status}</span> {c.path}</li>{/each}
     </ul>
     {#if preview.conflicts.length}
-      <h3>Changed again later</h3>
-      <p class="muted small">A later version changed these too: keep them as they are now, or take them back.</p>
+      <h3 use:help={'A later version changed these too: keep them as they are now, or take them back.'}>Changed again later</h3>
       <ConflictPicker conflicts={preview.conflicts} bind:choices ours="Keep current" theirs="Take back" />
     {/if}
     <label class="msg">
