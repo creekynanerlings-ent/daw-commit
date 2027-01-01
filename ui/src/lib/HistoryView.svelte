@@ -5,13 +5,14 @@
   import FileHistory from './FileHistory.svelte'
   import FileDetails from './FileDetails.svelte'
   import SetChanges from './SetChanges.svelte'
+  import SongChanges from './SongChanges.svelte'
   import UndoDialog from './UndoDialog.svelte'
   import VersionLabels from './VersionLabels.svelte'
   import VersionTracks from './VersionTracks.svelte'
   import Menu, { type MenuItem } from './Menu.svelte'
   import { api } from './api'
   import { branchColors, layout } from './graph'
-  import { STATUS_WORD, ago, dateTime, details, formats, isMerge, short, title } from './format'
+  import { AUDIO, STATUS_WORD, ago, dateTime, details, formats, isMerge, short, songChanged, title } from './format'
   import { AppState, app } from './state.svelte'
   import { listening } from './listen.svelte'
   import type { Change, DiffFile, Version } from './types'
@@ -37,7 +38,6 @@
   let files = $state<(Change & Partial<DiffFile>)[] | null>(null)
   let fileOpen = $state('') // the file whose history shows
   let tracksOpen = $state('') // the set whose tracks show
-  const AUDIO = /\.(wav|wave|aif|aiff|aifc|mp3|flac|ogg|m4a)$/i
   let loadingDiff = $state(false)
   let undoing = $state<Version | null>(null)
   let backingUp = $state<Version | null>(null)
@@ -249,7 +249,7 @@
       <button class="ghost filter-toggle" aria-expanded={showFilters}
         onclick={() => (filtersOpen = !filtersOpen)}
         use:help={filtersOn ? 'Turn the filters off to fold them away' : 'When it was saved, which branches, milestones, stars'}
-        >Filter{filtersOn ? ` · ${filtersOn}` : ''}</button>
+        >Filter{filtersOn ? ` (${filtersOn})` : ''}</button>
     </div>
     {#if showFilters}
     <div class="find">
@@ -314,7 +314,7 @@
             <span class="title">{title(v.message) || '(no message)'}</span>
             {#if summaryOf(v)}<span class="summary faint">{summaryOf(v)}</span>{/if}
             <span class="meta faint">
-              {v.author} · {ago(v.time, app.now)}
+              {v.author}, {ago(v.time, app.now)}
               {#if v.branches?.length}
                 {#each v.branches as b}<span class="tag" style:--c="var(--lane-{colorOf(b)})">{b}</span>{/each}
               {/if}
@@ -322,7 +322,7 @@
               {#each (v.tags ?? []).filter(t => app.isMilestone(t)) as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}><span aria-hidden="true">⚑ </span>{t}</span>{/each}
               {#each (v.tags ?? []).filter(t => !app.isMilestone(t)) as t}<span class="word">{t}</span>{/each}
               {#if v.tasks_done?.length}<span class="todo-count" use:help={'Tasks ticked off in this version'}>✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
-              {#if v.hidden}<span class="faint"> · hidden</span>{/if}
+              {#if v.hidden}<span class="faint">, hidden</span>{/if}
             </span>
           </span>
         </button>
@@ -342,7 +342,7 @@
       <h2>{title(selected.message)}</h2>
       {#if details(selected.message)}<p class="body">{details(selected.message)}</p>{/if}
       <p class="faint meta">
-        {selected.author} · {dateTime(selected.time)}
+        {selected.author}, {dateTime(selected.time)}
         <span class="marks">
           <button class="ghost tiny" aria-pressed={!!current.star} disabled={!!app.working}
             onclick={() => current && mark(current, 'star', !current.star)}>{current.star ? '★ Starred' : '☆ Star'}</button>
@@ -365,6 +365,33 @@
       {#if loadingDiff}
         <p class="muted">Reading…</p>
       {:else if files && files.length}
+        {@const song = songChanged(files)}
+        {@const sets = files.filter(f => f.status !== 'deleted' && /\.als$/i.test(f.path))}
+        {@const sounds = files.filter(f => f.status !== 'deleted' && AUDIO.test(f.path))}
+        {#if song}
+          <SongChanges changes={files} details={Object.fromEntries(files.filter(f => f.details).map(f => [f.path, f.details!]))} />
+        {/if}
+        {#if sets.length || sounds.length}
+          <!-- The song's own tools: its tracks (to bring one back) and its sounds. -->
+          <div class="song-tools">
+            {#each sets as f (f.path)}
+              <button class="ghost tiny" aria-expanded={tracksOpen === f.path}
+                onclick={() => (tracksOpen = tracksOpen === f.path ? '' : f.path)}
+                use:help={"This set's tracks as they were here: bring one back into your song"}>{sets.length > 1 ? `Tracks: ${f.path.split('/').pop()}` : 'Tracks'}</button>
+            {/each}
+            {#each sounds as f (f.path)}
+              <button class="ghost tiny" disabled={listening.loading === `${selected?.id}:${f.path}`}
+                onclick={() => selected && listening.add(selected.id, title(selected.message) || dateTime(selected.time), f.path, app.project)}
+                use:help={listening.clips.length ? 'Listen to it here; with one already open, A/B compares them' : 'Listen to it here, without opening Live'}>{sounds.length > 1 ? `▶ ${f.path.split('/').pop()}` : '▶ Listen'}</button>
+            {/each}
+          </div>
+          {#each sets as f (f.path)}
+            {#if tracksOpen === f.path && selected}
+              <VersionTracks version={selected} set={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
+            {/if}
+          {/each}
+        {/if}
+        {#snippet fileRows()}
         {#each files as f (f.path)}
           <div class="file row">
             <div class="fname">
@@ -376,24 +403,13 @@
               {/if}
               <button class="ghost tiny" class:row-tools={fileOpen !== f.path} aria-expanded={fileOpen === f.path}
                 onclick={() => (fileOpen = fileOpen === f.path ? '' : f.path)}>History of this file</button>
-              {#if f.status !== 'deleted' && AUDIO.test(f.path)}
-                <button class="ghost tiny" disabled={listening.loading === `${selected?.id}:${f.path}`}
-                  onclick={() => selected && listening.add(selected.id, title(selected.message) || dateTime(selected.time), f.path, app.project)}
-                  use:help={listening.clips.length ? 'Listen to it here; with one already open, A/B compares them' : 'Listen to it here, without opening Live'}>▶ Listen</button>
-              {/if}
-              {#if f.status !== 'deleted' && /\.als$/i.test(f.path)}
-                <button class="ghost tiny" aria-expanded={tracksOpen === f.path}
-                  onclick={() => (tracksOpen = tracksOpen === f.path ? '' : f.path)}
-                  use:help={"This set's tracks as they were here: bring one back into your song"}>Tracks</button>
-              {/if}
             </div>
             {#if fileOpen === f.path}
               <FileHistory path={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
             {/if}
-            {#if tracksOpen === f.path && selected}
-              <VersionTracks version={selected} set={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
-            {/if}
-            {#if f.details}
+            {#if song && (/\.als$/i.test(f.path) || AUDIO.test(f.path))}
+              <!-- (said above, under the song) -->
+            {:else if f.details}
               <p class="fsummary muted small">{f.details.summary}</p>
               <FileDetails details={f.details} />
             {:else}
@@ -402,13 +418,22 @@
             {/if}
           </div>
         {/each}
+        {/snippet}
+        {#if song}
+          <details class="files">
+            <summary>{files.length === 1 ? '1 file' : `${files.length} files`}</summary>
+            {@render fileRows()}
+          </details>
+        {:else}
+          {@render fileRows()}
+        {/if}
       {:else}
         <p class="muted">{selected.parents.length ? 'No file changes.' : 'The first version: the project as it was then.'}</p>
       {/if}
       <VersionLabels version={current} part="notes" />
       <details class="more">
         <summary>Details</summary>
-        <p class="faint small">Version id: <span class="mono">{selected.id}</span>{#if selected.made_on} · saved on {selected.made_on}{/if}</p>
+        <p class="faint small">Version id: <span class="mono">{selected.id}</span>{#if selected.made_on}, saved on {selected.made_on}{/if}</p>
       </details>
     {:else}
       <p class="muted pick">Pick a version to see what it changed.</p>
@@ -532,6 +557,24 @@
   .versions li:hover .star,
   .star:focus-visible {
     opacity: 1;
+  }
+
+  .song-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 6px 0;
+  }
+
+  .files {
+    margin-top: 8px;
+  }
+
+  .files summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    padding: 4px 0;
   }
 
   .fsummary {

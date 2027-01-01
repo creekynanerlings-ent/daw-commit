@@ -5,6 +5,7 @@
   import MergeDialog from './MergeDialog.svelte'
   import Menu from './Menu.svelte'
   import { api } from './api'
+  import { withSomethingNew } from './incoming'
   import { clashWith, fullName, groups, type Kind } from './branchkinds'
   import { branchColors } from './graph'
   import { ago, title } from './format'
@@ -43,21 +44,8 @@
     await app.act('Archiving', () => api.archiveBranch(app.project, b), () => `Archived ${b}`)
   }
 
-  // What the branch you're on already has: a branch whose latest version
-  // is in it has nothing new to merge.
-  let have = $derived.by(() => {
-    const all = new Map((app.allVersions.length ? app.allVersions : app.versions).map(v => [v.id, v]))
-    const seen = new Set<string>()
-    const todo = [app.branches.find(b => b.current)?.head ?? '']
-    while (todo.length) {
-      const id = todo.pop()!
-      if (!id || seen.has(id)) continue
-      seen.add(id)
-      todo.push(...(all.get(id)?.parents ?? []))
-    }
-    return { seen, known: all.size > 0 }
-  })
-  const somethingToMerge = (b: Branch) => !!b.head && !b.current && (!have.known || !have.seen.has(b.head))
+  // A branch whose latest version the one you're on has: nothing new to bring in.
+  let somethingToMerge = $derived(withSomethingNew(app.branches, app.allVersions.length ? app.allVersions : app.versions))
 
   // The same color as the branch's lane in History.
   let laneOf = $derived(branchColors(app.allVersions.length ? app.allVersions : app.versions))
@@ -94,7 +82,7 @@
         <div class="info">
           <div class="name">{b.name} {#if b.current}<span class="tag">current</span>{/if}</div>
           <div class="faint small">
-            {#if b.latest}{title(b.latest.message)} · {ago(b.latest.time, app.now)}
+            {#if b.latest}{title(b.latest.message)}, {ago(b.latest.time, app.now)}
               <button class="link" aria-label="See its versions on {b.name} (opens History)" onclick={() => app.openVersion(b.latest!.id)}>See its versions</button>
             {:else}no versions yet{/if}
           </div>
@@ -103,7 +91,7 @@
           {#if !b.current}
             {#if somethingToMerge(b)}
               <button onclick={() => (merging = b.name)} disabled={!!app.working || older}
-                title={older ? needLatest : `Bring what's new on ${b.name} into ${app.branch}`}>Merge into {app.branch}</button>
+                title={older ? needLatest : `Bring what's new on ${b.name} into ${app.branch}`}>Bring into {app.branch}</button>
             {/if}
             <button class="primary-outline" onclick={() => switchTo(b.name)} disabled={!!app.working || !b.head || older}
               title={older ? needLatest : undefined}>Switch</button>
@@ -111,8 +99,8 @@
           <Menu label="More for {b.name}" items={[
             { label: 'Back up…', run: () => (backingUp = b), disabled: !!app.working || !b.head,
               hint: 'Save this branch’s latest version as a Live Set you can open any time' },
-            ...(!b.current && !somethingToMerge(b) && b.head ? [{ label: `Merge into ${app.branch}`, run: () => (merging = b.name),
-              disabled: !!app.working || older, hint: 'Nothing new to merge right now' }] : []),
+            ...(!b.current && !somethingToMerge(b) && b.head ? [{ label: `Bring into ${app.branch}`, run: () => (merging = b.name),
+              disabled: !!app.working || older, hint: 'Nothing new to bring in right now' }] : []),
             ...(!b.current && b.name !== 'main' ? [{ label: `Put ${b.name} away`, run: () => void archive(b.name), danger: true,
               hint: 'Take it off the list. Its versions are kept.' }] : []),
           ]} />

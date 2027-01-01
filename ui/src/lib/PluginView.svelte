@@ -143,23 +143,28 @@
           <button class="primary" disabled={busy} onclick={track}>{busy ? 'Starting…' : 'Turn on versions'}</button>
         </div>
       {:else}
-        <h1>Which project is this?</h1>
+        {@const others = app.projects.filter(p => !p.missing && p.path !== suggested)}
+        <h1>Which song is this?</h1>
         {#if untitled}
           <p class="note">Save the song in Live first (⌘S / Ctrl+S), then <strong>Look again</strong>.</p>
         {/if}
-        <p class="muted" use:help={'The folder with “Ableton Project Info” in it. The plugin remembers it in the set.'}>Pick the song's project folder.</p>
+        <!-- The songs it knows, each one click; finding another folder is the
+             quieter way. -->
         <div class="choices">
           {#if suggested}
-            <button class="primary" onclick={() => use(suggested)}>Use {name(suggested)} <span class="faint">(open in Live)</span></button>
+            <button class="primary song" onclick={() => use(suggested)}>Use “{name(suggested)}”</button>
           {/if}
-          {#if bridge.present}
-            <button class:primary={!suggested} onclick={choose}>Choose folder…</button>
-          {/if}
-          <button onclick={look}>Look again</button>
-          {#each app.projects.filter(p => !p.missing && p.path !== suggested) as p}
-            <button onclick={() => use(p.path)}>{p.name}{#if p.last}<span class="faint"> · {p.branch} · {ago(p.last.time, app.now)}</span>{/if}</button>
+          {#each others as p}
+            <button class="song" class:primary={!suggested && others.length === 1} onclick={() => use(p.path)}>Use “{p.name}”{#if p.last}{" "}<span class="faint small">on {p.branch}, {ago(p.last.time, app.now)}</span>{/if}</button>
           {/each}
         </div>
+        <p class="ways">
+          {#if bridge.present}
+            <button class="ghost" class:primary={!suggested && !others.length} onclick={choose}
+              use:help={'The folder with “Ableton Project Info” in it. The plugin remembers it in the set.'}>Choose the song’s folder…</button>
+          {/if}
+          <button class="ghost" onclick={look} use:help={'Look for the song Live has open again'}>Look again</button>
+        </p>
       {/if}
       {#if error}<p class="error">{error}</p>{/if}
     </div>
@@ -187,13 +192,14 @@
     justify-items: center;
   }
 
+  /* The mark: the round dot of Save version, like Live's record button. */
   .logo {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: linear-gradient(135deg, var(--purple-2), var(--purple-5));
-    box-shadow: 0 0 0 4px var(--accent-soft);
-    margin-bottom: 6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 6px var(--accent-soft);
+    margin-bottom: 10px;
   }
 
   h1 {
@@ -205,13 +211,36 @@
     margin: 0;
   }
 
-  .choices,
   .note {
     margin: 4px 0;
     padding: 8px 12px;
     border-radius: 8px;
     background: var(--mod-soft);
     color: var(--text);
+  }
+
+  .choices {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    min-width: min(320px, 100%);
+  }
+
+  .song {
+    font-size: var(--fs-lg);
+    padding: 10px 18px;
+  }
+
+  .ways {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 6px;
+    font-size: var(--fs-sm);
+  }
+
+  .ways .ghost {
+    color: var(--muted);
   }
 
   .buttons {

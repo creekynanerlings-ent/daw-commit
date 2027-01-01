@@ -2,8 +2,9 @@
   import { help } from './hint.svelte'
   import ChangeList from './ChangeList.svelte'
   import CommitBox from './CommitBox.svelte'
+  import SongChanges from './SongChanges.svelte'
   import { api } from './api'
-  import { changeSummary, short, title } from './format'
+  import { short, songChanged, title } from './format'
   import { app } from './state.svelte'
   import type { Change } from './types'
 
@@ -16,7 +17,19 @@
     return v ? title(v.message) : id ? short(id) : ''
   })
 
+  // A song with no versions yet: one sentence and one button, not a list of
+  // every file as new. After that first save, one line says what comes next.
+  let justStarted = $state(false)
+  let fresh = $derived(!justStarted && !!app.status && !app.status.version && !app.versions.length)
+
+  async function first() {
+    const r = await app.act('Saving the first version', () => api.commit(app.project, 'First version', '', [], ''),
+      () => 'Saved your first version').catch(() => undefined)
+    if (r?.saved) justStarted = true
+  }
+
   async function commit(title: string, details: string, next: string, milestone = '') {
+    justStarted = false
     await app.act('Saving a version', async () => {
       const r = await api.commit(app.project, title, details, [], next)
       if (r.saved && milestone) await api.tag(app.project, r.to, milestone) // (in one step: saved, then marked)
@@ -46,13 +59,30 @@
 </script>
 
 <section class="view">
+  {#if fresh}
+    <div class="start">
+      <p class="lead">Save the song as it is now, so you can always come back to it.</p>
+      <button class="primary save-first" disabled={!!app.working} onclick={first}
+        use:help={'Every file in the project folder is kept, as it is now'}><span class="rec" aria-hidden="true"></span>Save first version</button>
+    </div>
+  {:else}
+  {#if justStarted}
+    <p class="next" role="status">Change something in Live, press ⌘S, and it shows up here.</p>
+  {/if}
 
   <div class="card">
     <div class="card-head">
-      <h2>{changeSummary(changes)}</h2>
+      <h2>{changes.length ? 'Changed' : 'No changes'}</h2>
       <span class="faint">since {lastSaved ? `“${lastSaved}”` : 'the start'}</span>
     </div>
-    {#if changes.length}
+    {#if changes.length && songChanged(changes)}
+      <!-- The song first, as a musician thinks of it; the files under it. -->
+      <SongChanges {changes} details={app.status?.details} />
+      <details class="files">
+        <summary>{changes.length === 1 ? '1 file' : `${changes.length} files`}</summary>
+        <ChangeList {changes} details={app.status?.details} ondiscard={discard} />
+      </details>
+    {:else if changes.length}
       <ChangeList {changes} details={app.status?.details} ondiscard={discard} />
     {:else}
       <p class="empty muted">Save in Live (⌘S / Ctrl+S) to see changes here.</p>
@@ -76,7 +106,7 @@
       {#each app.status.parked as p (p.branch + '@' + (p.at ?? ''))}
         {@const place = p.at ? `${p.branch}@${p.at}` : p.branch}
         <div class="parked">
-          <span>On <b>{p.branch}</b>{p.at ? ` (an older version)` : ''} · {p.files} file{p.files === 1 ? '' : 's'}</span>
+          <span>On <b>{p.branch}</b>{p.at ? ` (an older version)` : ''}, {p.files} file{p.files === 1 ? '' : 's'}</span>
           <span class="actions">
             <button onclick={() => bring(place)}>Bring here</button>
             <button class="danger" onclick={() => dropParked(place)}>Discard</button>
@@ -84,6 +114,7 @@
         </div>
       {/each}
     </div>
+  {/if}
   {/if}
 </section>
 
@@ -135,6 +166,55 @@
     font-size: var(--fs);
   }
 
+
+  .start {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    text-align: center;
+    margin: 10vh auto 0;
+    max-width: 420px;
+  }
+
+  .lead {
+    margin: 0;
+    font-size: var(--fs-lg);
+  }
+
+  .save-first {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: var(--fs-lg);
+  }
+
+  .rec {
+    width: .7em;
+    height: .7em;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .next {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: var(--r);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+
+  .files {
+    margin-top: 10px;
+  }
+
+  .files summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    padding: 4px 0;
+  }
 
   .empty {
     margin: 6px 0;

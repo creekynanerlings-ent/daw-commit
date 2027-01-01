@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, changeSummary, details, groupSetChanges, mark, short, title, plainChange } from './format'
+import { ago, details, songChanged, groupSetChanges, mark, short, title, plainChange } from './format'
 
 describe('format', () => {
   it('splits a message as R3V does', () => {
@@ -23,11 +23,10 @@ describe('format', () => {
     expect(ago(new Date(2026, 11, 20, 17, 33).toISOString(), tenAm)).toMatch(/20/)
   })
 
-  it('sums up changes', () => {
-    expect(changeSummary([])).toBe('No changes')
-    expect(changeSummary([{ path: 'a.wav', status: 'added' }])).toBe('1 file changed')
-    expect(changeSummary([{ path: 'Song.als', status: 'modified' }, { path: 'b', status: 'added' }]))
-      .toBe('2 files changed · 1 set')
+  it('tells a change to the song from other files', () => {
+    expect(songChanged([{ path: 'notes.txt' }])).toBe(false)
+    expect(songChanged([{ path: 'Song.als' }])).toBe(true)
+    expect(songChanged([{ path: 'Samples/Kick.WAV' }])).toBe(true)
   })
 
   it('groups a set diff by track', () => {

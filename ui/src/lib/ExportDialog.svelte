@@ -132,7 +132,7 @@
             <li>
               <div>
                 <b>{a.name || (a.webhook ? 'Send to a web address' : 'Run a script')}</b>
-                <span class="faint small">{a.on.map(e => EVENTS[e] ?? e).join(', ')}{a.project === '*' ? ' · every project' : ''}</span>
+                <span class="faint small">{a.on.map(e => EVENTS[e] ?? e).join(', ')}{a.project === '*' ? ', every project' : ''}</span>
                 <div class="faint small target">{a.webhook ?? a.run}</div>
                 {#if tested[a.id]}<div class="small" role="status">{tested[a.id]}</div>{/if}
               </div>

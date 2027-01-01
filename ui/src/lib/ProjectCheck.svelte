@@ -22,17 +22,16 @@
   const fileName = (p: string) => p.split(/[\\/]/).pop()
 </script>
 
-<Modal label="Project check" {onclose}>
-  <h2>Project check</h2>
+<Modal label="Song check" {onclose}>
+  <h2>Song check</h2>
   {#if failed}
     <p class="error">{failed}</p>
   {:else if !check}
     <p class="muted">Looking through the project…</p>
   {:else}
     {@const s = check.samples}
-    <p class="muted small">
-      {plural(check.files, 'file')} kept in versions ({bytes(check.bytes)}){#if check.ignored}; {plural(check.ignored, 'file')}
-      left out ({bytes(check.ignored_bytes)}): Live's analysis files and caches{/if}.
+    <p class="muted small" use:help={`${plural(check.files, 'file')} in its versions${check.ignored ? `; ${plural(check.ignored, 'file')} left out (${bytes(check.ignored_bytes)}): Live's analysis files and caches, which Live makes again` : ''}`}>
+      Everything's kept: {bytes(check.bytes)}.
     </p>
 
     {#if s.missing.length}
@@ -49,7 +48,7 @@
         <div class="set">
           <div><b>{set.path}</b>
             {#if set.error}<span class="error"> can't be read: {set.error}</span>
-            {:else}<span class="faint"> · saved with {(set.creator || 'Live ' + set.version).replace(/^Ableton /, '')}</span>{/if}
+            {:else}<span class="faint">, saved with {(set.creator || 'Live ' + set.version).replace(/^Ableton /, '')}</span>{/if}
           </div>
           {#if set.plugins.length}
             <div class="plugins">

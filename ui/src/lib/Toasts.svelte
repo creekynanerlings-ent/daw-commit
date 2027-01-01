@@ -38,7 +38,7 @@
   .toasts {
     position: fixed;
     right: 14px;
-    bottom: 14px;
+    bottom: calc(var(--helpline-h) + 10px); /* (above the help line) */
     z-index: 50;
     max-width: min(420px, calc(100vw - 28px));
   }

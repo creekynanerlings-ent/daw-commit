@@ -12,7 +12,7 @@
   let vs = $derived(app.versions)
   let wrong = $state(app.versions[0]?.id ?? '')
   let fine = $state(app.versions[app.versions.length - 1]?.id ?? '')
-  const name = (id: string) => { const v = vs.find(x => x.id === id); return v ? `${title(v.message) || '(no title)'} · ${dateTime(v.time)}` : '' }
+  const name = (id: string) => { const v = vs.find(x => x.id === id); return v ? `${title(v.message) || '(no title)'}, ${dateTime(v.time)}` : '' }
   let between = $derived(Math.max(0, vs.findIndex(v => v.id === fine) - vs.findIndex(v => v.id === wrong) - 1))
   let ok = $derived(vs.findIndex(v => v.id === wrong) < vs.findIndex(v => v.id === fine))
 

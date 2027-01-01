@@ -184,15 +184,16 @@ You do this once for each song.
    all there, and nothing new is added to the folder.
 
    **If it shows the wrong song**, click **Not this song…**, then **Choose
-   folder…**, and pick your song's project folder (the one with "Ableton
+   the song’s folder…**, and pick your song's project folder (the one with "Ableton
    Project Info" in it).
 
    **If it says the song isn't saved yet**, save it in Live (**⌘S** on a
    Mac, **Ctrl+S** on Windows), then click **Look again**.
 
-   You should see the **Changes** tab, listing the files in your project.
+   You should see the **Changes** tab, with one button: **Save first
+   version**. Click it to keep the song as it is now.
 
-   ![The Changes tab right after tracking starts, listing the project's files](images/first-tracked.png)
+   ![The Changes tab right after tracking starts, with Save first version](images/first-tracked.png)
 
 ### Save your first version
 
@@ -478,20 +479,21 @@ aren't lost: they're put aside (**parked**) and come back when you return.
    [Answer Live when it closes your song](#answer-live-when-it-closes-your-song).
 4. Click the wrench icon to open the plugin window again.
 
-   You should see an amber bar at the top: you're on an older version.
+   You should see an amber bar at the top: **Listening to** and the
+   version's name.
 
-   ![The amber bar: You're on an older version of main, with Back to latest, Make this the latest and Start a branch from here](images/history-older-version.png)
+   ![The amber bar: Listening to "First version", with Back to latest and ⋯](images/history-older-version.png)
 
-While you're on an older version, saving a version, merging, switching
-branches and undo wait. The amber bar gives you three ways on:
+While you're on an older version, saving a version, bringing a branch in,
+switching branches and undo wait. The amber bar gives you three ways on:
 
 - **Back to latest**: back to the newest version. (**Go to latest** on the
   newest version in History does the same.)
-- **Make this the latest**: you liked it better back then. It saves this
+- **⋯** → **Keep this one…**: you liked it better back then. It saves this
   old version, with anything you changed since, as a new version on top.
   The versions in between stay in History. Your song stays open in Live.
-- **Start a branch from here**: type a name, and a new branch starts at
-  this version, where you can save and merge.
+- **⋯** → **Start a branch from here…**: type a name, then click **Start
+  branch**. The new branch starts at this version, where you can save.
 
 **If you had unsaved changes when you went back**, they're under **Parked
 changes** in the **Changes** tab. **Bring here** brings them to where you
@@ -862,7 +864,7 @@ an old version. **Undo this version** takes back what *one* version changed.
 Try a wild idea, like a faster chorus, a stripped-back remix or a different
 drop, without touching your main song.
 
-![The Branches tab: faster chorus with Switch and Merge into main highlighted, and main marked current](images/branches.png)
+![The Branches tab: faster chorus with Switch and Bring into main highlighted, and main marked current](images/branches.png)
 
 ### Start a branch
 
@@ -937,13 +939,13 @@ Merge a branch to bring its changes into your main song.
 **Before you start:** switch to the branch you want to bring the idea
 **into** (usually **main**), and be on its latest version.
 
-1. In the **Branches** tab, click **Merge into main** next to your idea's
+1. In the **Branches** tab, click **Bring into main** next to your idea's
    branch.
 
-   **If there's no Merge button**, that branch has nothing new. The merge
-   is still under the branch's **⋯**.
+   **If there's no Bring into main button**, that branch has nothing new.
+   It's still under the branch's **⋯**.
 
-2. You should see which versions come in. Click **Merge**.
+2. You should see which versions come in. Click **Bring in**.
 
    Changes from both branches are combined, even on the same track: one
    branch can change a track's volume while the other changes an effect on
@@ -976,7 +978,7 @@ the *same* plugin count as one setting changed on both branches.
 
 ## Answer Live when it closes your song
 
-**Go to this version**, **Undo this version**, **Switch**, **Merge**,
+**Go to this version**, **Undo this version**, **Switch**, **Bring in**,
 **Discard** and bringing back parked changes rewrite your song's files.
 While your song is open, Live closes it for a moment and opens it again.
 [Why?](#why-live-closes-and-reopens-your-song)
@@ -1135,7 +1137,7 @@ or duplicate Music Projects yourself first: DAW Commit only makes it after
    You should see the window change straight away. It's kept for every song
    on this computer.
 
-![The ⋯ menu: Change project, Project check, Export, Notion, Milestones, Stages, Refresh, About and help, and Appearance with Dark, Light and Match my computer](images/more-menu.png)
+![The ⋯ menu: Change project, Song check, Export, Notion, Milestones, Stages, Refresh, About and help, and Appearance with Dark, Light and Match my computer](images/more-menu.png)
 
 ![The Tasks tab in the light window](images/appearance-light.png)
 
@@ -1244,7 +1246,7 @@ to Changes, Tasks, Branches, History.
 
 - **Change project…**: pick another song's project folder for this
   plugin, as in [step 4 of the tutorial](#add-the-plugin-to-the-song).
-- **Project check**: the songs in the project, the Live that saved them,
+- **Song check**: the songs in the project, the Live that saved them,
   their plugins, and where the samples are. See
   [Check the project](#check-the-project-plugins-samples-which-live).
 - **Find when it broke…** (with three or more versions): see
@@ -1262,13 +1264,13 @@ to Changes, Tasks, Branches, History.
 **Labels and bars at the top:**
 
 - **on main** (or a branch's name): the branch you're on.
-- **⚑ Mix · 3 days ago** (for example): the latest milestone on the way to
+- **⚑ Mix, 3 days ago** (for example): the latest milestone on the way to
   where you are.
 - **Open in Live**: your song is open in Live, so switching, going back or
   merging closes and reopens it. This is information, not an error.
 - **Linked to Notion** or **Notion: needs a look**: the song's Notion link.
 - **The amber bar**: you're on an older version, with **Back to latest**,
-  **Make this the latest** and **Start a branch from here**.
+  and **Keep this one…** and **Start a branch from here…** in its **⋯**.
 - **The blue bar**: DAW Commit is waiting for Live to close or open your
   song, and says which button to click in Live.
 - **A backup's progress bar**, with **Stop**.
@@ -1404,13 +1406,13 @@ computer, not about DAW Commit.
 
 ### Check the project: plugins, samples, which Live
 
-Click **⋯** → **Project check**. It lists each song in the project, the
+Click **⋯** → **Song check**. It lists each song in the project, the
 Live that saved it, the plugins it uses, and where your samples are: in the
 project folder, elsewhere on your computer, or from Live packs. **Missing**
 samples are listed first, in red. To find them, use Live's **File** →
 **Manage Files**. The check only reads: it changes nothing.
 
-![Project check: 1 sample missing in red, then the set, its plugins, and where the samples are](images/project-check.png)
+![Song check: 1 sample missing in red, then the set, its plugins, and where the samples are](images/project-check.png)
 
 ### "needs R3V … or later"
 

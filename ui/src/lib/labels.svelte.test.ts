@@ -208,7 +208,7 @@ describe('ChangesView', () => {
 
   it('saves with what to try next', async () => {
     app.project = '/p'
-    app.status = { project: 'Song', branch: 'main', version: '', on_older_version: false,
+    app.status = { project: 'Song', branch: 'main', version: 'a'.repeat(64), on_older_version: false,
       changes: [{ path: 'Song.als', status: 'modified' }] } as unknown as Status
     acting()
     const commit = vi.spyOn(api, 'commit').mockResolvedValue({ saved: { id: 'x'.repeat(64) } } as never)
@@ -223,7 +223,7 @@ describe('ChangesView', () => {
   it('saves and marks the milestone in one step', async () => {
     app.project = '/p'
     app.milestones = DEFAULTS
-    app.status = { project: 'Song', branch: 'main', version: '', on_older_version: false,
+    app.status = { project: 'Song', branch: 'main', version: 'a'.repeat(64), on_older_version: false,
       changes: [{ path: 'Song.als', status: 'modified' }] } as unknown as Status
     acting()
     const id = 'y'.repeat(64)
@@ -245,7 +245,7 @@ describe('the header', () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     app.versions = [v('c', { tags: ['rough'] }), v('b', { tags: ['Mix'] }), v('a', { tags: ['Demo'] })]
     render(ProjectMain)
-    expect(help(/^The latest milestone on the way to where you are/)?.textContent).toMatch(/⚑ Mix ·/)
+    expect(help(/^The latest milestone on the way to where you are/)?.textContent).toMatch(/⚑ Mix,/)
     app.versions = []
     app.status = null
   })

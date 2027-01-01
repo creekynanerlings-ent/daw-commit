@@ -182,7 +182,7 @@ describe('Sidebar: where each project is at', () => {
     const names = () => screen.getAllByRole('button').map(b => b.textContent ?? '').filter(t => /Old idea|Midnight/.test(t) && !t.startsWith('×'))
     expect(names()[0]).toMatch(/^Midnight Drive/)
     const line = screen.getByRole('button', { name: /^Midnight Drive/ }).querySelector('.where')?.textContent ?? ''
-    expect(line).toMatch(/^main · Dec 25, 2026 · Mix · ☐ 2/)
+    expect(line).toMatch(/^main, Dec 25, 2026, Mix, ☐ 2/)
     expect(help(/^Changes not saved as a version yet/)).toBeTruthy()
     await fireEvent.change(screen.getByRole('combobox', { name: 'Order of the projects' }), { target: { value: 'oldest' } })
     expect(names()[0]).toMatch(/^Old idea/)

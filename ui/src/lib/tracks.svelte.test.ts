@@ -53,10 +53,11 @@ describe('A version’s tracks', () => {
       { id: '9', name: 'Bass', changed: { version: ver.id, time: '2026-12-20T10:00:00Z', author: 'Sam', title: 'drop finally hits' } }])
     const onpick = vi.fn()
     render(VersionTracks, { version: ver, set: 'Song.als', onpick })
-    const who = await screen.findByRole('button', { name: /last changed in “brighter pad” · .* · Sam/ })
+    const who = await screen.findByRole('button', { name: /^changed (?!here)/ }) // (when, short; the version's name and who in its help)
+    expect(who.getAttribute('aria-description')).toMatch(/Last changed in “brighter pad”, .*, by Sam/)
     await fireEvent.click(who)
     expect(onpick).toHaveBeenCalledWith(other)
-    expect((screen.getByRole('button', { name: /changed here/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'changed here' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('says when the set can’t be read', async () => {

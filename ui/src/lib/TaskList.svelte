@@ -191,19 +191,22 @@
     <p class="sync faint" role="status">
       {#if app.notionSyncing}Syncing with Notion…
       {:else if sync.last_error}<span class="warn">Notion: {sync.last_error.message}</span>
-      {:else if sync.synced_at}Synced with Notion · {ago(sync.synced_at, app.now)}
+      {:else if sync.synced_at}Synced with Notion, {ago(sync.synced_at, app.now)}
       {:else}Linked to Notion{/if}
-      {#if app.notion?.waiting}<span> · {app.notion.waiting} waiting to send</span>{/if}
+      {#if app.notion?.waiting}<span>, {app.notion.waiting} waiting to send</span>{/if}
       <button class="ghost tiny" disabled={app.notionSyncing} onclick={() => app.syncNotion()}>Sync now</button>
     </p>
   {/if}
 
   <form class="add" onsubmit={add}>
     <input aria-label="New task" placeholder="Add a task, e.g. “kick too loud in the drop”" bind:value={text} />
-    <select class="chip" class:empty={!newStage} style:--c={tint(newStage)} aria-label="Stage for the new task" bind:value={newStage}>
-      <option value="">{filter ? `Stage: ${filter}` : '+ Stage'}</option>
-      {#each stages as s}<option value={s}>{s}</option>{/each}
-    </select>
+    {#if app.tasks.length}
+      <!-- (stages come in once there's a task: a first task is just words) -->
+      <select class="chip" class:empty={!newStage} style:--c={tint(newStage)} aria-label="Stage for the new task" bind:value={newStage}>
+        <option value="">{filter ? `Stage: ${filter}` : '+ Stage'}</option>
+        {#each stages as s}<option value={s}>{s}</option>{/each}
+      </select>
+    {/if}
     <button type="submit" class="primary" disabled={!text.trim()}>Add</button>
   </form>
 

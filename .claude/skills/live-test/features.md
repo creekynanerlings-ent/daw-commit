@@ -97,14 +97,15 @@ the change that adds it.
   fold a heading.
 - **Switch with Live open** — Switch; answer Live — Live reopens the song as
   it is on that branch; unsaved changes parked, back on return.
-- **Merge** — Merge into main — the dialog; after it, main has the idea's
-  change.
+- **Bring in** — Bring into main — the dialog (its note folded); after it,
+  main has the idea's change.
 
 ## window
 - **Tab order** — drag a tab; ⋯ › Reset tab order — kept after reopening;
   back to Changes, Tasks, Branches, History.
 - **Dark and light** — ⋯ › Window › Dark / Light — the window follows.
 - **The new look** — open each tab beside Live — graphite like Live's own window, the Atkinson font; Changes is one line with **● Save version** (+ Details, next task, milestone folds out); History shows only the search and **Filter**; a version's Back up and Undo are in its ⋯; a task's or file's buttons are grey until you point at the row.
+- **Easy without help** — a new song, a change, an older version — first run: the found song is one big Use “…” button; a new song shows only **● Save first version**, then one line about ⌘S; Changes says what changed in the song first, with the files folded under it; an older version is one amber line (**Back to latest**, the rest in its ⋯); the switch message says where your unsaved change waits; Branches shows a count only when a branch has something new.
 - **Small window / large text** — make the plug-in window small — nothing
   cut off.
 - **Less to read, and the help line** — open the plug-in window and go through each tab, the ⋯ menu and its dialogs: each shows a few short lines. Point at a button or line, or Tab to it: the strip along the window's foot says what it does, and clears when you leave. In the hand-off dialog a warning's **How?** opens the user guide in the browser at "Answer Live when it closes your song". With Live's text bigger (or the Mac's larger text), the strip still shows two whole lines.

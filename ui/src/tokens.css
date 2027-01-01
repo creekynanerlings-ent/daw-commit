@@ -86,10 +86,12 @@
   /* Type. */
   --font: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* In rem, so text follows the browser's or system's text size (16px a
-     rem by default: 11, 12, 13, 15 and 20px). */
-  --fs-xs: .6875rem;
-  --fs-sm: .75rem;
+  /* Three sizes, in rem so text follows the browser's or system's text
+     size (16px a rem by default): 13px for everything, 15px for what you
+     type and the save line, 20px for a heading. (xs and sm are kept as names:
+     quieter text is told by its colour, not a smaller size.) */
+  --fs-xs: .8125rem;
+  --fs-sm: .8125rem;
   --fs: .8125rem;
   --fs-lg: .9375rem;
   --fs-xl: 1.25rem;

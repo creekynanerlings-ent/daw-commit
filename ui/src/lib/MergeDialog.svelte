@@ -31,8 +31,8 @@
   async function merge() {
     busy = true
     try {
-      await app.act('Merging', () => api.merge(app.project, branch, { message, resolve: { ...choices } }),
-        r => r.action === 'up-to-date' ? `${branch} has nothing new for you` : `Merged ${branch}`,
+      await app.act('Bringing it in', () => api.merge(app.project, branch, { message, resolve: { ...choices } }),
+        r => r.action === 'up-to-date' ? `${branch} has nothing new for you` : `Brought ${branch} into ${app.branch}`,
         { action: 'merge', body: { branch, message, resolve: { ...choices } } })
       onclose()
     } catch (e) {
@@ -49,8 +49,8 @@
   }
 </script>
 
-<Modal label="Merge {branch}" {onclose} width={620}>
-  <h2>Merge <span class="accent">{branch}</span> into <span class="accent">{app.branch}</span></h2>
+<Modal label="Bring in {branch}" {onclose} width={620}>
+  <h2>Bring <span class="accent">{branch}</span> into <span class="accent">{app.branch}</span></h2>
   {#if error}
     <p class="error">{error}</p>
   {:else if !preview}
@@ -64,7 +64,7 @@
     </p>
     <ul class="incoming">
       {#each preview.versions.slice(0, 6) as v}
-        <li>{title(v.message) || 'A version with no name'}<span class="faint"> · {ago(v.time, app.now)}</span>{#if v.wip}<span class="wip">unfinished</span>{/if}</li>
+        <li>{title(v.message) || 'A version with no name'}<span class="faint">, {ago(v.time, app.now)}</span>{#if v.wip}<span class="wip">unfinished</span>{/if}</li>
       {/each}
     </ul>
     {#if preview.conflicts.length}
@@ -74,10 +74,11 @@
     {:else}
       <p class="muted small">Changes from both branches are combined; nothing clashes.</p>
     {/if}
-    <label class="msg">
-      <span class="muted small">Description</span>
-      <textarea rows="3" bind:value={message}></textarea>
-    </label>
+    <!-- (the note writes itself; changing it is there if wanted) -->
+    <details class="msg">
+      <summary class="muted small">Note for this version</summary>
+      <textarea rows="3" aria-label="Note for this version" bind:value={message}></textarea>
+    </details>
   {/if}
   <div class="buttons">
     {#if preview?.action === 'up-to-date'}
@@ -85,7 +86,7 @@
     {:else}
       <button onclick={onclose}>Cancel</button>
       <button class="primary" disabled={busy || !preview || !!error} onclick={merge}>
-        {busy ? 'Merging…' : 'Merge'}
+        {busy ? 'Bringing in…' : 'Bring in'}
       </button>
     {/if}
   </div>

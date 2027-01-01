@@ -182,7 +182,7 @@
         use:help={"Opens Notion's sign-in in your browser. Its Studio Tasks become this song's tasks, and each version you save adds a note to the song's page."}>Connect with Notion</button>
     {/if}
   {:else if link}
-    <p class="small">Linked to <b>{link.title}</b>{#if link.synced_at}<span class="faint"> · synced {when(link.synced_at)}</span>{/if}</p>
+    <p class="small">Linked to <b>{link.title}</b>{#if link.synced_at}<span class="faint">, synced {when(link.synced_at)}</span>{/if}</p>
     {#if n.waiting}<p class="small faint">{n.waiting} to send</p>{/if}
     {#if link.last_error}<p class="small error" role="alert">Sync paused: {link.last_error.message}</p>{/if}
     <div class="row">

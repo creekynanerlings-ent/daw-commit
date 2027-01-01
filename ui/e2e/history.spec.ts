@@ -30,7 +30,7 @@ test('a set’s tracks say which version last changed them', async ({ page, song
   await page.getByRole('button', { name: 'Tracks' }).click()
   const tracks = page.getByRole('list', { name: /^Tracks in Song.als/ })
   await expect(tracks.locator('li', { hasText: 'Vital, brighter' })).toContainText('changed here')
-  await expect(tracks.locator('li').filter({ hasText: /last changed in “First version”/ }).first()).toBeVisible()
+  await expect(tracks.locator('li').filter({ hasText: /changed \d+ versions? before/ }).first()).toBeVisible()
 })
 
 test('bring back one track from an old version: the song shows it changed', async ({ page, song }) => {
@@ -42,5 +42,6 @@ test('bring back one track from an old version: the song shows it changed', asyn
   await vital.getByRole('button', { name: 'Bring back…' }).click()
   await page.getByRole('group', { name: /^Bring back/ }).getByRole('button', { name: 'Bring back', exact: true }).click()
   await tab(page, 'Changes').click()
-  await expect(page.getByText('Song.als').first()).toBeVisible()
+  await expect(page.locator('#panel-changes details.files > summary')).toHaveText(/^\d+ files?$/) // (the song's change first, its file folded under it)
+  await expect(page.getByRole('tabpanel', { name: /Changes/ }).getByText(/Vital/).first()).toBeVisible()
 })

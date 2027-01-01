@@ -6,6 +6,7 @@
   // lost), or a new branch that starts here.
   import { help } from './hint.svelte'
   import BranchKind from './BranchKind.svelte'
+  import Menu from './Menu.svelte'
   import { api } from './api'
   import { clashWith, fullName, type Kind } from './branchkinds'
   import { short, title } from './format'
@@ -17,7 +18,8 @@
   let kind = $state<Kind>('idea')
   let milestone = $state('')
   let clash = $derived(clashWith(fullName(kind, milestone, name), app.branches))
-  let keeping = $state(false) // the description box for Make this the latest
+  let keeping = $state(false) // the description box for Keep this one
+  let branching = $state(false) // the form for Start a branch from here
   let keepMessage = $state('')
   let here = $derived(app.allVersions.find(v => v.id === app.status?.version) ?? app.versions.find(v => v.id === app.status?.version))
 
@@ -28,6 +30,7 @@
 
   function askKeep() {
     keepMessage = `Back to “${here ? title(here.message) : short(app.status?.version ?? '')}”`
+    branching = false
     keeping = true
   }
 
@@ -36,7 +39,7 @@
     const m = keepMessage.trim()
     if (!m) return
     // (it saves the files as they are: Live can keep the song open)
-    const r = await app.act('Making it the latest', () => api.keep(app.project, m),
+    const r = await app.act('Keeping this one', () => api.keep(app.project, m),
       r => r.saved ? 'Saved: this version is the latest again, and the newer ones are still in History'
         : 'It is the same as the latest version: you are on the latest')
     if (r) keeping = false
@@ -47,94 +50,96 @@
     const n = fullName(kind, milestone, name)
     if (!n) return
     await app.act('Starting a branch', () => api.newBranch(app.project, n),
-      () => `You're on ${n} now, starting from this version: you can save and merge here`)
+      () => `You're on ${n} now, starting from this version: you can save and bring it in later`)
     name = ''
+    branching = false
   }
 </script>
 
-<div class="older" role="status">
-  <p class="lead">
-    <b>You're on an older version of {app.branch}</b>
-    {#if here}(“{title(here.message)}”){/if}.
+<!-- One slim line, like Live's own notices: where you are, the way back,
+     and the other two choices in its ⋯ (each opens its own small form). -->
+<div class="older">
+  <p class="line" role="status" use:help={`An older version of ${app.branch}. ${what} need the latest, because a new version goes on top of it.`}>
+    <span class="dot" aria-hidden="true"></span>
+    <span class="where">Listening to {#if here}“{title(here.message)}”{:else}an older version{/if}</span>
   </p>
-  <p class="why" use:help={`${what} need the latest version, because a new version goes on top of it.`}>Look and listen, then:</p>
-  <div class="ways">
-    <button class="primary" onclick={back} disabled={!!app.working}>Back to latest</button>
-    <button onclick={askKeep} disabled={!!app.working || keeping}
-      use:help={'Save this version (with any changes) as a new version on top of the latest. Nothing is lost.'}>Make this the latest</button>
-    <span class="or">or</span>
-    <form onsubmit={branchHere}>
-      <BranchKind bind:kind bind:milestone {name} />
-      <input placeholder="New branch name" bind:value={name} aria-label="Branch to start from this version" />
-      <button type="submit" disabled={!name.trim() || !!clash || !!app.working}>Start a branch from here</button>
-    </form>
-    {#if clash}<p class="small warn" role="status">{clash}</p>{/if}
-  </div>
-  {#if keeping}
-    <form class="keep" onsubmit={keep}>
-      <p class="why" use:help={'The newer versions stay in History.'}>A new version on top of the latest.</p>
-      <div class="row">
-        <input bind:value={keepMessage} aria-label="Describe the new version" />
-        <button type="button" onclick={() => (keeping = false)}>Cancel</button>
-        <button type="submit" class="primary" disabled={!keepMessage.trim() || !!app.working}>Save as latest</button>
-      </div>
-    </form>
-  {/if}
+  <button class="primary" onclick={back} disabled={!!app.working}>Back to latest</button>
+  <Menu label="Other choices for this version" items={[
+    { label: 'Keep this one…', run: askKeep, disabled: !!app.working,
+      hint: 'Save this version (with any changes) as the newest, on top of the latest. Nothing is lost.' },
+    { label: 'Start a branch from here…', run: () => { keeping = false; branching = true }, disabled: !!app.working,
+      hint: 'Try an idea from this version on its own branch' },
+  ]} />
 </div>
+{#if branching}
+  <form class="more" onsubmit={branchHere}>
+    <BranchKind bind:kind bind:milestone {name} />
+    <!-- svelte-ignore a11y_autofocus -->
+    <input placeholder="New branch name" bind:value={name} aria-label="Branch to start from this version" autofocus />
+    <button type="button" class="ghost" onclick={() => (branching = false)}>Cancel</button>
+    <button type="submit" class="primary" disabled={!name.trim() || !!clash || !!app.working}>Start branch</button>
+    {#if clash}<p class="small warn" role="status">{clash}</p>{/if}
+  </form>
+{/if}
+{#if keeping}
+  <form class="more" onsubmit={keep}>
+    <!-- svelte-ignore a11y_autofocus -->
+    <input bind:value={keepMessage} aria-label="Describe the new version" autofocus
+      use:help={'It goes on top of the latest; the newer versions stay in History.'} />
+    <button type="button" class="ghost" onclick={() => (keeping = false)}>Cancel</button>
+    <button type="submit" class="primary" disabled={!keepMessage.trim() || !!app.working}>Keep this one</button>
+  </form>
+{/if}
 
 <style>
   .older {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 6px 12px;
+    border-radius: var(--r);
     background: var(--warn-bg);
     border: 1px solid var(--warn-line);
-    border-radius: var(--r);
-    padding: 10px 12px;
   }
 
-  p {
-    margin: 0 0 6px;
-  }
-
-  .lead b {
-    color: var(--warn);
-  }
-
-  .why {
-    font-size: var(--fs-sm);
-    color: var(--muted);
-    margin-bottom: 8px;
-  }
-
-  .ways {
+  .line {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  .where {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warn);
+  }
+
+  .more {
+    display: flex;
     flex-wrap: wrap;
-  }
-
-  .or {
-    color: var(--muted);
-    font-size: var(--fs-sm);
-  }
-
-  form {
-    display: flex;
+    align-items: center;
     gap: 6px;
+    margin-top: 6px;
+  }
+
+  .more input {
     flex: 1;
-    min-width: 260px;
+    min-width: 160px;
   }
 
-  input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  form.keep {
-    display: block;
-    margin-top: 10px;
-  }
-
-  .keep .row {
-    display: flex;
-    gap: 6px;
+  .more .warn {
+    flex-basis: 100%;
+    margin: 0;
   }
 </style>

@@ -140,7 +140,7 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
 - **User-facing text** (the UI, `docs/user-guide.md`, the release notes) is
   for musicians:
   - Use plain words, and the same terms everywhere: version, branch, park,
-    milestone, stage, project check.
+    milestone, stage, song check.
   - **Little to read in the window.** Show only what the next step needs;
     the why, options and edge cases go in the help line (`use:help`, from
     `lib/hint.svelte.ts`: shown along the window's foot, like Live's Info
