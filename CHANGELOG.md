@@ -2,6 +2,53 @@
 
 Newest first.
 
+## 0.4.0 - 2026-12-31
+
+### For musicians
+- **It finds your song:** the first time you open the plugin's window, it finds the song Live has open and asks to turn on versions for it. A song that has versions already (copied, moved, or from another computer) offers **Show versions** instead, and nothing new is added to its folder.
+- **Changes says exactly what changed**, in every file: a track's volume from and to, a device added or a setting turned, a sample edited, moved or pointed at another file. What Live adds on its own when a newer Live re-saves an older set no longer shows up as a change.
+- **Bring back one track:** in History, a version's **Tracks** lists its tracks as they were; **Bring back…** puts one back into your song as it was, or **Keep both** adds it as a copy. Your other tracks stay as they are.
+- **See when a track last changed:** each track in that list says which version last changed it, when, and who saved it.
+- **Listen to a version** in the window, without opening Live: **▶ Listen** on a bounce, and open a second one to compare them (A/B) at the same point.
+- **Find when it broke:** ⋯ → **Find when it broke…** goes to versions in between and asks you to play each one in Live, until the version that broke it is found.
+- **Milestones and tags are apart:** **+ Milestone** marks a step in the song's life (Demo, Mix, Master…), **+ Tag** adds any word to find a version by.
+- **Branches by kind:** a new branch can be an Idea, a Milestone (like *mix/*) or an Edit, as in *idea/louder chorus*, and the Branches tab groups them. You can also type your own kind with a "/".
+- **Changes is the first tab**, and you can drag the tabs into your own order (⋯ → **Reset tab order** puts it back).
+- **Songs on external drives:** backing up onto an exFAT drive works, a quick change soon after saving on a FAT32 drive is no longer missed, and a version with two files a drive would see as one (*Kick.wav* and *kick.wav*) is refused before switching to it or backing it up there, naming them, instead of keeping only one.
+- Fixed: a song copied or synced after switching branches no longer shows its set as changed with nothing in it.
+- Fixed at the plugin's size: Changes no longer runs wider than the window (hiding **Save version**), History no longer jumps while you click, and the player says **Ready to play** until it plays.
+
+### Added
+- `dcm tracks`, `dcm bring` (`--keep-both`) and `dcm blame`; `GET /api/current` (the song Live has open, from Live's log: `platform/livelog.py`).
+- Branch names with a kind: stored as Git stores refs, `.r3v/branches/idea/louder chorus` in a folder; `idea` and `idea/x` can't both be branches.
+- Browser tests with Playwright (`npm run e2e`: WebKit and Chromium against a real engine), and the `/live-test` skill with test builds (`build_engine.py --test-build`).
+
+### Changed
+- Changes' and History's details are said in plain words by `diff/explain.py`; R3V's own lines are unchanged (the oracle tests compare them).
+
+### Fixed
+- A set relinked by a switch counts as that version's set when only its project-relative samples' absolute paths differ.
+- Live 12's bookkeeping when it re-saves an older set (empty automation wrappers, freeze notes, Core Library and preset locations, new device settings) is no longer said as a change.
+
+### Internal
+- CI runs the browser tests on Mac (WebKit) and Windows (Chromium).
+
+### Compatibility
+- Reads and writes R3V 0.3.0 projects and versions (unchanged). R3V never reads DAW Commit's branch files, so a branch with a kind (*idea/x*) works as before when R3V opens the project.
+
+### Privacy
+- Nothing new is sent anywhere. Finding the song reads Live's own log on this computer.
+
+### Testing
+- Tried in Ableton Live 12.4 on a Mac with a test build: finding the song, Show versions, Changes, History, the player and the tracks list. Switching branches, Find when it broke and Bring back were tested in the browser tests, not in Live.
+
+### Installing
+Download **DAW Commit 0.4.0.pkg** (Mac, Apple Silicon or Intel, macOS 11 or later) or **DAW Commit 0.4.0 Setup.exe** (Windows) below, quit Live, and run it. It replaces the version you have, and your versions stay as they are. The installers aren't signed yet:
+- Mac: if it "can't be opened", click Done, then go to System Settings > Privacy & Security and click **Open Anyway** next to DAW Commit.
+- Windows: if it says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+Then in Live, open Settings > Plug-Ins and click **Rescan**.
+
 ## 0.3.2 - 2026-12-31
 
 ### For musicians
