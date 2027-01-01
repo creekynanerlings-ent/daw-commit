@@ -4,21 +4,30 @@
 
 import type { Branch, ListItem } from './types'
 
-export type Kind = 'idea' | 'milestone' | 'edit' | 'none'
+export type Kind = 'idea' | 'milestone' | 'custom'
 
 export const KINDS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'idea', label: 'Idea', hint: 'Something to try: a different drop, a new bass' },
   { kind: 'milestone', label: 'Milestone', hint: 'Work towards a milestone: mix, master' },
-  { kind: 'edit', label: 'Edit', hint: 'A version of the song to keep beside it: radio, extended, club, instrumental, clean' },
-  { kind: 'none', label: 'None', hint: 'Just the name, as you type it' },
+  { kind: 'custom', label: 'Custom…', hint: 'Your own kind, in front of the name: vocals/take 2' },
 ]
 
-/** A branch's whole name: the kind's part in front, unless the name has its own "/" or the kind is None. */
-export function fullName(kind: Kind, milestone: string, name: string): string {
+/** A branch's whole name: the kind's part in front (a Custom kind left empty: just the name). */
+export function fullName(kind: Kind, milestone: string, name: string, custom = ''): string {
   const n = name.trim()
-  if (!n || n.includes('/')) return n
-  const front = kind === 'idea' ? 'idea' : kind === 'edit' ? 'edit' : kind === 'milestone' ? milestone.trim().toLowerCase() : ''
+  if (!n) return ''
+  const front = kind === 'idea' ? 'idea' : kind === 'milestone' ? milestone.trim().toLowerCase() : custom.trim().toLowerCase()
   return front ? `${front}/${n}` : n
+}
+
+/** In the window the kind comes only from the menu: why a name or a Custom kind can't have a "/" ("" when neither has). */
+export const slashIn = (name: string, custom = ''): string =>
+  name.includes('/') || custom.includes('/') ? 'Pick the kind from the menu, not with “/”.' : ''
+
+/** The kinds the song's branches use that the menu doesn't already have (Idea, the milestones): to offer again. */
+export function usedKinds(branches: Branch[], milestones: ListItem[]): string[] {
+  const built = new Set(['', 'idea', ...milestones.map(m => m.name.toLowerCase())])
+  return [...new Set(branches.map(b => kindOf(b.name).toLowerCase()))].filter(k => !built.has(k)).sort()
 }
 
 /** The kind part of a branch's name ("" for none): all but its last part. */
@@ -62,7 +71,7 @@ export function clashWith(name: string, branches: Branch[]): string {
     if (k.startsWith(low + '/'))
       return `There’s a branch “${b.name}”, so “${name.trim()}” is the name of a kind. Pick another name or kind.`
     if (low.startsWith(k + '/'))
-      return `There’s already a branch “${b.name}”, so “${name.trim()}” can’t be made. Pick another kind, or None.`
+      return `There’s already a branch “${b.name}”, so “${name.trim()}” can’t be made. Pick another name or kind.`
   }
   return ''
 }

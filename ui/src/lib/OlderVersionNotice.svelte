@@ -8,7 +8,7 @@
   import BranchKind from './BranchKind.svelte'
   import Menu from './Menu.svelte'
   import { api } from './api'
-  import { clashWith, fullName, type Kind } from './branchkinds'
+  import { clashWith, fullName, slashIn, type Kind } from './branchkinds'
   import { short, title } from './format'
   import { app } from './state.svelte'
 
@@ -17,7 +17,8 @@
   let name = $state('')
   let kind = $state<Kind>('idea')
   let milestone = $state('')
-  let clash = $derived(clashWith(fullName(kind, milestone, name), app.branches))
+  let custom = $state('')
+  let clash = $derived(slashIn(name, custom) || clashWith(fullName(kind, milestone, name, custom), app.branches))
   let keeping = $state(false) // the description box for Keep this one
   let branching = $state(false) // the form for Start a branch from here
   let keepMessage = $state('')
@@ -47,7 +48,7 @@
 
   async function branchHere(e: Event) {
     e.preventDefault()
-    const n = fullName(kind, milestone, name)
+    const n = fullName(kind, milestone, name, custom)
     if (!n) return
     await app.act('Starting a branch', () => api.newBranch(app.project, n),
       () => `You're on ${n} now, starting from this version: you can save and bring it in later`)
@@ -73,7 +74,7 @@
 </div>
 {#if branching}
   <form class="more" onsubmit={branchHere}>
-    <BranchKind bind:kind bind:milestone {name} />
+    <BranchKind bind:kind bind:milestone bind:custom />
     <!-- svelte-ignore a11y_autofocus -->
     <input placeholder="New branch name" bind:value={name} aria-label="Branch to start from this version" autofocus
       autocapitalize="off" autocorrect="off" spellcheck="false" />

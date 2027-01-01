@@ -873,16 +873,18 @@ drop, without touching your main song.
    - **Idea**: something to try, like a different drop or a new bass.
    - **Milestone**: work towards a milestone, like the mix. Pick which one
      in the box next to it.
-   - **Edit**: a version of the song to keep beside it, like a radio edit,
-     an extended or club mix, an instrumental or a clean version.
-   - **None**: just the name you type.
+   - **Custom…**: your own kind, typed in the box that appears, like
+     *vocals* or *edit* (for a radio edit or a club mix). Leave that box
+     empty for just the name you type.
+   - Kinds your branches already use, like *vocals*, are in the list too,
+     so you don't have to type them again.
 3. Type a name, like *faster chorus*, in the **New branch** box, and click
    **Start branch**.
 
    ![The Kind box set to Idea, "stripped-back verse" typed beside it, Start branch, and "It will be called “idea/stripped-back verse”" under it](images/branches-start.png)
 
    The kind goes in front of the name, with a "/": *idea/faster chorus*,
-   *mix/warmer*, *edit/radio*. Under the box, "It will be called…" shows
+   *mix/warmer*, *vocals/take 2*. Under the box, "It will be called…" shows
    the whole name.
 
    You should see the name at the top of the plugin change to
@@ -900,15 +902,15 @@ heading for each kind (**Ideas**, your milestones, **Edits**, then any
 others), with how many branches it has. Click a heading to fold it away
 or open it again.
 
-- You can type your own kind: a name with a "/" in it, like
-  *feat/new_bass* or *vocals/take 2*, is used as you type it, whatever
-  kind is picked. It shows under a heading of its own (**feat**).
+- The kind comes from the box before the name. A name can't have a "/"
+  in it: the plugin says "Pick the kind from the menu, not with “/”".
+  Your own kinds show under a heading of their own (**vocals**).
 - A name can't use `\ : * ? " < > |`, have an empty part (`a//b`), or be
   longer than 100 characters.
 - As in Git, a branch can't be named like a kind that's in use: with a
   branch called *idea*, there can't be an *idea/…* branch, and the other
   way round. The plugin says so under the box before you start it: pick
-  another kind (or **None**), or another name.
+  another kind, or another name.
 - If you also share the song through R3V's own team sharing, give a branch
   you share there a name without a "/": R3V's sharing doesn't take one.
 

@@ -20,10 +20,27 @@ test('a milestone kind: mix/…', async ({ page, song }) => {
   await expect(page.getByText('It will be called “mix/warmer”')).toBeVisible()
 })
 
+test('your own kind with Custom…, then offered again, and no "/" in the name', async ({ page, song }) => {
+  await open(page, song)
+  await tab(page, 'Branches').click()
+  const name = page.getByLabel('New branch name')
+  await name.fill('feat/bass')
+  await expect(page.getByText(/Pick the kind from the menu/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start branch' })).toBeDisabled()
+  await page.getByLabel('Kind of branch').selectOption('custom')
+  await page.getByLabel('Your own kind').fill('vocals')
+  await name.fill('take 2')
+  await expect(page.getByText('It will be called “vocals/take 2”')).toBeVisible()
+  await page.getByRole('button', { name: 'Start branch' }).click()
+  await expect(page.getByText(/on vocals\/take 2/).first()).toBeVisible()
+  await expect(page.getByRole('list', { name: 'vocals' })).toContainText('take 2')
+  await expect(page.getByLabel('Kind of branch').locator('option', { hasText: /^vocals$/ })).toHaveCount(1)
+})
+
 test('a branch can’t be named like a kind that has branches (as in Git)', async ({ page, song }) => {
   await open(page, song)
   await tab(page, 'Branches').click()
-  await page.getByLabel('Kind of branch').selectOption('none')
+  await page.getByLabel('Kind of branch').selectOption('custom')
   await page.getByLabel('New branch name').fill('idea')
   await expect(page.getByText(/There’s a branch “idea\/slower”, so “idea” is the name of a kind/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start branch' })).toBeDisabled()
