@@ -869,8 +869,9 @@ drop, without touching your main song.
 ### Start a branch
 
 1. Click the **Branches** tab.
-2. In the **Group** box, type what the branch is for. It starts as *idea*,
-   for something to try, like a different drop or a new bass. Other
+2. In the **Group** box, type what the branch is for. It starts as *idea*
+   (or the group your last branch had), for something to try, like a
+   different drop or a new bass. Other
    groups could be *mix*, *vocals* or *edit* (for a radio edit or a club
    mix). The groups your branches already use are suggested as you type.
    Leave it empty for no group.
@@ -898,7 +899,8 @@ Each branch shows its latest version. **See its versions** next to it opens
 The Branches tab shows main and branches without a group first, then a
 heading for each group (**Ideas**, your milestones' names, **Edits**, then
 any others), with how many branches it has. Click a heading to fold it away
-or open it again.
+or open it again. The **+** at the end of a group's heading starts another
+branch in that group: it fills in the Group box, and you type the name.
 
 - Neither box can have a "/" in it: the plugin says "Use the two boxes:
   no “/” in either". A group you type shows under a heading of its own

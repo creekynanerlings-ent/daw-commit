@@ -15,6 +15,18 @@ export function fullName(group: string, name: string, branches: Branch[] = []): 
   return `${same ?? g.toLowerCase()}/${n}`
 }
 
+const LAST = 'dcm.branch-group'
+
+/** The group the last new branch had ("idea" at first, "" if that one had none): a new branch starts with it. */
+export function lastGroup(): string {
+  try { return localStorage.getItem(LAST) ?? 'idea' } catch { return 'idea' }
+}
+
+/** Remembers a new branch's group for the next one. */
+export function rememberGroup(group: string): void {
+  try { localStorage.setItem(LAST, group.trim()) } catch { /* (no storage: it starts as idea) */ }
+}
+
 /** In the window a branch's group and name each have a box: why one can't have a "/" ("" when neither has). */
 export const slashIn = (name: string, group = ''): string =>
   name.includes('/') || group.includes('/') ? 'Use the two boxes: no “/” in either.' : ''

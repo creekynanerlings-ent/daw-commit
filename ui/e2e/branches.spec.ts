@@ -35,6 +35,23 @@ test('your own group, then suggested, and no "/" in the name', async ({ page, so
   await expect(page.locator('datalist option[value="vocals"]')).toHaveCount(1)
 })
 
+test('another branch in a group: the + on its heading, and the group is kept for next time', async ({ page, song }) => {
+  await open(page, song)
+  await tab(page, 'Branches').click()
+  await page.getByLabel('Group').fill('')
+  await page.getByRole('button', { name: 'Start a branch in idea' }).click()
+  await expect(page.getByLabel('Group')).toHaveValue('idea')
+  await expect(page.getByLabel('New branch name')).toBeFocused()
+  await page.getByLabel('Group').fill('vocals')
+  await page.getByLabel('New branch name').fill('take 1')
+  await page.getByRole('button', { name: 'Start branch' }).click()
+  await expect(page.getByText(/on vocals\/take 1/).first()).toBeVisible()
+  await page.reload()
+  await tab(page, 'Branches').click()
+  await expect(page.getByLabel('Group')).toHaveValue('vocals')
+  await page.evaluate(() => localStorage.removeItem('dcm.branch-group')) // (the computer's setting: put back)
+})
+
 test('a branch can’t be named like a group that has branches (as in Git)', async ({ page, song }) => {
   await open(page, song)
   await tab(page, 'Branches').click()

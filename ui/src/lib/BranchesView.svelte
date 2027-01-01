@@ -6,14 +6,15 @@
   import Menu from './Menu.svelte'
   import { api } from './api'
   import { withSomethingNew } from './incoming'
-  import { clashWith, fullName, groups, slashIn } from './branchkinds'
+  import { clashWith, fullName, groups, lastGroup, rememberGroup, slashIn } from './branchkinds'
   import { branchColors } from './graph'
   import { ago, title } from './format'
   import { AppState, app } from './state.svelte'
   import type { Branch } from './types'
 
   let name = $state('')
-  let group = $state('idea')
+  let group = $state(lastGroup())
+  let nameBox = $state<HTMLInputElement>()
   let whole = $derived(fullName(group, name, app.branches))
   let clash = $derived(slashIn(name, group) || clashWith(whole, app.branches))
   let folded = $state<Record<string, boolean>>({})
@@ -27,9 +28,16 @@
     e.preventDefault()
     const n = whole
     if (!n) return
+    rememberGroup(group)
     await app.act('Starting a branch', () => api.newBranch(app.project, n),
       () => (app.status?.changes.length ? `You're on ${n} now: your changes came along` : `You're on ${n} now`))
     name = ''
+  }
+
+  /** Another branch in a group: its name in the Group box, the cursor in Name. */
+  function another(kind: string) {
+    group = kind
+    nameBox?.focus()
   }
 
   async function switchTo(b: string) {
@@ -55,7 +63,7 @@
   {#if !older}
   <form class="new" onsubmit={create}>
     <BranchGroup bind:group />
-    <input placeholder="Name, e.g. “louder chorus”" bind:value={name} aria-label="New branch name"
+    <input placeholder="Name, e.g. “louder chorus”" bind:value={name} bind:this={nameBox} aria-label="New branch name"
       autocapitalize="off" autocorrect="off" spellcheck="false" />
     <button class="primary" type="submit" disabled={!name.trim() || !!clash || !!app.working}>Start branch</button>
   </form>
@@ -72,6 +80,10 @@
           <span aria-hidden="true">{folded[g.kind] ? '▸' : '▾'}</span> {g.label}
           <span class="faint small">{g.branches.length} branch{g.branches.length === 1 ? '' : 'es'}</span>
         </button>
+        {#if !older}
+          <button class="ghost tiny another" aria-label={`Start a branch in ${g.kind}`} onclick={() => another(g.kind)}
+            use:help={`Start another branch in ${g.kind}: type its name`}>+</button>
+        {/if}
       </h2>
     {/if}
     {#if !folded[g.kind]}
@@ -153,6 +165,9 @@
   h2.kind {
     margin: 6px 0 0;
     font-size: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .fold {

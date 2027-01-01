@@ -12,6 +12,7 @@ const ms = [{ name: 'Mix', color: '#000' }, { name: 'Master', color: '#000' }] a
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   app.branches = []
   app.project = ''
 })
@@ -73,6 +74,26 @@ describe('Branch groups', () => {
     expect(screen.getByText('It will be called “remix/club”.')).toBeTruthy()
     await fireEvent.click(screen.getByRole('button', { name: 'Start branch' }))
     expect(start).toHaveBeenCalledWith('/p', 'remix/club')
+  })
+
+  it('start the next branch in the last group used, or in a group from its heading’s +', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) })
+    app.project = '/p'
+    app.branches = [br('main', true), br('vocals/take 1'), br('mix/warmer')]
+    vi.spyOn(api, 'newBranch').mockResolvedValue({} as never)
+    vi.spyOn(app, 'act').mockImplementation(async (_w: string, fn: () => Promise<unknown>) => fn() as never)
+    const first = render(BranchesView)
+    const group = () => screen.getByRole('combobox', { name: 'Group' }) as HTMLInputElement
+    await fireEvent.input(group(), { target: { value: 'vocals' } })
+    await fireEvent.input(screen.getByRole('textbox', { name: 'New branch name' }), { target: { value: 'take 2' } })
+    await fireEvent.click(screen.getByRole('button', { name: 'Start branch' }))
+    first.unmount()
+    render(BranchesView) // (the next time the tab opens)
+    expect(group().value).toBe('vocals')
+    await fireEvent.click(screen.getByRole('button', { name: 'Start a branch in mix' }))
+    expect(group().value).toBe('mix')
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'New branch name' }))
   })
 
   it('start one with a group, show them by group, and fold a group away', async () => {

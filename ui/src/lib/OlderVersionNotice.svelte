@@ -8,14 +8,14 @@
   import BranchGroup from './BranchGroup.svelte'
   import Menu from './Menu.svelte'
   import { api } from './api'
-  import { clashWith, fullName, slashIn } from './branchkinds'
+  import { clashWith, fullName, lastGroup, rememberGroup, slashIn } from './branchkinds'
   import { short, title } from './format'
   import { app } from './state.svelte'
 
   let { what = 'Saving a version, merging, switching branches and undo' }: { what?: string } = $props()
 
   let name = $state('')
-  let group = $state('idea')
+  let group = $state(lastGroup())
   let clash = $derived(slashIn(name, group) || clashWith(fullName(group, name, app.branches), app.branches))
   let keeping = $state(false) // the description box for Keep this one
   let branching = $state(false) // the form for Start a branch from here
@@ -48,6 +48,7 @@
     e.preventDefault()
     const n = fullName(group, name, app.branches)
     if (!n) return
+    rememberGroup(group)
     await app.act('Starting a branch', () => api.newBranch(app.project, n),
       () => `You're on ${n} now, starting from this version: you can save and bring it in later`)
     name = ''
