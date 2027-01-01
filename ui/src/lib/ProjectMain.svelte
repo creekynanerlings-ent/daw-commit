@@ -77,7 +77,8 @@
   }
   let tablist: HTMLElement
   const askedTab = new URLSearchParams(location.search).get('tab') as Tab | null
-  let changes = $derived(app.status?.changes.length ?? 0)
+  // (a song with no versions yet: every file is new, and the count says nothing)
+  let changes = $derived(app.status?.version ? app.status.changes.length : 0)
   let openTasks = $derived(app.tasks.filter(t => !t.done).length)
   // Reading a big song's files can take minutes: after a couple of seconds,
   // how far it's got ("1.2 GB of 2.4 GB read").
@@ -153,7 +154,7 @@
   let notionTrouble = $derived(!!app.notion?.link?.last_error || (linked && !app.notion?.connection.connected))
   // Grouped by what they're for, so a glance finds the one you want.
   let menu = $derived<MenuItem[]>([
-    ...(onchange ? [{ label: 'Change project…', group: 'Song', run: onchange, hint: 'Pick another song’s project folder for this plugin' }] : []),
+    ...(onchange ? [{ label: 'Change song…', group: 'Song', run: onchange, hint: 'Pick another song’s project folder for this plugin' }] : []),
     { label: 'Song check', group: 'Song', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
     ...(app.versions.length > 2 ? [{ label: 'Find when it broke…', group: 'Song', run: () => (bisectAsk = true),
       hint: 'Something sounds wrong now that was right before: find the version that changed it' }] : []),

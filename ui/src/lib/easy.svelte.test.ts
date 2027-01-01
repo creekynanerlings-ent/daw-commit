@@ -50,7 +50,10 @@ describe('Changes', () => {
     expect(screen.queryByLabelText('What changed')).toBeNull()
     await fireEvent.click(screen.getByRole('button', { name: 'Save first version' }))
     expect(commit).toHaveBeenCalledWith('/p', 'First version', '', [], '')
+    app.status = { ...app.status!, version: 'x'.repeat(64), changes: [] } // (as the refresh after it gives)
+    app.versions = [ver('x')]
     expect(await screen.findByText(/press ⌘S, and it shows up here/)).toBeTruthy()
+    expect(screen.queryByText(/to see changes here/)).toBeNull() // (said once, not twice)
   })
 })
 

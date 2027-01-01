@@ -46,8 +46,7 @@
       <h3>Sets</h3>
       {#each check.sets as set (set.path)}
         <div class="set">
-          <div><b>{set.path}</b>
-            {#if set.error}<span class="error"> can't be read: {set.error}</span>
+          <div><b>{set.path}</b>{#if set.error}<span class="error"> can't be read: {set.error}</span>
             {:else}<span class="faint">, saved with {(set.creator || 'Live ' + set.version).replace(/^Ableton /, '')}</span>{/if}
           </div>
           {#if set.plugins.length}

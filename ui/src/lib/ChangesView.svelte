@@ -66,9 +66,6 @@
         use:help={'Every file in the project folder is kept, as it is now'}><span class="rec" aria-hidden="true"></span>Save first version</button>
     </div>
   {:else}
-  {#if justStarted}
-    <p class="next" role="status">Change something in Live, press ⌘S, and it shows up here.</p>
-  {/if}
 
   <div class="card">
     <div class="card-head">
@@ -85,7 +82,10 @@
     {:else if changes.length}
       <ChangeList {changes} details={app.status?.details} ondiscard={discard} />
     {:else}
-      <p class="empty muted">Save in Live (⌘S / Ctrl+S) to see changes here.</p>
+      <!-- (right after the first version, said as the next step) -->
+      <p class="empty" class:muted={!justStarted} role="status">{justStarted
+        ? 'Change something in Live, press ⌘S, and it shows up here.'
+        : 'Save in Live (⌘S / Ctrl+S) to see changes here.'}</p>
     {/if}
   </div>
 
@@ -197,13 +197,6 @@
     background: currentColor;
   }
 
-  .next {
-    margin: 0;
-    padding: 8px 12px;
-    border-radius: var(--r);
-    background: var(--accent-soft);
-    color: var(--text);
-  }
 
   .files {
     margin-top: 10px;

@@ -1137,7 +1137,7 @@ or duplicate Music Projects yourself first: DAW Commit only makes it after
    You should see the window change straight away. It's kept for every song
    on this computer.
 
-![The ⋯ menu: Change project, Song check, Export, Notion, Milestones, Stages, Refresh, About and help, and Appearance with Dark, Light and Match my computer](images/more-menu.png)
+![The ⋯ menu: Change song, Song check, Export, Notion, Milestones, Stages, Refresh, About and help, and Appearance with Dark, Light and Match my computer](images/more-menu.png)
 
 ![The Tasks tab in the light window](images/appearance-light.png)
 
@@ -1244,7 +1244,7 @@ to Changes, Tasks, Branches, History.
 
 **The ⋯ menu** at the top right:
 
-- **Change project…**: pick another song's project folder for this
+- **Change song…**: pick another song's project folder for this
   plugin, as in [step 4 of the tutorial](#add-the-plugin-to-the-song).
 - **Song check**: the songs in the project, the Live that saved them,
   their plugins, and where the samples are. See

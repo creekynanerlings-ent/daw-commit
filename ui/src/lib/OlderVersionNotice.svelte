@@ -75,7 +75,8 @@
   <form class="more" onsubmit={branchHere}>
     <BranchKind bind:kind bind:milestone {name} />
     <!-- svelte-ignore a11y_autofocus -->
-    <input placeholder="New branch name" bind:value={name} aria-label="Branch to start from this version" autofocus />
+    <input placeholder="New branch name" bind:value={name} aria-label="Branch to start from this version" autofocus
+      autocapitalize="off" autocorrect="off" spellcheck="false" />
     <button type="button" class="ghost" onclick={() => (branching = false)}>Cancel</button>
     <button type="submit" class="primary" disabled={!name.trim() || !!clash || !!app.working}>Start branch</button>
     {#if clash}<p class="small warn" role="status">{clash}</p>{/if}

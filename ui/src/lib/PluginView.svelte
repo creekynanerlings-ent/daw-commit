@@ -26,16 +26,32 @@
     start()
   })
 
+  // (a folder named two ways: a trailing slash, or Windows' case)
+  const same = (a: string, b: string) => {
+    const n = (p: string) => p.replace(/[\\/]+$/, '').replace(/\\/g, '/')
+    return n(a) === n(b) || n(a).toLowerCase() === n(b).toLowerCase() && /^[a-z]:/i.test(a)
+  }
+
   async function start() {
     await app.loadProjects()
     const bound = await bridge.project()
-    if (bound && (await use(bound, false))) return
-    await look()
+    const s = await songInLive()
+    // The song the plugin remembers is saved in the set, so a copied song
+    // folder (or a version saved before the plugin was told) remembers
+    // another song: the one Live has open wins, and it asks.
+    const open = s.project || s.found?.project || ''
+    if (bound && (!open || same(open, bound)) && (await use(bound, false))) return
+    show(s)
   }
+
+  const songInLive = () => api.liveSong().catch(() => ({ project: '', found: null, untitled: false }))
 
   /** Asks the engine which song Live has open. */
   async function look() {
-    const s = await api.liveSong().catch(() => ({ project: '', found: null, untitled: false }))
+    show(await songInLive())
+  }
+
+  function show(s: Awaited<ReturnType<typeof songInLive>>) {
     suggested = s.project
     found = s.project ? null : (s.found ?? null)
     untitled = !s.project && !found && !!s.untitled
@@ -108,7 +124,7 @@
 
   function change() {
     pending = ''
-    step = 'choose'
+    void look() // (the song Live has open first, as on the first run)
   }
 </script>
 

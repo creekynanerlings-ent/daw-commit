@@ -260,6 +260,10 @@ def _plugin_lines(a: Node, b: Node, label: str) -> list[str]:
 _LOCATION = re.compile(r"/FileRef/(Path|RelativePath|RelativePathType|Type)@Value$")
 
 
+# DAW Commit's own plug-in, as device_label names it.
+OURS = "DAW Commit ("
+
+
 def _device_lines(ta: Track, tb: Track, r3v: list[str], live: str = "") -> list[str]:
     da, db = ta.devices(), tb.devices()
     na, nb = [device_label(d) for d in da], [device_label(d) for d in db]
@@ -274,6 +278,8 @@ def _device_lines(ta: Track, tb: Track, r3v: list[str], live: str = "") -> list[
     for x, y, label in zip(da, db, nb, strict=False):
         if fingerprint(x) == fingerprint(y):
             continue
+        if label.startswith(OURS):
+            continue  # (DAW Commit's own device: what it keeps is which song it shows, not the sound)
         mine = _plugin_lines(x, y, label) if x.tag == "PluginDevice" else _live_device_lines(x, y, label)
         if mine:
             out += mine

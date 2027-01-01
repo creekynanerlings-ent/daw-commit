@@ -56,7 +56,8 @@
   {#if !older}
   <form class="new" onsubmit={create}>
     <BranchKind bind:kind bind:milestone {name} />
-    <input placeholder="New branch, e.g. “louder chorus”" bind:value={name} aria-label="New branch name" />
+    <input placeholder="New branch, e.g. “louder chorus”" bind:value={name} aria-label="New branch name"
+      autocapitalize="off" autocorrect="off" spellcheck="false" />
     <button class="primary" type="submit" disabled={!name.trim() || !!clash || !!app.working}>Start branch</button>
   </form>
   {#if clash}<p class="small warn will" role="status">{clash}</p>

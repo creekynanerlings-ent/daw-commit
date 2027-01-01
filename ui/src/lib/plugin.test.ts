@@ -74,7 +74,27 @@ describe('PluginView', () => {
     render(PluginView)
     await waitFor(() => expect(screen.getByRole('tab', { name: /Changes/ })).toBeTruthy())
     await fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Change project…' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Change song…' })).toBeTruthy())
+  })
+
+  it('asks when the song Live has open isn’t the one the plugin remembers (a copied song)', async () => {
+    window.dcmPluginGetProject = async () => '/Music/Song Project'
+    serve({ ...common,
+      '/api/current': () => [200, { project: '', found: { set: 'Copy.als', project: '/Music/Copy Project' }, untitled: false }],
+      '/api/projects': (u, b) => [200, { projects: b ? [{ path: b.path, name: 'Song', missing: false }] : [] }] })
+    render(PluginView)
+    expect(await screen.findByRole('button', { name: 'Turn on versions' })).toBeTruthy()
+    expect(screen.getByText('/Music/Copy Project')).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: /Changes/ })).toBeNull() // (not the other song's versions)
+  })
+
+  it('opens the remembered song when it’s the one Live has open', async () => {
+    window.dcmPluginGetProject = async () => '/Music/Song Project/'
+    serve({ ...common,
+      '/api/current': () => [200, { project: '/Music/Song Project', found: null, untitled: false }],
+      '/api/projects': (u, b) => [200, { projects: b ? [{ path: b.path, name: 'Song', missing: false }] : [] }] })
+    render(PluginView)
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Changes/ })).toBeTruthy())
   })
 
   it('suggests the set open in Live, then remembers the choice', async () => {

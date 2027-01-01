@@ -367,8 +367,11 @@
       {:else if files && files.length}
         {@const song = songChanged(files)}
         {@const sets = files.filter(f => f.status !== 'deleted' && /\.als$/i.test(f.path))}
-        {@const sounds = files.filter(f => f.status !== 'deleted' && AUDIO.test(f.path))}
-        {#if song}
+        {@const sounds = files.filter(f => f.status !== 'deleted' && AUDIO.test(f.path) && !/^samples\//i.test(f.path))}
+        {#if song && !selected?.parents.length}
+          <!-- The first version added everything: saying so is enough. -->
+          <p class="muted">The first version: the song as it was then.</p>
+        {:else if song}
           <SongChanges changes={files} details={Object.fromEntries(files.filter(f => f.details).map(f => [f.path, f.details!]))} />
         {/if}
         {#if sets.length || sounds.length}
@@ -428,7 +431,7 @@
           {@render fileRows()}
         {/if}
       {:else}
-        <p class="muted">{selected.parents.length ? 'No file changes.' : 'The first version: the project as it was then.'}</p>
+        <p class="muted">{selected.parents.length ? 'No file changes.' : 'The first version: the song as it was then.'}</p>
       {/if}
       <VersionLabels version={current} part="notes" />
       <details class="more">
