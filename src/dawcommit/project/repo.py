@@ -29,6 +29,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -178,9 +179,25 @@ class LinkInPath(UnsafePath):
 
 
 def _is_junction(path: str) -> bool:
-    """Whether path is a Windows junction (os.path.isjunction, from Python 3.12)."""
-    f = getattr(os.path, "isjunction", None)
-    return bool(f and f(path))
+    """Whether path is a Windows junction (a folder link that isn't a symlink)."""
+    if os.name != "nt":
+        return False
+    try:
+        tag = getattr(os.lstat(path), "st_reparse_tag", 0)
+    except OSError:
+        return False
+    return bool(tag == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003))
+
+
+def is_link(path: str) -> bool:
+    """Whether path is a link to somewhere else: a symlink or a junction."""
+    return os.path.islink(path) or _is_junction(path)
+
+
+def is_version_id(s: str) -> bool:
+    """Whether s can be a version's id as DAW Commit and R3V write it: 64
+    lowercase hex (an uppercase one would name the same file on a Mac)."""
+    return mf.valid_hash(s) and s == s.lower()
 
 
 def no_links_below(root: str, path: str, rel: str) -> None:
@@ -205,34 +222,41 @@ def no_links_below(root: str, path: str, rel: str) -> None:
     d = root
     for part in inner.split(os.sep):
         d = os.path.join(d, part)
-        if os.path.islink(d) or _is_junction(d):
+        if is_link(d):
             raise LinkInPath(rel)
 
 
-def check_record(name: str, branch: str, tip: str) -> None:
-    """Refuses a project whose ``.r3v/config.json`` names a branch or a
-    version that can't be one (a crafted project: a branch like
-    ``../../.zshrc`` would be written outside the project).
+def check_record(root: str, branch: str, tip: str) -> None:
+    """Refuses a project whose records could lead a write outside it.
+
+    A song folder sent by someone else carries its own ``.r3v``: a branch in
+    ``config.json`` like ``../../.zshrc`` would be written over on every save,
+    and a folder in ``.r3v`` that links elsewhere would take branches and
+    versions there. Only what can escape is refused, not names the stricter
+    rules for new branches wouldn't take (R3V's may end in a dot).
 
     Args:
-        name: The project's folder, for the message.
+        root: The project's folder.
         branch: The config's branch ("" for main).
         tip: The config's tip ("" when on the latest).
 
     Raises:
-        UnsafePath: Either is not what DAW Commit or R3V would write.
+        UnsafePath: The branch has a ``..``, an empty part or is a path of
+            its own, the tip isn't a version's id, or a folder in ``.r3v``
+            is a link.
     """
-    from .branches import check_branch_name  # (branches imports this module)
-
-    if tip and not mf.valid_hash(tip):
+    meta = os.path.join(root, META_DIR)
+    if tip and not is_version_id(tip):
         raise UnsafePath(f".r3v/config.json: tip {tip!r}")
     if branch:
         try:
-            check_branch_name(branch)
-        except R3VError:
+            join_inside(os.path.join(meta, "branches"), branch)
+        except UnsafePath:
             raise UnsafePath(f".r3v/config.json: branch {branch!r}") from None
-        if branch != branch.strip():
-            raise UnsafePath(f".r3v/config.json: branch {branch!r}")
+    for top in [meta, *(e.path for e in os.scandir(meta) if e.is_dir(follow_symlinks=False))]:
+        for e in os.scandir(top):
+            if is_link(e.path):
+                raise UnsafePath(os.path.relpath(e.path, root).replace(os.sep, "/"))
 
 
 class NamesCollide(R3VError):
@@ -614,6 +638,20 @@ class _Base:
             no_links_below(self.root, path, rel)
         return path
 
+    def check_writes(self, paths) -> None:
+        """Refuses, before anything changes, when any of paths would be
+        written, moved or removed through a linked folder (no_links_below),
+        so a switch, discard or restore never stops half-way.
+
+        Args:
+            paths: Project-relative paths.
+
+        Raises:
+            LinkInPath: One of them is inside a linked folder.
+        """
+        for p in paths:
+            self.abs(p, write=True)
+
     # --- identity ---
 
     def identity(self) -> tuple[str, str]:
@@ -707,16 +745,16 @@ class _Base:
             The path of ``.r3v/snapshots/<id>.json``.
 
         Raises:
-            UnsafePath: id isn't a version's id (64 lowercase hex).
+            UnsafePath: id isn't a version's id (is_version_id).
         """
-        if not mf.valid_hash(id):
+        if not is_version_id(id):
             raise UnsafePath(f"version {id!r}")  # (an id from a crafted record: ../../x)
         return os.path.join(self.dir, "snapshots", id + ".json")
 
     def has_snapshot(self, id: str) -> bool:
         """Whether a version's manifest is on this computer (never, for a
         string that can't be a version's id)."""
-        return mf.valid_hash(id) and os.path.exists(self.snapshot_path(id))
+        return is_version_id(id) and os.path.exists(self.snapshot_path(id))
 
     def stored_versions(self) -> list[str]:
         """The ids of every version kept on this computer.
@@ -905,6 +943,8 @@ class _Base:
                 continue
             if st.st_size == e.size and st.st_mtime_ns == e.mtime:
                 return p
+        if not is_version_id(h):  # (a content hash, lowercase hex like an id: never a path)
+            return ""
         ext = os.path.join(self.dir, "external", h)
         if os.path.isdir(ext):
             for name in sorted(os.listdir(ext)):
@@ -1024,6 +1064,8 @@ class _Base:
                 p = f"{rel}/{d.name}" if rel else d.name
                 try:
                     if d.is_dir(follow_symlinks=False):
+                        if os.name == "nt" and _is_junction(d.path):
+                            continue  # (a junction: as a symlink, left out, and never written through)
                         if p != META_DIR and not rules.skip_dir(p):
                             stack.append(p)
                         continue

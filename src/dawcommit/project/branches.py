@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 from .. import gojson
 from ..store import manifest as mf
 from ..store.store import write_atomic
-from .repo import R3VError, is_macos_litter, join_inside, now_rfc3339
+from .repo import R3VError, is_macos_litter, join_inside, no_links_below, now_rfc3339
 
 if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
@@ -53,8 +53,11 @@ def branch_files(d: str) -> list[str]:
 def branch_file(d: str, name: str) -> str:
     """Where a branch's file is in a folder of branch files: one folder per
     part before the last, and never outside d (a name from a crafted record
-    such as ``../../.zshrc`` is refused: UnsafePath)."""
-    return join_inside(d, name)
+    such as ``../../.zshrc`` is refused: UnsafePath), nor through a folder
+    that links elsewhere (LinkInPath)."""
+    path = join_inside(d, name)
+    no_links_below(os.path.dirname(d), path, name)
+    return path
 
 
 def remove_branch_file(d: str, name: str) -> None:
