@@ -634,8 +634,9 @@ it, as when you go to a version.
    **Where it's wrong** starts as the latest: leave it, or pick another.
 3. Click **Start**.
 
-   You should see "Checking *a version*: play the song in Live. Is it fine
-   here?" at the top of the window.
+   While Live closes and reopens the song, you see "Opening *a version* in
+   Live…". Then you should see "Checking *a version*: play the song in
+   Live. Is it fine here?" at the top of the window.
 
    ![The Find when it broke bar: Checking "Added a vocal chop": play the song in Live. Is it fine here? with It's fine here, It's wrong here, Can't tell (skip) and Stop](images/history-broke.png)
 
@@ -645,6 +646,12 @@ it, as when you go to a version.
 5. Repeat until you see **It broke in** a version.
 6. Click **See what it changed** to look at that version in History, or
    **Back to latest** to go back to your song as it is.
+
+**If the plugin window is gone after a check**, that version was saved
+before DAW Commit was on a track, so the plugin isn't in it. Add DAW
+Commit to any track (**Plug-Ins** › **Creeky Nanerlings Productions**),
+open it, and choose your song if it asks: it carries on with the same
+question. DAW Commit warns you before a step that does this.
 
 **If you want to stop part-way**, click **Stop**. You're back on the
 latest version, and nothing is changed.
@@ -991,8 +998,22 @@ While your song is open, Live closes it for a moment and opens it again.
 
    You should see how it went in the plugin window.
 
-**If you clicked Cancel in Live**, nothing changes: the song stays open.
-Click **Stop** in the plugin's blue bar.
+**If the window warns "This window closes and doesn't come back"**, the
+version or branch you're going to was saved before DAW Commit was on a
+track. After Live reopens the song, add DAW Commit to any track
+(**Plug-Ins** › **Creeky Nanerlings Productions**) and open it to carry
+on.
+
+**If Live says it can't save the song and offers Save As…**, the song was
+last saved by an older Live. DAW Commit warns you about this before you
+click **Continue**. If you haven't changed anything since the song opened,
+click **Don't Save** in Live's first question. Otherwise click **Cancel**,
+save the song in Live under the same name in the same folder (**File** ›
+**Save Live Set As…**, then **Replace**), and try again.
+
+**If you clicked Cancel in Live**, nothing changes: the song stays open,
+and the plugin's blue bar goes away within a second or two. If it stays,
+click **Stop** in it.
 
 **If your song is in Google Drive, Dropbox or iCloud**, Live can take a few
 seconds to save. DAW Commit waits for it before changing anything.

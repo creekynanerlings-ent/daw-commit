@@ -65,8 +65,16 @@ the change that adds it.
 
 ## bisect
 - **Find when it broke** — ⋯ › Find when it broke…, pick fine and wrong,
-  Start; answer each step — Live reopens each version; ends on "It broke
-  in …"; Back to latest.
+  Start; answer each step — "Opening … in Live…" until Live has reopened
+  the version, then the question; the window that opens with the song
+  carries on with the same search (add DAW Commit again at a version
+  without it: it resumes); ends on "It broke in …"; Back to latest.
+- **Hand-off warnings** — switch to a branch or go to a version saved
+  before DAW Commit was on a track — the dialog says "This window closes
+  and doesn't come back"; with a set last saved by an older Live, it says
+  Live may offer Save As…; choose Cancel in Live's question — the blue bar
+  goes away by itself ("Live kept the set open: nothing changed"), no Stop
+  needed.
 
 ## labels
 - **Milestone** — + Milestone on a version — ⚑ chip, shown in the header.
