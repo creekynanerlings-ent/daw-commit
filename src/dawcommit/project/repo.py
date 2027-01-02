@@ -242,10 +242,12 @@ def check_record(root: str, branch: str, tip: str) -> None:
 
     Raises:
         UnsafePath: The branch has a ``..``, an empty part or is a path of
-            its own, the tip isn't a version's id, or a folder in ``.r3v``
-            is a link.
+            its own, the tip isn't a version's id, or ``.r3v`` or a folder
+            in it is a link.
     """
     meta = os.path.join(root, META_DIR)
+    if is_link(meta):
+        raise UnsafePath(META_DIR)  # (another song's history, or anywhere)
     if tip and not is_version_id(tip):
         raise UnsafePath(f".r3v/config.json: tip {tip!r}")
     if branch:

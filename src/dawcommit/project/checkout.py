@@ -518,16 +518,19 @@ class CheckoutMixin:
             raise R3VError(f"version {short(id)} has no Live Set")
         self.ensure_hashes([f.hash for f in sets])
         folder = os.path.join(self.root, BACKUP_DIR)
+        # (inside the project and not through a link: a received song could
+        # ship vc-backups as a link, or a version whose date has a "/")
+        names = [f"{os.path.splitext(f.path.rsplit('/', 1)[-1])[0]} ({_safe(branch)}, {short(id)}, {m.time[:10]})"
+                 for f in sets]
+        self.check_writes([f"{BACKUP_DIR}/{n}.als" for n in names])
         check_space(folder, sum(f.size for f in sets))
         external = {e.path: e for e in m.external or []}
         written = []
-        for f in sets:
-            stem = os.path.splitext(f.path.rsplit("/", 1)[-1])[0]
-            name = f"{stem} ({_safe(branch)}, {short(id)}, {m.time[:10]})"
-            target, n = os.path.join(folder, name + ".als"), 1
+        for f, name in zip(sets, names, strict=True):
+            target, n = self.abs(f"{BACKUP_DIR}/{name}.als", write=True), 1
             while os.path.exists(target):
                 n += 1
-                target = os.path.join(folder, f"{name} {n}.als")
+                target = self.abs(f"{BACKUP_DIR}/{name} {n}.als", write=True)
             self.export_object(f.hash, target)
             relink_set(target, lambda fr: self.relink_ref(fr, external), devices=True)
             written.append(target)

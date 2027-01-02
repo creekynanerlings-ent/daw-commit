@@ -225,3 +225,31 @@ def test_an_external_sample_entry_never_leads_outside(new_project):
         with pytest.raises(UnsafePath):
             r.external_cache_path(FileEntry(path, h, 1))
     assert r.local_copy("../../..") == ""
+
+
+def test_a_backup_is_never_written_through_a_linked_folder(new_project, tmp_path):
+    root = new_project()
+    r = Repo.init(root)
+    first = r.snapshot("first")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    try:
+        os.symlink(elsewhere, os.path.join(root, "vc-backups"), target_is_directory=True)
+    except OSError:
+        pytest.skip("this system can't make a symlink here")
+    with pytest.raises(LinkInPath):
+        Repo.open(root).backup_sets(first.id)
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_a_linked_r3v_folder_is_refused(new_project, tmp_path):
+    other = new_project("Other Project")
+    Repo.init(other).snapshot("first")
+    root = tmp_path / "Song Project"
+    root.mkdir()
+    try:
+        os.symlink(os.path.join(other, ".r3v"), root / ".r3v", target_is_directory=True)
+    except OSError:
+        pytest.skip("this system can't make a symlink here")
+    with pytest.raises(UnsafePath):
+        Repo.open(str(root))
