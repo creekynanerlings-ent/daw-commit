@@ -174,6 +174,12 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
   release), or one area.
 - **A new feature gets a line in `.claude/skills/live-test/features.md`**
   (its steps in Live and what you should see), in the same change.
+- **Before a UI change is built, check the design with `/frontend-design`:**
+  a new screen, dialog, control or layout, or a change to how one looks or
+  works, goes through it first, to see that it's viable for musicians and
+  fits the window (low to read, one main button). Say what it suggested
+  and what you're taking from it. Fixing a word or a bug in the UI doesn't
+  need it.
 - **After any code change, review it before it's done:** run
   `/security-review` and `/code-review` on the branch, fix what they find
   (or say why not), and say what they found. Docs-only changes (the guide,
