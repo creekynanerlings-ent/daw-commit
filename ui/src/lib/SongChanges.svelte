@@ -32,8 +32,8 @@
   {#if samples.length}
     <ul class="samples">
       {#each samples as c (c.path)}
-        <li><span class="word {c.status}">{SAMPLE[c.status]}</span>{base(c.path)}
-          {#if details[c.path]?.summary}<span class="muted">, {details[c.path].summary}</span>{/if}</li>
+        <li><span class="word {c.status}">{SAMPLE[c.status]}</span>{base(c.path)}{#if details[c.path]?.summary}<span
+          class="muted">, {details[c.path].summary}</span>{/if}</li>
       {/each}
     </ul>
   {/if}

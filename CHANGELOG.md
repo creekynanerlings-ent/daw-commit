@@ -2,6 +2,51 @@
 
 Newest first.
 
+## 0.5.0 - 2027-01-01
+
+### For musicians
+- **Less to read:** each line says what happens or what to do. Point at a control, or Tab to it, and the help line along the window's foot says more, as Live's Info View does. A warning's **How?** opens the user guide at the right place.
+- **A new look** that sits in Live like one of its own devices: graphite, thin lines, purple only for what you click, and Atkinson Hyperlegible Next, a typeface made to be easy to read.
+- **Changes says what changed in the song first** (tempo, tracks, devices, samples). The files are folded under it. A version in History does the same.
+- **Saving is one line:** *What changed?* and **● Save version**. Details, the next task and a milestone fold out under it.
+- **Branch groups:** a new branch has a **Group** box (like *idea* or *mix*) and a **Name** box. The next branch starts in the group you used last, and the **+** on a group's heading starts one in that group.
+- **The song Live has open wins:** a copied song folder no longer shows another song's versions. **Change song…** looks for the song Live has open.
+- **Find when it broke** keeps its place when Live closes and reopens the song, and asks about a version only once the song is there. If you click Cancel in Live, the window stops waiting and says so.
+- **Warnings before Live closes the song**, such as when the window won't come back after a switch.
+- A first version says "the song as it was then", not every sample as new. **▶ Listen** plays recorded and changed audio again.
+- An older version is one amber line: **Back to latest**, with Keep this one and Start a branch from here in its ⋯.
+- A turned-off button says why when you point at it.
+- **Songs from someone else are safer:** a song folder made to harm your computer can no longer make DAW Commit write or delete files outside it, nor write through a folder that links somewhere else. DAW Commit says what it refused.
+- Fixed: a sample's details no longer have a stray space before the comma.
+
+### Added
+- The help line (`use:help`, `ui/src/lib/hint.svelte.ts`) and the **How?** link (`HowLink`).
+- A word budget in every window test: a line over 15 words or a dialog over 40 fails (`ui/src/test-words.ts`).
+
+### Changed
+- The Branches tab's new-branch form is Group / Name. Neither box takes a "/". The CLI still takes `kind/name`.
+- The ⋯ menu is grouped: Song, Window and Help, with Milestones, Stages and Notion under More.
+
+### Fixed
+- A received project's `.r3v/config.json` with a branch or tip that can't be one (`../../x`) is refused when it opens. Version ids in the parked and kept-work records must be real ids. Nothing is written, moved or removed through a symlink or a Windows junction, and switching, discarding and restoring check for links before anything changes. Back up never writes through a link, and a linked `.r3v` is refused.
+- Cancel in Live is read only from its exact log line.
+
+### Compatibility
+- Reads and writes R3V 0.3.0 projects and versions (unchanged).
+
+### Privacy
+- Nothing new is sent anywhere. The typeface is bundled, not fetched.
+
+### Testing
+- A test build (832078d) was tried in Ableton Live 12.4 on a Mac: the Group box and its suggestions, the +, the switch question and the live-test fixes. The security fixes since then change only the engine, and were tested by the automated tests, not in Live.
+
+### Installing
+Download **DAW Commit 0.5.0.pkg** (Mac, Apple Silicon or Intel, macOS 11 or later) or **DAW Commit 0.5.0 Setup.exe** (Windows) below, quit Live, and run it. It replaces the version you have, and your versions stay as they are. The installers aren't signed yet:
+- Mac: if it "can't be opened", click Done, then go to System Settings > Privacy & Security and click **Open Anyway** next to DAW Commit.
+- Windows: if it says "Windows protected your PC", click **More info**, then **Run anyway**.
+
+Then in Live, open Settings > Plug-Ins and click **Rescan**.
+
 ## 0.4.0 - 2026-12-31
 
 ### For musicians
