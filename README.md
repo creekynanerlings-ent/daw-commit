@@ -72,7 +72,7 @@ dcm tracks HEAD~3 Song.als             # a set's tracks as they were in a versio
 dcm bring HEAD~3 Song.als Drums        # one track back as it was (--keep-both: as a copy)
 dcm blame HEAD Song.als                # the version that last changed each track
 
-dcm branch new idea/chorus        # try something on a branch (changes come along); a kind in front is optional
+dcm branch new idea/chorus        # try something on a branch (changes come along); a group in front is optional
 dcm switch main                   # back to main: changes on the branch are parked
 dcm merge idea/chorus             # merge it in: sets merged setting by setting
 dcm merge idea/chorus --strategy both   # keep both where you both changed a track

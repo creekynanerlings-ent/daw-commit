@@ -36,13 +36,13 @@ export const WEIGHT_LABEL: Record<Weight, string> = {
   arrangement: 'arrangement',
 }
 
-/** How many files changed, said plainly. */
-export function changeSummary(changes: Change[]): string {
-  const n = changes.length
-  if (n === 0) return 'No changes'
-  const sets = changes.filter(c => c.path.toLowerCase().endsWith('.als')).length
-  const what = n === 1 ? '1 file changed' : `${n} files changed`
-  return sets ? `${what} · ${sets === 1 ? '1 set' : `${sets} sets`}` : what
+/** A sound file Live plays (and the player can). */
+export const AUDIO = /\.(wav|wave|aif|aiff|aifc|mp3|flac|ogg|m4a)$/i
+
+/** Whether changes touch the song itself (a set or a sample), so there's
+ * something to say before the list of files. */
+export function songChanged(changes: { path: string }[]): boolean {
+  return changes.some(c => /\.als$/i.test(c.path) || AUDIO.test(c.path))
 }
 
 /** A set's change lines grouped: a track line with its details under it. */

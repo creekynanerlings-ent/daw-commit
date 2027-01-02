@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 import shutil
 import sys
 import threading
@@ -126,8 +127,9 @@ class HandOffs:
 
     def __init__(self, run: Callable[[list[str]], tuple[int, dict]], opener: Callable[[str], None] | None = None,
                  placeholder: Callable[[], str] | None = None, timeout: float = 300, tick: float = 0.5,
-                 settle: float | None = None) -> None:
+                 settle: float | None = None, said_cancel: Callable[[], Callable[[], bool]] | None = None) -> None:
         self.run = run
+        self._said_cancel = said_cancel  # None: from Live's log (cancel_watch)
         self._opener = opener
         self._placeholder = placeholder
         self.timeout = timeout
@@ -218,10 +220,11 @@ class HandOffs:
                            "permission in System Settings), so it can't close it safely.")
             return
         if job.set:
+            cancelled = (self._said_cancel or cancel_watch)()
             self.opener(self.placeholder())
             deadline = time.monotonic() + self.timeout
             while livecheck.open_set(root) not in ("",):
-                if job.stop.is_set() or time.monotonic() > deadline:
+                if job.stop.is_set() or time.monotonic() > deadline or cancelled():
                     job.state = "cancelled"
                     job.message = "Live kept the set open: nothing changed."
                     return
@@ -265,6 +268,116 @@ class HandOffs:
                 and f.get("set_changes") == ["(no changes)"]]
         if same:
             self.run(["-C", root, "discard", "--no-keep", *same])
+
+
+PLUGIN_NAME = "DAW Commit"  # as the set names the plug-in (Vst3PluginInfo Name)
+_LIVE_VERSION = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
+
+
+def _version(text: str) -> tuple[int, ...]:
+    """The numbers in "Ableton Live 12.3.1" or "Live 12.4" ((12, 3, 1), (12, 4, 0)); () if none."""
+    m = _LIVE_VERSION.search(text or "")
+    return tuple(int(x or 0) for x in m.groups()) if m else ()
+
+
+def running_live() -> str:
+    """The running Live's version ("12.4.17"), from the folder its newest log is in; "" if unknown."""
+    from ..platform import livelog
+    log = livelog.newest_log()
+    # (the folder named for Live: ".../Live 12.4.17/Log.txt" on a Mac,
+    # "...\\Live 12.4.17\\Preferences\\Log.txt" on Windows)
+    parts = os.path.normpath(os.path.dirname(log)).replace("\\", "/").split("/") if log else []
+    v = next((x for x in (_version(p) for p in reversed(parts) if p.lower().startswith("live ")) if x), ())
+    return ".".join(map(str, v)) if v else ""
+
+
+def ahead(root: str, action: str, body: dict, live: str | None = None) -> dict:
+    """What a musician should know before Live closes the set for an action.
+
+    Args:
+        root: The project folder.
+        action: One of ACTIONS.
+        body: The action's fields (``branch`` for switch, ``ref`` for goto).
+        live: The running Live's version (tests give it; None: from its log).
+
+    Returns:
+        ``{"set", "saved_with", "live", "older", "window_gone"}``: the open
+        set, the Live that last saved it, the running Live, ``older`` when
+        that Live is older in its first two numbers (Live then won't save over
+        the set and offers Save As…), and ``window_gone`` when the set in the
+        version it goes to has no DAW Commit on any track (the window closes
+        with the set and doesn't come back).
+    """
+    from ..als.als import LiveSet, creator_of
+    name = livecheck.open_set(root)
+    set_ = "" if name == "?" else name
+    res: dict = {"set": set_, "saved_with": "", "live": "", "older": False, "window_gone": False}
+    if not set_:
+        return res
+    try:
+        res["saved_with"] = creator_of(os.path.join(root, set_))
+    except Exception:
+        pass
+    res["live"] = running_live() if live is None else live
+    was, now = _version(res["saved_with"]), _version(res["live"])
+    res["older"] = bool(was and now and was[:2] < now[:2])
+    ref = str(body.get("branch") or body.get("ref") or "") if action in ("switch", "goto") else ""
+    if ref:
+        try:
+            from ..project import Repo
+            r = Repo.open(root)
+            id, branch = (r.latest(), r.branch_name()) if ref == "latest" else r.resolve_version_or_branch(ref)
+            if action == "goto":
+                branch = r.branch_name()
+            at = "" if id == (r.latest() if action == "goto" else r.branch_heads().get(branch, "")) else id
+            # (changes parked there come back with it: their set is the one Live opens)
+            back = r.parked_at(branch, at)
+            f = r.load(back["version"] if back else id).file_map().get(set_)
+            if f is not None:
+                s = LiveSet.from_gzip(r.read_object(f.hash))
+                res["window_gone"] = not any(p.name == PLUGIN_NAME for p in s.plugin_refs())
+        except Exception:
+            pass  # (only a warning: nothing lost by not giving it)
+    return res
+
+
+_CLOSED_A_BOX = "MessageBox.cpp:679: silent exception"  # Live's log, when its save question is closed with Cancel
+# How long after that line Live must still not have let go of the set: the
+# other answers (Save, Don't Save) may log a message-box line too, then let go.
+_CANCEL_GRACE = 2.0
+_LET_GO = "Begin ExchangeDocument"  # Live's log, when it lets the set go for another
+
+
+def cancel_watch(log: str | None = None, grace: float = _CANCEL_GRACE) -> Callable[[], bool]:
+    """Watches Live's log from now on: the function it gives says whether
+    Live's save question was closed with Cancel (a message-box line, with no
+    set let go before it). A hint from an undocumented log, like livelog's:
+    when it can't tell, it never says so, and Stop or the timeout still end
+    the wait. Wrong, it only ends a hand-off with nothing changed."""
+    from ..platform import livelog
+    path = livelog.newest_log() if log is None else log
+    try:
+        start = os.path.getsize(path) if path else -1
+    except OSError:
+        start = -1
+    if start < 0:
+        return lambda: False
+    seen_at: list[float] = []  # when the message-box line was first seen
+
+    def said() -> bool:
+        try:
+            with open(path, "rb") as f:
+                f.seek(start)
+                text = f.read().decode("utf-8", errors="replace")  # (to the end: what Live logged since)
+        except OSError:
+            return False
+        box, go = text.find(_CLOSED_A_BOX), text.find(_LET_GO)
+        if box < 0 or 0 <= go:
+            return False  # (no answer yet, or Live let the set go: not Cancel)
+        if not seen_at:
+            seen_at.append(time.monotonic())
+        return time.monotonic() - seen_at[0] >= grace
+    return said
 
 
 def reopen_target(root: str, was: str) -> str:

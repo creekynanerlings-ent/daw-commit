@@ -1,20 +1,22 @@
 <script lang="ts">
+  import { help } from './hint.svelte'
   import BackupDialog from './BackupDialog.svelte'
-  import BranchKind from './BranchKind.svelte'
+  import BranchGroup from './BranchGroup.svelte'
   import MergeDialog from './MergeDialog.svelte'
   import Menu from './Menu.svelte'
   import { api } from './api'
-  import { clashWith, fullName, groups, type Kind } from './branchkinds'
+  import { withSomethingNew } from './incoming'
+  import { clashWith, fullName, groups, lastGroup, rememberGroup, slashIn } from './branchkinds'
   import { branchColors } from './graph'
   import { ago, title } from './format'
   import { AppState, app } from './state.svelte'
   import type { Branch } from './types'
 
   let name = $state('')
-  let kind = $state<Kind>('idea')
-  let milestone = $state('')
-  let whole = $derived(fullName(kind, milestone, name))
-  let clash = $derived(clashWith(whole, app.branches))
+  let group = $state(lastGroup())
+  let nameBox = $state<HTMLInputElement>()
+  let whole = $derived(fullName(group, name, app.branches))
+  let clash = $derived(slashIn(name, group) || clashWith(whole, app.branches))
   let folded = $state<Record<string, boolean>>({})
   let byKind = $derived(groups(app.branches, app.milestones))
   let older = $derived(app.status?.on_older_version ?? false)
@@ -26,9 +28,16 @@
     e.preventDefault()
     const n = whole
     if (!n) return
+    rememberGroup(group)
     await app.act('Starting a branch', () => api.newBranch(app.project, n),
       () => (app.status?.changes.length ? `You're on ${n} now: your changes came along` : `You're on ${n} now`))
     name = ''
+  }
+
+  /** Another branch in a group: its name in the Group box, the cursor in Name. */
+  function another(kind: string) {
+    group = kind
+    nameBox?.focus()
   }
 
   async function switchTo(b: string) {
@@ -42,21 +51,8 @@
     await app.act('Archiving', () => api.archiveBranch(app.project, b), () => `Archived ${b}`)
   }
 
-  // What the branch you're on already has: a branch whose latest version
-  // is in it has nothing new to merge.
-  let have = $derived.by(() => {
-    const all = new Map((app.allVersions.length ? app.allVersions : app.versions).map(v => [v.id, v]))
-    const seen = new Set<string>()
-    const todo = [app.branches.find(b => b.current)?.head ?? '']
-    while (todo.length) {
-      const id = todo.pop()!
-      if (!id || seen.has(id)) continue
-      seen.add(id)
-      todo.push(...(all.get(id)?.parents ?? []))
-    }
-    return { seen, known: all.size > 0 }
-  })
-  const somethingToMerge = (b: Branch) => !!b.head && !b.current && (!have.known || !have.seen.has(b.head))
+  // A branch whose latest version the one you're on has: nothing new to bring in.
+  let somethingToMerge = $derived(withSomethingNew(app.branches, app.allVersions.length ? app.allVersions : app.versions))
 
   // The same color as the branch's lane in History.
   let laneOf = $derived(branchColors(app.allVersions.length ? app.allVersions : app.versions))
@@ -66,16 +62,15 @@
 <section class="branches">
   {#if !older}
   <form class="new" onsubmit={create}>
-    <BranchKind bind:kind bind:milestone {name} />
-    <input placeholder="New branch, e.g. “louder chorus”" bind:value={name} aria-label="New branch name" />
+    <BranchGroup bind:group />
+    <input placeholder="Name, e.g. “louder chorus”" bind:value={name} bind:this={nameBox} aria-label="New branch name"
+      autocapitalize="off" autocorrect="off" spellcheck="false" />
     <button class="primary" type="submit" disabled={!name.trim() || !!clash || !!app.working}>Start branch</button>
   </form>
   {#if clash}<p class="small warn will" role="status">{clash}</p>
   {:else if whole && whole !== name.trim()}<p class="faint small will">It will be called “{whole}”.</p>{/if}
-  <p class="muted small">
-    A branch is a place to try something: it starts from the version you're on and takes your changes with it.
-    Switching back parks what you haven't saved as a version until you return.
-  </p>
+  <p class="muted small" use:help={"It starts from the version you're on and takes your changes with it. Switching back parks what you haven't saved until you return."}>
+    A place to try an idea.</p>
   {/if}
 
   {#each byKind as g (g.kind)}
@@ -85,6 +80,10 @@
           <span aria-hidden="true">{folded[g.kind] ? '▸' : '▾'}</span> {g.label}
           <span class="faint small">{g.branches.length} branch{g.branches.length === 1 ? '' : 'es'}</span>
         </button>
+        {#if !older}
+          <button class="ghost tiny another" aria-label={`Start a branch in ${g.kind}`} onclick={() => another(g.kind)}
+            use:help={`Start another branch in ${g.kind}: type its name`}>+</button>
+        {/if}
       </h2>
     {/if}
     {#if !folded[g.kind]}
@@ -95,7 +94,7 @@
         <div class="info">
           <div class="name">{b.name} {#if b.current}<span class="tag">current</span>{/if}</div>
           <div class="faint small">
-            {#if b.latest}{title(b.latest.message)} · {ago(b.latest.time, app.now)}
+            {#if b.latest}{title(b.latest.message)}, {ago(b.latest.time, app.now)}
               <button class="link" aria-label="See its versions on {b.name} (opens History)" onclick={() => app.openVersion(b.latest!.id)}>See its versions</button>
             {:else}no versions yet{/if}
           </div>
@@ -104,7 +103,7 @@
           {#if !b.current}
             {#if somethingToMerge(b)}
               <button onclick={() => (merging = b.name)} disabled={!!app.working || older}
-                title={older ? needLatest : `Bring what's new on ${b.name} into ${app.branch}`}>Merge into {app.branch}</button>
+                title={older ? needLatest : `Bring what's new on ${b.name} into ${app.branch}`}>Bring into {app.branch}</button>
             {/if}
             <button class="primary-outline" onclick={() => switchTo(b.name)} disabled={!!app.working || !b.head || older}
               title={older ? needLatest : undefined}>Switch</button>
@@ -112,8 +111,8 @@
           <Menu label="More for {b.name}" items={[
             { label: 'Back up…', run: () => (backingUp = b), disabled: !!app.working || !b.head,
               hint: 'Save this branch’s latest version as a Live Set you can open any time' },
-            ...(!b.current && !somethingToMerge(b) && b.head ? [{ label: `Merge into ${app.branch}`, run: () => (merging = b.name),
-              disabled: !!app.working || older, hint: 'Nothing new to merge right now' }] : []),
+            ...(!b.current && !somethingToMerge(b) && b.head ? [{ label: `Bring into ${app.branch}`, run: () => (merging = b.name),
+              disabled: !!app.working || older, hint: 'Nothing new to bring in right now' }] : []),
             ...(!b.current && b.name !== 'main' ? [{ label: `Put ${b.name} away`, run: () => void archive(b.name), danger: true,
               hint: 'Take it off the list. Its versions are kept.' }] : []),
           ]} />
@@ -166,6 +165,9 @@
   h2.kind {
     margin: 6px 0 0;
     font-size: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .fold {
@@ -191,10 +193,9 @@
   .list {
     list-style: none;
     margin: 0;
-    padding: 6px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
+    padding: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
 
   li {
@@ -231,11 +232,8 @@
 
   .tag {
     font-weight: 400;
-    font-size: var(--fs-xs);
-    padding: 1px 7px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--accent-ink);
+    font-size: var(--fs-sm);
+    color: var(--accent-text);
     margin-left: 6px;
   }
 

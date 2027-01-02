@@ -2,11 +2,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChangesView from './ChangesView.svelte'
 import HistoryView from './HistoryView.svelte'
+import ProjectMain from './ProjectMain.svelte'
 import TaskList from './TaskList.svelte'
 import VersionLabels from './VersionLabels.svelte'
 import { api } from './api'
 import { app } from './state.svelte'
 import type { Status, Task, Version } from './types'
+
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
 
 const tick = () => new Promise(r => setTimeout(r, 0))
 
@@ -166,7 +170,7 @@ describe('TaskList', () => {
   it('says what tasks are for when there are none', () => {
     render(TaskList, { tasks: [] })
     expect(screen.getByText('No tasks yet')).toBeTruthy()
-    expect(screen.getByText(/same on every branch and version/)).toBeTruthy()
+    expect(help(/same on every branch and version/)).toBeTruthy()
   })
 })
 
@@ -183,8 +187,9 @@ describe('HistoryView', () => {
     expect(screen.getByText('Master')).toBeTruthy()
     expect(screen.getByText('rough')).toBeTruthy()
     expect(app.latestMilestone?.name).toBe('Master')
-    expect(screen.getByTitle('Tasks ticked off in this version').textContent).toMatch(/1/)
+    expect(help(/^Tasks ticked off in this version/)?.textContent).toMatch(/1/)
     expect(screen.getByText('Take a')).toBeTruthy()
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter' })) // (folded until asked for)
     await fireEvent.click(screen.getByRole('button', { name: 'Milestones only' }))
     expect(screen.queryByText('Take a')).toBeNull()
     expect(screen.getByText('Take b')).toBeTruthy()
@@ -197,20 +202,19 @@ describe('ChangesView', () => {
     app.versions = [v('a')]
     app.tasks = [task('t-1', 'new bridge'), task('t-2', 'old', true)]
     app.status = { project: 'Song', branch: 'idea', version: v('a').id, on_older_version: false, changes: [] } as unknown as Status
-    render(ChangesView)
-    expect(screen.getByText(/1 task to do on this song/)).toBeTruthy()
-    await fireEvent.click(screen.getByRole('button', { name: 'See tasks' }))
-    expect(app.tab).toBe('tasks')
+    render(ProjectMain)
+    expect(screen.getByRole('tab', { name: /^Tasks/ }).textContent).toMatch(/1/) // (the tab says it, once)
   })
 
   it('saves with what to try next', async () => {
     app.project = '/p'
-    app.status = { project: 'Song', branch: 'main', version: '', on_older_version: false,
+    app.status = { project: 'Song', branch: 'main', version: 'a'.repeat(64), on_older_version: false,
       changes: [{ path: 'Song.als', status: 'modified' }] } as unknown as Status
     acting()
     const commit = vi.spyOn(api, 'commit').mockResolvedValue({ saved: { id: 'x'.repeat(64) } } as never)
     render(ChangesView)
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: 'Drums' } })
+    await fireEvent.click(screen.getByRole('button', { name: /Details, next task, milestone/ })) // (folded until asked for)
     await fireEvent.input(screen.getByLabelText('What to try next'), { target: { value: 'vocals' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
     expect(commit).toHaveBeenCalledWith('/p', 'Drums', '', [], 'vocals')
@@ -219,7 +223,7 @@ describe('ChangesView', () => {
   it('saves and marks the milestone in one step', async () => {
     app.project = '/p'
     app.milestones = DEFAULTS
-    app.status = { project: 'Song', branch: 'main', version: '', on_older_version: false,
+    app.status = { project: 'Song', branch: 'main', version: 'a'.repeat(64), on_older_version: false,
       changes: [{ path: 'Song.als', status: 'modified' }] } as unknown as Status
     acting()
     const id = 'y'.repeat(64)
@@ -227,6 +231,7 @@ describe('ChangesView', () => {
     const tag = vi.spyOn(api, 'tag').mockResolvedValue({ version: id } as never)
     render(ChangesView)
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: 'Final' } })
+    await fireEvent.click(screen.getByRole('button', { name: /Details, next task, milestone/ })) // (folded until asked for)
     await fireEvent.click(screen.getByRole('button', { name: '⚑ Master' }))
     await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
     await waitFor(() => expect(tag).toHaveBeenCalledWith('/p', id, 'Master'))
@@ -240,7 +245,7 @@ describe('the header', () => {
     app.status = { project: 'Song', branch: 'main', version: 'a', on_older_version: false, changes: [] } as unknown as Status
     app.versions = [v('c', { tags: ['rough'] }), v('b', { tags: ['Mix'] }), v('a', { tags: ['Demo'] })]
     render(ProjectMain)
-    expect(screen.getByTitle('The latest milestone on the way to where you are').textContent).toMatch(/⚑ Mix ·/)
+    expect(help(/^The latest milestone on the way to where you are/)?.textContent).toMatch(/⚑ Mix,/)
     app.versions = []
     app.status = null
   })

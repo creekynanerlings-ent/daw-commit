@@ -2,6 +2,7 @@
   // A set's tracks as they were in a version, in History: each can be
   // brought back into the song as it is now (the other tracks stay). A
   // group brings the tracks in it. Undo in the message takes it back.
+  import { help } from './hint.svelte'
   import { api } from './api'
   import { ago, dateTime, title } from './format'
   import { app } from './state.svelte'
@@ -31,6 +32,15 @@
   const name = (v: Version) => title(v.message) || dateTime(v.time)
   const KIND: Record<string, string> = { MidiTrack: 'MIDI', AudioTrack: 'Audio', GroupTrack: 'Group', ReturnTrack: 'Return' }
   const inside = (t: VersionTrack) => !!t.group
+  /** When a track last changed, counted in versions back from this one
+   * (the History list's order), else by time. */
+  function when(c: TrackChange['changed']): string {
+    if (c.version === version.id) return 'changed here'
+    const list = app.allVersions.length ? app.allVersions : app.versions
+    const a = list.findIndex(v => v.id === version.id), b = list.findIndex(v => v.id === c.version)
+    if (a >= 0 && b > a) return b - a === 1 ? 'changed 1 version before' : `changed ${b - a} versions before`
+    return `changed ${ago(c.time, app.now)}`
+  }
 
   async function bring(t: VersionTrack, keepBoth: boolean) {
     asking = ''
@@ -49,25 +59,22 @@
     {#each list as t (t.id)}
       <li class:inside={inside(t)}>
         <div class="row">
-          <span class="kind faint small">{KIND[t.kind] ?? t.kind}</span>
           <span class="about">
-            <span class="tname">{t.name}</span>
+            <span class="tname" use:help={`${KIND[t.kind] ?? t.kind} track`}>{t.name}</span>
             {#if !t.here}<span class="faint small">not in your song now</span>{/if}
             {#if changed[t.id]}
               {@const c = changed[t.id]}
               <button class="link small who" disabled={!onpick || c.version === version.id} onclick={() => onpick?.(c.version)}
-                title="The version that last changed this track (on the way to this one)">{c.version === version.id ? 'changed here'
-                  : `last changed in “${c.title || dateTime(c.time)}”`} · {ago(c.time, app.now)} · {c.author}</button>
+                use:help={`Last changed in “${c.title || dateTime(c.time)}”, ${ago(c.time, app.now)}, by ${c.author}: click to see it`}>{when(c)}</button>
             {/if}
           </span>
-          <button class="ghost tiny" aria-expanded={asking === t.id} disabled={!!app.working}
+          <button class="ghost tiny" class:row-tools={asking !== t.id} aria-expanded={asking === t.id} disabled={!!app.working}
             onclick={() => (asking = asking === t.id ? '' : t.id)}
-            title="Put this track back as it was in this version; the other tracks stay">Bring back…</button>
+            use:help={'Put this track back as it was in this version; the other tracks stay'}>Bring back…</button>
         </div>
         {#if asking === t.id}
           <div class="ask" role="group" aria-label="Bring back {t.name}">
-            <p class="small">Put “{t.name}”{t.kind === 'GroupTrack' ? ' and the tracks in it' : ''} as it was in
-              “{name(version)}” into your song? Your other tracks stay as they are.</p>
+            <p class="small" use:help={'Your other tracks stay as they are.'}>Bring back “{t.name}”{t.kind === 'GroupTrack' ? ' and its tracks' : ''} from “{name(version)}”?</p>
             <div class="buttons">
               <button class="primary tiny" disabled={!!app.working} onclick={() => bring(t, false)}>Bring back</button>
               {#if t.here}
@@ -102,7 +109,7 @@
      nothing wraps onto a line of its own in a narrow window. */
   .row {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 2px 8px;
     align-items: center;
   }

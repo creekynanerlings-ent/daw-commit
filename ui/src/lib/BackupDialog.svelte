@@ -3,6 +3,7 @@
   // vc-backups folder, or a project of its own next to this one with every
   // sample copied in (Live's Collect All and Save). Nothing in the project
   // changes, so Live can keep the song open.
+  import { help } from './hint.svelte'
   import Modal from './Modal.svelte'
   import { api } from './api'
   import { bytes, short, title } from './format'
@@ -54,47 +55,41 @@
 
 <Modal label="Back up {title(message) || short(id)}" {onclose} closable={!busy}>
   <h2>Back up <span class="accent">{title(message) || 'this version'}</span></h2>
-  <p class="muted small">On {branch}. Saves it as a Live Set you can open any time; your project doesn't change.</p>
+  <p class="muted small" use:help={"Your project doesn't change."}>On {branch}</p>
 
   <div class="kinds" role="radiogroup" aria-label="What to save">
-    <button role="radio" aria-checked={kind === 'save'} class:picked={kind === 'save'} onclick={() => (kind = 'save')}>
+    <button role="radio" aria-checked={kind === 'save'} class:picked={kind === 'save'} onclick={() => (kind = 'save')}
+      use:help={"One .als in this project's vc-backups folder, using the project's samples, so it stays small."}>
       <b>Just save the set</b>
-      <span>One .als in this project's <b>vc-backups</b> folder. It uses the project's samples, so it stays small.</span>
+      <span>Small</span>
     </button>
-    <button role="radio" aria-checked={kind === 'collect'} class:picked={kind === 'collect'} onclick={() => (kind = 'collect')}>
+    <button role="radio" aria-checked={kind === 'collect'} class:picked={kind === 'collect'} onclick={() => (kind = 'collect')}
+      use:help={"A project of its own next to this one, every sample copied in, like Live's Collect All and Save. Move it, share it, or open it on another computer."}>
       <b>Save and collect all</b>
-      <span>A project of its own next to this one, with every sample copied in, like Live's <i>Collect All and Save</i>.
-        You can move it, share it, or open it on another computer.</span>
+      <span>To share</span>
       {#if size}
-        <span class="size">Copies the project's {size.files} file{size.files === 1 ? '' : 's'}{size.samples
-            ? ` and ${size.samples} sample${size.samples === 1 ? '' : 's'} from outside it` : ''} · about {bytes(size.bytes)}</span>
+        <span class="size">About {bytes(size.bytes)}</span>
       {/if}
     </button>
   </div>
   {#if kind === 'collect' && size && size.bytes >= BIG}
-    <p class="muted small big">
-      That's a lot to copy: it can take a while, and into a folder Google Drive, Dropbox or iCloud syncs, all of it is
-      uploaded too. You can stop it part way; nothing is left behind.
+    <p class="muted small big" use:help={'In a folder Google Drive, Dropbox or iCloud syncs, all of it is uploaded too. You can stop part way; nothing is left behind.'}>
+      Big: it takes a while.
     </p>
   {/if}
 
-  <label class="open">
+  <label class="open" use:help={'Live closes the song you have open to open the backup. If Live asks to save it, choose Save.'}>
     <input type="checkbox" bind:checked={openAfter} />
     Open it in Live afterwards
   </label>
   {#if openAfter}
-    <p class="muted small note">Live closes the song you have open to open the backup. If Live asks to save it, choose <b>Save</b>.</p>
-  {/if}
-
-  {#if kind === 'collect'}
-    <p class="muted small">It copies in the background: you can close this and keep working. A bar above the tabs shows
-      how far it is, with <b>Stop</b>.</p>
+    <p class="muted small note">If Live asks to save, choose <b>Save</b>.</p>
   {/if}
 
   <div class="buttons">
     <button onclick={onclose} disabled={busy}>Cancel</button>
     <button class="primary" disabled={busy || app.backup?.state === 'copying'} onclick={backUp}
-      title={app.backup?.state === 'copying' ? 'Another backup of this project is copying' : undefined}
+      use:help={app.backup?.state === 'copying' ? 'Another backup of this project is copying' : kind === 'collect' ? 'Copies in the background: close this and keep working. The bar above the tabs shows how far, with Stop.' : ''}
       >{busy ? 'Backing up…' : 'Back up'}</button>
   </div>
 </Modal>

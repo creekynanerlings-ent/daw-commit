@@ -40,24 +40,27 @@ describe('CommitBox', () => {
     const button = screen.getByRole('button', { name: 'Save version' }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: ' New groove ' } })
+    await fireEvent.click(screen.getByRole('button', { name: /Details, next task, milestone/ })) // (folded until asked for)
     await fireEvent.input(screen.getByLabelText('Details'), { target: { value: 'Swing 58%' } })
     await fireEvent.input(screen.getByLabelText('What to try next'), { target: { value: ' a new bridge ' } })
     expect(button.disabled).toBe(false)
     await fireEvent.click(button)
     expect(oncommit).toHaveBeenCalledWith('New groove', 'Swing 58%', 'a new bridge', '')
     expect((screen.getByLabelText('What changed') as HTMLInputElement).value).toBe('')
-    expect((screen.getByLabelText('What to try next') as HTMLInputElement).value).toBe('')
+    expect(screen.queryByLabelText('What to try next')).toBeNull() // (cleared, and folded again)
   })
 
   it('marks the version with a milestone when one is picked, then clears it', async () => {
     const oncommit = vi.fn(async () => {})
     render(CommitBox, { oncommit })
     await fireEvent.input(screen.getByLabelText('What changed'), { target: { value: 'Sent it' } })
+    await fireEvent.click(screen.getByRole('button', { name: /Details, next task, milestone/ })) // (folded until asked for)
     const demo = screen.getByRole('button', { name: /Demo/ })
     await fireEvent.click(demo)
     expect(demo.getAttribute('aria-pressed')).toBe('true')
     await fireEvent.click(screen.getByRole('button', { name: 'Save version' }))
     expect(oncommit).toHaveBeenCalledWith('Sent it', '', '', 'Demo')
+    await fireEvent.click(screen.getByRole('button', { name: /Details, next task, milestone/ })) // (folded until asked for)
     expect(screen.getByRole('button', { name: /Demo/ }).getAttribute('aria-pressed')).toBe('false')
   })
 

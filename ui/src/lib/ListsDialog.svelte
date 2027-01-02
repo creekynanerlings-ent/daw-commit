@@ -5,6 +5,7 @@
   // (drag, or Alt+↑/↓), remove one (versions and tasks keep it), or go back
   // to the usual ones. With Notion's "milestones move the card" on, each
   // milestone can say which Status the song's card moves to.
+  import { help } from './hint.svelte'
   import ColorPicker from './ColorPicker.svelte'
   import Modal from './Modal.svelte'
   import { SWATCHES, colorName, ink } from './colors'
@@ -92,12 +93,8 @@
   <!-- While a colour picker is open, it has the dialog to itself (with its
        item's row): in a short plug-in window it would sit below the edge. -->
   {#if !coloring}
-  <p class="muted small">
-    {#if kind === 'milestones'}
-      The tags offered when you mark a version in History. Every song on this computer shares them.
-    {:else}
-      The stages offered for tasks. Every song on this computer shares them.
-    {/if}
+  <p class="muted small" use:help={'Every song on this computer shares them.'}>
+    {kind === 'milestones' ? 'Offered when you mark a version.' : 'Offered for tasks.'}
   </p>
 
   <form class="add" onsubmit={add}>
@@ -106,7 +103,7 @@
     <button type="submit" class="primary" disabled={busy || !adding.trim()}>Add</button>
   </form>
   {#if kind === 'stages' && adding.includes(',') && app.notion?.link}
-    <p class="faint small warn">Notion’s Task Type can’t have a comma: tasks with this stage will have no Task Type there.</p>
+    <p class="faint small warn" use:help={'Tasks with this stage will have no Task Type in Notion.'}>Notion can’t take a comma here.</p>
   {/if}
   {/if}
 
@@ -129,7 +126,7 @@
               <button type="button" class="ghost" onclick={() => (renaming = '')}>Cancel</button>
             </form>
           {:else}
-            <button class="name" style:--c={ink(x.color, app.dark)} title="Rename it (Alt+↑/↓ moves it)"
+            <button class="name" style:--c={ink(x.color, app.dark)} use:help={'Rename it (Alt+↑/↓ moves it)'}
               aria-label="{x.name}: rename it, or Alt+↑/↓ to move it" onkeydown={e => rowKeys(e, x, i)}
               onclick={() => startRename(x)}><span class="chip">{x.name}</span></button>
             {#if showStatus}
@@ -159,11 +156,10 @@
       {advanced ? 'Hide Advanced' : 'Advanced: where each milestone moves the song’s Notion card'}</button>
   {/if}
   {#if !coloring}
-  <p class="faint small">
-    {kind === 'milestones'
+  <p class="faint small" use:help={kind === 'milestones'
       ? 'Renaming one renames it on every version marked with it, in every song. Removing one keeps it on those versions as a plain tag.'
-      : 'Renaming one renames it on every task with it, in every song. Removing one leaves the tasks’ stages as they are.'}
-  </p>
+      : 'Renaming one renames it on every task with it, in every song. Removing one leaves the tasks’ stages as they are.'}>
+    Changes here apply to every song.</p>
 
   <div class="foot">
     {#if resetting}

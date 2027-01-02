@@ -1,5 +1,6 @@
 <script lang="ts">
   // The projects the app knows: pick one, or add a project folder.
+  import { help } from './hint.svelte'
   import { ApiError, api } from './api'
   import { ago } from './format'
   import { app } from './state.svelte'
@@ -28,9 +29,9 @@
     order === 'name' ? a.name.localeCompare(b.name)
       : order === 'recent' ? lastTime(b) - lastTime(a) || a.name.localeCompare(b.name)
         : (lastTime(a) || Infinity) - (lastTime(b) || Infinity) || a.name.localeCompare(b.name)))
-  /** "main · 3 days ago · Mix" */
+  /** "main, 3 days ago, Mix" */
   function where(p: Project): string {
-    return [p.branch, p.last && ago(p.last.time, app.now), p.tag].filter(Boolean).join(' · ')
+    return [p.branch, p.last && ago(p.last.time, app.now), p.tag].filter(Boolean).join(', ')
   }
 
   let adding = $state(false)
@@ -84,9 +85,9 @@
           onclick={() => app.open(p.path)}>
           <span class="pname">
             {p.name}{#if p.missing}<span class="faint"> (gone)</span>{/if}
-            {#if p.changes}<span class="dot" title="Changes not saved as a version yet"><span class="sr-only">, changes not saved as a version</span></span>{/if}
+            {#if p.changes}<span class="dot" use:help={'Changes not saved as a version yet'}><span class="sr-only">, changes not saved as a version</span></span>{/if}
           </span>
-          {#if where(p)}<span class="where faint">{where(p)}{#if p.todos}{' · '}☐ {p.todos}<span class="sr-only"> open tasks</span>{/if}</span>{/if}
+          {#if where(p)}<span class="where faint">{where(p)}{#if p.todos}{', '}☐ {p.todos}<span class="sr-only"> open tasks</span>{/if}</span>{/if}
         </button>
         <button class="ghost x" aria-label="Take {p.name} off the list" onclick={() => remove(p.path)}>×</button>
       </li>

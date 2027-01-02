@@ -4,6 +4,7 @@
   // published format: docs/data-format.md). Under Advanced: actions, "when
   // this happens, run this" (a script, or a web address), kept in your own
   // settings, never in the project.
+  import { help } from './hint.svelte'
   import Modal from './Modal.svelte'
   import { api } from './api'
   import { app } from './state.svelte'
@@ -18,8 +19,8 @@
     'task.done': 'A task is ticked off',
   }
   const FILES = [
-    { format: 'csv', table: 'versions', label: 'Versions', what: 'a spreadsheet (CSV)' },
-    { format: 'csv', table: 'tasks', label: 'Tasks', what: 'a spreadsheet (CSV)' },
+    { format: 'csv', table: 'versions', label: 'Versions', what: 'Every version, as a spreadsheet (CSV)' },
+    { format: 'csv', table: 'tasks', label: 'Tasks', what: 'The song’s tasks, as a spreadsheet (CSV)' },
     { format: 'markdown', table: 'versions', label: 'Everything as notes', what: 'Markdown, for Obsidian or a notes app' },
     { format: 'json', table: 'versions', label: 'Everything as data', what: 'JSON, for scripts and apps' },
   ] as const
@@ -108,12 +109,11 @@
 
 <Modal label="Export" {onclose} width={600}>
   <h2>Export</h2>
-  <p class="muted small">Your song's versions, tags, notes, summaries and tasks, saved as a file in your Downloads
-    folder. Nothing is sent anywhere.</p>
+  <p class="muted small" use:help={"Versions, tags, notes, summaries and tasks, saved as a file in Downloads."}>Saved to Downloads. Nothing is sent.</p>
   <div class="files">
     {#each FILES as f}
-      <button disabled={busy} onclick={() => save(f.format, f.table)}>
-        <b>{f.label}</b><span class="faint small">{f.what}</span>
+      <button disabled={busy} onclick={() => save(f.format, f.table)} use:help={f.what}>
+        <b>{f.label}</b>
       </button>
     {/each}
   </div>
@@ -125,16 +125,14 @@
   </button>
   {#if advanced}
     <section class="advanced">
-      <p class="muted small">Send what happens in this song to another app (Zapier, Make, Discord, a spreadsheet…) by
-        its web address, or run a script of yours. They're kept in your own settings, not in the project, and nothing
-        is sent until you add one.</p>
+      <p class="muted small" use:help={"Zapier, Make, Discord, a spreadsheet… by its web address, or a script of yours. Kept in your settings, not the project."}>Send what happens to another app. Nothing is sent until you add one.</p>
       {#if info?.actions.length}
         <ul class="list">
           {#each info.actions as a (a.id)}
             <li>
               <div>
                 <b>{a.name || (a.webhook ? 'Send to a web address' : 'Run a script')}</b>
-                <span class="faint small">{a.on.map(e => EVENTS[e] ?? e).join(', ')}{a.project === '*' ? ' · every project' : ''}</span>
+                <span class="faint small">{a.on.map(e => EVENTS[e] ?? e).join(', ')}{a.project === '*' ? ', every project' : ''}</span>
                 <div class="faint small target">{a.webhook ?? a.run}</div>
                 {#if tested[a.id]}<div class="small" role="status">{tested[a.id]}</div>{/if}
               </div>

@@ -167,6 +167,9 @@ You do this once for each song.
 3. Click the **wrench icon** on the plugin, in the device area at the
    bottom of the screen. The plugin's window opens.
 
+   Point at anything in the window to see what it does, in the line along
+   its bottom.
+
    ![The wrench icon in the DAW Commit device's title bar](images/live-wrench.png)
 
 4. The window finds the song Live has open and asks **"Turn on versions
@@ -181,15 +184,16 @@ You do this once for each song.
    all there, and nothing new is added to the folder.
 
    **If it shows the wrong song**, click **Not this song…**, then **Choose
-   folder…**, and pick your song's project folder (the one with "Ableton
+   the song’s folder…**, and pick your song's project folder (the one with "Ableton
    Project Info" in it).
 
    **If it says the song isn't saved yet**, save it in Live (**⌘S** on a
    Mac, **Ctrl+S** on Windows), then click **Look again**.
 
-   You should see the **Changes** tab, listing the files in your project.
+   You should see the **Changes** tab, with one button: **Save first
+   version**. Click it to keep the song as it is now.
 
-   ![The Changes tab right after tracking starts, listing the project's files](images/first-tracked.png)
+   ![The Changes tab right after tracking starts, with Save first version](images/first-tracked.png)
 
 ### Save your first version
 
@@ -245,8 +249,8 @@ A **branch** is a separate path for your song. Versions you save on a
 branch don't touch your main song, which is called **main**. Try this on
 your tutorial song, using what you learned above:
 
-1. In the **Branches** tab, start a branch called *slower*. With the kind
-   **Idea**, it's called *idea/slower*.
+1. In the **Branches** tab, start a branch called *slower*. With the group
+   *idea*, it's called *idea/slower*.
 2. In Live, lower the tempo, save, and save a version on the branch.
 3. Switch back to **main**, and listen: main still has the faster tempo.
 4. Switch to *idea/slower* again. If you like it better, merge it into
@@ -284,13 +288,14 @@ you try something risky.
    **If nothing shows up**, save in Live again, then wait 5 seconds or
    click **⋯** → **Refresh**.
 
-3. Check the line above the note box. It says **Saving on main** (or the
+3. Check the line under the note box. It says **Saving on main** (or the
    name of the branch you're on). To save on another branch, click
    **Switch…** first.
 4. Type a short note in **"What changed?"**, like *new drum groove*.
-   - To write more, use the **Details** box under it.
+   - To write more, click **+ Details, next task, milestone** under it,
+     then use the **Details** box.
    - To remind yourself what to do next, type it in
-     **What to try next?**: it's added to the song's
+     **What to try next?** (in the same fold): it's added to the song's
      [tasks](#keep-a-to-do-list-for-the-song).
 5. Press **Enter**, or click **Save version**.
 
@@ -425,8 +430,9 @@ saved it.
    **In short** line, and in the names of tracks, devices and samples.
    *bass* finds every version where you wrote about the bass, changed its
    level, or had a track called Bass.
-3. To narrow it down, pick **Past week**, **Past month** or
-   **Pick dates…**, or click **★ Starred** or **Milestones only**.
+3. To narrow it down, click **Filter**, then pick **Past week**,
+   **Past month** or **Pick dates…**, or click **★ Starred** or
+   **Milestones only**.
 
    ![The search box with "bass" typed in and a starred version in the list](images/history-find.png)
 
@@ -473,20 +479,21 @@ aren't lost: they're put aside (**parked**) and come back when you return.
    [Answer Live when it closes your song](#answer-live-when-it-closes-your-song).
 4. Click the wrench icon to open the plugin window again.
 
-   You should see an amber bar at the top: you're on an older version.
+   You should see an amber bar at the top: **Listening to** and the
+   version's name.
 
-   ![The amber bar: You're on an older version of main, with Back to latest, Make this the latest and Start a branch from here](images/history-older-version.png)
+   ![The amber bar: Listening to "First version", with Back to latest and ⋯](images/history-older-version.png)
 
-While you're on an older version, saving a version, merging, switching
-branches and undo wait. The amber bar gives you three ways on:
+While you're on an older version, saving a version, bringing a branch in,
+switching branches and undo wait. The amber bar gives you three ways on:
 
 - **Back to latest**: back to the newest version. (**Go to latest** on the
   newest version in History does the same.)
-- **Make this the latest**: you liked it better back then. It saves this
+- **⋯** → **Keep this one…**: you liked it better back then. It saves this
   old version, with anything you changed since, as a new version on top.
   The versions in between stay in History. Your song stays open in Live.
-- **Start a branch from here**: type a name, and a new branch starts at
-  this version, where you can save and merge.
+- **⋯** → **Start a branch from here…**: type a name, then click **Start
+  branch**. The new branch starts at this version, where you can save.
 
 **If you had unsaved changes when you went back**, they're under **Parked
 changes** in the **Changes** tab. **Bring here** brings them to where you
@@ -584,7 +591,7 @@ kept with that version.
 - WAV, AIFF and MP3 play everywhere. FLAC and OGG may not play on an older
   Mac.
 
-**If it says the file can't be played here**, open it in Live instead, or
+**If it says "Can't play this file here"**, open it in Live instead, or
 [back up the version](#back-up-a-version-as-a-live-set) and play it from
 there.
 
@@ -634,8 +641,9 @@ it, as when you go to a version.
    **Where it's wrong** starts as the latest: leave it, or pick another.
 3. Click **Start**.
 
-   You should see "Checking *a version*: play the song in Live. Is it fine
-   here?" at the top of the window.
+   While Live closes and reopens the song, you see "Opening *a version* in
+   Live…". Then you should see "*A version*: is it fine here?" at the top
+   of the window. Play the song in Live, then answer.
 
    ![The Find when it broke bar: Checking "Added a vocal chop": play the song in Live. Is it fine here? with It's fine here, It's wrong here, Can't tell (skip) and Stop](images/history-broke.png)
 
@@ -645,6 +653,12 @@ it, as when you go to a version.
 5. Repeat until you see **It broke in** a version.
 6. Click **See what it changed** to look at that version in History, or
    **Back to latest** to go back to your song as it is.
+
+**If the plugin window is gone after a check**, that version was saved
+before DAW Commit was on a track, so the plugin isn't in it. Add DAW
+Commit to any track (**Plug-Ins** › **Creeky Nanerlings Productions**),
+open it, and choose your song if it asks: it carries on with the same
+question. DAW Commit warns you before a step that does this.
 
 **If you want to stop part-way**, click **Stop**. You're back on the
 latest version, and nothing is changed.
@@ -692,8 +706,8 @@ To mark a version you've already saved:
 - To add, rename or colour milestones, use ⋯ → **Milestones…** (see
   [Make your own milestones and stages](#make-your-own-milestones-and-stages)).
 
-To see only the versions with a milestone, click **Milestones only** above
-the list. Click it again to see every version.
+To see only the versions with a milestone, click **Filter**, then
+**Milestones only** above the list. Click it again to see every version.
 
 ![Milestones only: only the versions marked Mix, Arrangement locked and Demo](images/history-milestones.png)
 
@@ -783,7 +797,7 @@ keep.
   share it, or open it on another computer. It goes in a new folder next to
   your project, like *Song (2026-12-21, 3f9c2a1b) Project*.
 
-1. In **History**, click the version, then **Back up this version…**. (Or,
+1. In **History**, click the version, then its **⋯** → **Back up this version…**. (Or,
    in **Branches**, click a branch's **⋯** → **Back up…** for its newest
    version.)
 
@@ -822,7 +836,7 @@ and now want the bass back up but keep the chop.
 a version are kept.
 
 1. In **History**, click the version to take back.
-2. Click **Undo this version**.
+2. Click its **⋯** (next to **Go to this version**) → **Undo this version**.
 
    You should see what goes back.
 
@@ -850,26 +864,27 @@ an old version. **Undo this version** takes back what *one* version changed.
 Try a wild idea, like a faster chorus, a stripped-back remix or a different
 drop, without touching your main song.
 
-![The Branches tab: faster chorus with Switch and Merge into main highlighted, and main marked current](images/branches.png)
+![The Branches tab: faster chorus with Switch and Bring into main highlighted, and main marked current](images/branches.png)
 
 ### Start a branch
 
 1. Click the **Branches** tab.
-2. Pick what kind of branch it is, in the box before the name:
-   - **Idea**: something to try, like a different drop or a new bass.
-   - **Milestone**: work towards a milestone, like the mix. Pick which one
-     in the box next to it.
-   - **Edit**: a version of the song to keep beside it, like a radio edit,
-     an extended or club mix, an instrumental or a clean version.
-   - **None**: just the name you type.
-3. Type a name, like *faster chorus*, in the **New branch** box, and click
+2. In the **Group** box, type what the branch is for. It starts as *idea*
+   (or the group your last branch had), for something to try, like a
+   different drop or a new bass. Other
+   groups could be *mix*, *vocals* or *edit* (for a radio edit or a club
+   mix). The groups your branches already use are suggested as you type.
+   Leave it empty for no group.
+3. Type a name, like *faster chorus*, in the **Name** box, and click
    **Start branch**.
 
-   ![The Kind box set to Idea, "stripped-back verse" typed beside it, Start branch, and "It will be called “idea/stripped-back verse”" under it](images/branches-start.png)
+   ![The Group box with idea, "stripped-back verse" typed beside it, Start branch, and "It will be called “idea/stripped-back verse”" under it](images/branches-start.png)
 
-   The kind goes in front of the name, with a "/": *idea/faster chorus*,
-   *mix/warmer*, *edit/radio*. Under the box, "It will be called…" shows
-   the whole name.
+   [Screenshot: the Group box, a "/", and the Name box]
+
+   The group goes in front of the name, with a "/": *idea/faster chorus*,
+   *mix/warmer*, *vocals/take 2*. Under the boxes, "It will be called…"
+   shows the whole name.
 
    You should see the name at the top of the plugin change to
    *on idea/faster chorus*. The branch starts from the version you're on,
@@ -881,20 +896,21 @@ drop, without touching your main song.
 Each branch shows its latest version. **See its versions** next to it opens
 **History** at that version.
 
-The Branches tab shows main and branches without a kind first, then a
-heading for each kind (**Ideas**, your milestones, **Edits**, then any
-others), with how many branches it has. Click a heading to fold it away
-or open it again.
+The Branches tab shows main and branches without a group first, then a
+heading for each group (**Ideas**, your milestones' names, **Edits**, then
+any others), with how many branches it has. Click a heading to fold it away
+or open it again. The **+** at the end of a group's heading starts another
+branch in that group: it fills in the Group box, and you type the name.
 
-- You can type your own kind: a name with a "/" in it, like
-  *feat/new_bass* or *vocals/take 2*, is used as you type it, whatever
-  kind is picked. It shows under a heading of its own (**feat**).
+- Neither box can have a "/" in it: the plugin says "Use the two boxes:
+  no “/” in either". A group you type shows under a heading of its own
+  (**vocals**).
 - A name can't use `\ : * ? " < > |`, have an empty part (`a//b`), or be
   longer than 100 characters.
-- As in Git, a branch can't be named like a kind that's in use: with a
+- As in Git, a branch can't be named like a group that's in use: with a
   branch called *idea*, there can't be an *idea/…* branch, and the other
   way round. The plugin says so under the box before you start it: pick
-  another kind (or **None**), or another name.
+  another group, or another name.
 - If you also share the song through R3V's own team sharing, give a branch
   you share there a name without a "/": R3V's sharing doesn't take one.
 
@@ -925,13 +941,13 @@ Merge a branch to bring its changes into your main song.
 **Before you start:** switch to the branch you want to bring the idea
 **into** (usually **main**), and be on its latest version.
 
-1. In the **Branches** tab, click **Merge into main** next to your idea's
+1. In the **Branches** tab, click **Bring into main** next to your idea's
    branch.
 
-   **If there's no Merge button**, that branch has nothing new. The merge
-   is still under the branch's **⋯**.
+   **If there's no Bring into main button**, that branch has nothing new.
+   It's still under the branch's **⋯**.
 
-2. You should see which versions come in. Click **Merge**.
+2. You should see which versions come in. Click **Bring in**.
 
    Changes from both branches are combined, even on the same track: one
    branch can change a track's volume while the other changes an effect on
@@ -964,7 +980,7 @@ the *same* plugin count as one setting changed on both branches.
 
 ## Answer Live when it closes your song
 
-**Go to this version**, **Undo this version**, **Switch**, **Merge**,
+**Go to this version**, **Undo this version**, **Switch**, **Bring in**,
 **Discard** and bringing back parked changes rewrite your song's files.
 While your song is open, Live closes it for a moment and opens it again.
 [Why?](#why-live-closes-and-reopens-your-song)
@@ -991,8 +1007,22 @@ While your song is open, Live closes it for a moment and opens it again.
 
    You should see how it went in the plugin window.
 
-**If you clicked Cancel in Live**, nothing changes: the song stays open.
-Click **Stop** in the plugin's blue bar.
+**If the window warns "This window closes with the song"**, the
+version or branch you're going to was saved before DAW Commit was on a
+track. After Live reopens the song, add DAW Commit to any track
+(**Plug-Ins** › **Creeky Nanerlings Productions**) and open it to carry
+on.
+
+**If Live says it can't save the song and offers Save As…**, the song was
+last saved by an older Live. DAW Commit warns you about this before you
+click **Continue**. If you haven't changed anything since the song opened,
+click **Don't Save** in Live's first question. Otherwise click **Cancel**,
+save the song in Live under the same name in the same folder (**File** ›
+**Save Live Set As…**, then **Replace**), and try again.
+
+**If you clicked Cancel in Live**, nothing changes: the song stays open,
+and the plugin's blue bar goes away within a second or two. If it stays,
+click **Stop** in it.
 
 **If your song is in Google Drive, Dropbox or iCloud**, Live can take a few
 seconds to save. DAW Commit waits for it before changing anything.
@@ -1103,13 +1133,13 @@ or duplicate Music Projects yourself first: DAW Commit only makes it after
 ## Switch between dark and light
 
 1. Click **⋯** at the top right.
-2. Under **Appearance**, click **Dark**, **Light**, or **Match my computer**
+2. Under **Window**, click **Dark**, **Light**, or **Match my computer**
    (light or dark with your Mac's or PC's own setting).
 
    You should see the window change straight away. It's kept for every song
    on this computer.
 
-![The ⋯ menu: Change project, Project check, Export, Notion, Milestones, Stages, Refresh, About and help, and Appearance with Dark, Light and Match my computer](images/more-menu.png)
+![The ⋯ menu: Change song, Song check, Export, Notion, Milestones, Stages, Refresh, About and help, and Appearance with Dark, Light and Match my computer](images/more-menu.png)
 
 ![The Tasks tab in the light window](images/appearance-light.png)
 
@@ -1172,7 +1202,7 @@ there.
 | **Stage** | What kind of work a task is: Recording, Editing, Mixing, Mastering or Admin. |
 | **main** | Your main song: the everyday path your versions go on. |
 | **Branch** | A separate path for trying an idea. Versions saved there don't touch main. |
-| **Kind (of branch)** | What a branch is for, written in front of its name with a "/": *idea/…*, *mix/…*, *edit/…*, or your own. |
+| **Group (of a branch)** | What a branch is for, written in front of its name with a "/": *idea/…*, *mix/…*, *vocals/…*. Branches with the same group are listed together. |
 | **Switch** | Move your song to another branch. |
 | **Merge** | Bring the changes from one branch into another, usually into main. |
 | **Both changed the same setting** | During a merge, both branches set the same knob or fader to different values, so you pick one. |
@@ -1186,6 +1216,12 @@ there.
 | **R3V** | The version-control tool DAW Commit is built on. Its files are the `.r3v` folder and `.r3v.yaml`. |
 
 ## The window
+
+**The help line** along the bottom of the window says what a button, box
+or line does when you point at it, or reach it with **Tab**, like Live's
+Info View. The window itself keeps to a few words; the rest is there.
+Some warnings have a **How?** link, which opens this guide at the right
+section.
 
 **Tabs**, left to right at first:
 
@@ -1210,9 +1246,9 @@ to Changes, Tasks, Branches, History.
 
 **The ⋯ menu** at the top right:
 
-- **Change project…**: pick another song's project folder for this
+- **Change song…**: pick another song's project folder for this
   plugin, as in [step 4 of the tutorial](#add-the-plugin-to-the-song).
-- **Project check**: the songs in the project, the Live that saved them,
+- **Song check**: the songs in the project, the Live that saved them,
   their plugins, and where the samples are. See
   [Check the project](#check-the-project-plugins-samples-which-live).
 - **Find when it broke…** (with three or more versions): see
@@ -1224,19 +1260,19 @@ to Changes, Tasks, Branches, History.
 - **Refresh**: read the project again.
 - **About and help…**: the version, the user guide, the new-version check
   and the problem report.
-- **Appearance**: **Dark**, **Light** or **Match my computer**, and
+- **Window**: **Dark**, **Light** or **Match my computer**, and
   **Reset tab order**.
 
 **Labels and bars at the top:**
 
 - **on main** (or a branch's name): the branch you're on.
-- **⚑ Mix · 3 days ago** (for example): the latest milestone on the way to
+- **⚑ Mix, 3 days ago** (for example): the latest milestone on the way to
   where you are.
 - **Open in Live**: your song is open in Live, so switching, going back or
   merging closes and reopens it. This is information, not an error.
 - **Linked to Notion** or **Notion: needs a look**: the song's Notion link.
 - **The amber bar**: you're on an older version, with **Back to latest**,
-  **Make this the latest** and **Start a branch from here**.
+  and **Keep this one…** and **Start a branch from here…** in its **⋯**.
 - **The blue bar**: DAW Commit is waiting for Live to close or open your
   song, and says which button to click in Live.
 - **A backup's progress bar**, with **Stop**.
@@ -1274,7 +1310,7 @@ at it, where you found it in the browser). DAW Commit doesn't show those.
 
 All of these are kept on this computer, for every song.
 
-- **Appearance** (⋯ menu): Dark (the usual), Light, or Match my computer.
+- **Window** (⋯ menu): Dark (the usual), Light, or Match my computer.
 - **Milestones** and **Stages** (⋯ menu): the lists offered for tags and
   tasks, with their colours and order.
 - **Tell me when a new version is out** (⋯ → About and help…): off unless
@@ -1372,13 +1408,13 @@ computer, not about DAW Commit.
 
 ### Check the project: plugins, samples, which Live
 
-Click **⋯** → **Project check**. It lists each song in the project, the
+Click **⋯** → **Song check**. It lists each song in the project, the
 Live that saved it, the plugins it uses, and where your samples are: in the
 project folder, elsewhere on your computer, or from Live packs. **Missing**
 samples are listed first, in red. To find them, use Live's **File** →
 **Manage Files**. The check only reads: it changes nothing.
 
-![Project check: 1 sample missing in red, then the set, its plugins, and where the samples are](images/project-check.png)
+![Song check: 1 sample missing in red, then the set, its plugins, and where the samples are](images/project-check.png)
 
 ### "needs R3V … or later"
 

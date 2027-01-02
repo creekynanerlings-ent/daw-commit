@@ -49,7 +49,7 @@
   <span class="st {h.status}">{WORD[h.status] ?? h.status}</span>
   <span class="what">
     {title(h.version.message) || '(no message)'}
-    {#if h.from}<span class="faint"> · moved from {h.from}</span>{:else if h.path !== path}<span class="faint"> · as {h.path}</span>{/if}
+    {#if h.from}<span class="faint">, moved from {h.from}</span>{:else if h.path !== path}<span class="faint">, as {h.path}</span>{/if}
   </span>
   <span class="faint when">{ago(h.version.time, app.now)}</span>
 {/snippet}

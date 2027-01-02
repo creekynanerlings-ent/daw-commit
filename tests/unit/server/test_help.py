@@ -116,3 +116,15 @@ def test_the_window_opens_only_its_own_pages(client, monkeypatch):
         json.dump({"latest": "9.0.0", "url": "https://evil.example/x", "checked_at": 9e18}, f)
     client.post("/api/open-link", {"name": "release"})
     assert opened[-1] == updates.RELEASES  # (a stored address elsewhere is never opened)
+
+
+def test_the_guide_opens_at_a_section_and_nothing_else(client, monkeypatch):
+    opened = []
+    monkeypatch.setattr(appmod, "_open_url", opened.append)
+    assert client.post("/api/open-link", {"name": "guide", "section": "answer-live-when-it-closes-your-song"})[0] == 200
+    assert opened == [appmod.LINKS["guide"] + "#answer-live-when-it-closes-your-song"]
+    for bad in ("x/../../y", "https://evil.example", "a b", "#x", "A" * 3):
+        assert client.post("/api/open-link", {"name": "guide", "section": bad})[0] == 400
+    client.post("/api/open-link", {"name": "issue", "section": "x"})
+    assert "#" not in opened[-1]  # (only the guide takes one)
+    assert len(opened) == 2

@@ -15,7 +15,7 @@ from ..store.manifest import Manifest
 from ..store.store import sync_file, write_atomic
 from .branches import branch_file, branch_files, remove_branch_file
 from .merging import MergeConflict, MergeOptions
-from .repo import NothingToSnapshot, R3VError, now_rfc3339
+from .repo import NothingToSnapshot, R3VError, is_version_id, now_rfc3339
 
 if TYPE_CHECKING:  # (each mixin's self: the Repo they make up, __init__.py)
     from . import Repo
@@ -222,7 +222,7 @@ class ParkingMixin:
         try:
             with open(path) as f:
                 for id in f.read().split():
-                    if id not in keep and id not in parked:
+                    if id not in keep and id not in parked and is_version_id(id):
                         try:
                             os.remove(self.snapshot_path(id))
                         except FileNotFoundError:
@@ -284,7 +284,7 @@ class ParkingMixin:
         if p is None:
             raise R3VError("nothing is parked there")
         old = self.discarded_parked()
-        if old is not None and old.get("version") != p["version"]:
+        if old is not None and old.get("version") != p["version"] and is_version_id(str(old.get("version"))):
             try:
                 os.remove(self.snapshot_path(old["version"]))
             except FileNotFoundError:

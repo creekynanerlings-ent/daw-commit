@@ -2,7 +2,7 @@
   export interface MenuItem {
     label: string
     run: () => void
-    hint?: string // a tooltip: what it does
+    hint?: string // what it does, in the help line at the window's foot
     danger?: boolean
     disabled?: boolean
     checked?: boolean // a choice of several (role menuitemradio)
@@ -11,6 +11,8 @@
 </script>
 
 <script lang="ts">
+  import { help } from './hint.svelte'
+
   // A button that opens a short list of actions (WAI-ARIA's menu button):
   // Enter, Space or ↓ opens it on the first item; ↑/↓, Home and End move;
   // Esc or Tab closes it, back on the button; clicking outside closes it.
@@ -98,7 +100,7 @@
           <div class="group" aria-hidden="true">{it.group}</div>
         {/if}
         <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.checked}
-          class:danger={it.danger} disabled={it.disabled} title={it.hint} tabindex="-1" onclick={() => pick(it)}>
+          class:danger={it.danger} disabled={it.disabled} use:help={it.hint} tabindex="-1" onclick={() => pick(it)}>
           {#if it.checked !== undefined}<span class="mark" aria-hidden="true">{it.checked ? '●' : ''}</span>{/if}
           {it.label}
         </button>
@@ -168,10 +170,9 @@
 
   .group {
     padding: 4px 10px 2px;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
+    font-weight: 600;
     color: var(--faint);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
 
   .sep {

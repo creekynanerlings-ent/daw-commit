@@ -55,6 +55,8 @@ class OpenLink(Body):
     """POST /api/open-link: one of the project's own pages on GitHub, by name."""
 
     name: Literal["guide", "issue", "privacy", "release"] = required()
+    # the guide only: a heading to open it at, as GitHub names it ("answer-live-when-it-closes-your-song")
+    section: str = Field("", pattern=r"^[a-z0-9-]{0,80}$")
 
 
 class OpenApp(Body):
@@ -267,6 +269,11 @@ class Open(ProjectBody):
 
     path: str = ""
     absolute: str = ""
+
+
+class BisectState(ProjectBody):
+    """PUT /api/bisect: where Find when it broke is (the page's own shape), or null to end it."""
+    state: dict[str, Any] | None = None
 
 
 class LiveAction(ProjectBody):

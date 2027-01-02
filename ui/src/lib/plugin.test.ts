@@ -74,7 +74,27 @@ describe('PluginView', () => {
     render(PluginView)
     await waitFor(() => expect(screen.getByRole('tab', { name: /Changes/ })).toBeTruthy())
     await fireEvent.click(screen.getByRole('button', { name: 'More' }))
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Change project…' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Change song…' })).toBeTruthy())
+  })
+
+  it('asks when the song Live has open isn’t the one the plugin remembers (a copied song)', async () => {
+    window.dcmPluginGetProject = async () => '/Music/Song Project'
+    serve({ ...common,
+      '/api/current': () => [200, { project: '', found: { set: 'Copy.als', project: '/Music/Copy Project' }, untitled: false }],
+      '/api/projects': (u, b) => [200, { projects: b ? [{ path: b.path, name: 'Song', missing: false }] : [] }] })
+    render(PluginView)
+    expect(await screen.findByRole('button', { name: 'Turn on versions' })).toBeTruthy()
+    expect(screen.getByText('/Music/Copy Project')).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: /Changes/ })).toBeNull() // (not the other song's versions)
+  })
+
+  it('opens the remembered song when it’s the one Live has open', async () => {
+    window.dcmPluginGetProject = async () => '/Music/Song Project/'
+    serve({ ...common,
+      '/api/current': () => [200, { project: '/Music/Song Project', found: null, untitled: false }],
+      '/api/projects': (u, b) => [200, { projects: b ? [{ path: b.path, name: 'Song', missing: false }] : [] }] })
+    render(PluginView)
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Changes/ })).toBeTruthy())
   })
 
   it('suggests the set open in Live, then remembers the choice', async () => {
@@ -87,8 +107,8 @@ describe('PluginView', () => {
       '/api/projects': (u, b) => [200, { projects: b ? [{ path: b.path, name: 'Beat', missing: false }] : [] }],
     })
     render(PluginView)
-    const use = await screen.findByText(/Use Beat/)
-    expect(screen.getByText('Choose folder…')).toBeTruthy()
+    const use = await screen.findByRole("button", { name: /Use “Beat”/ })
+    expect(screen.getByText('Choose the song’s folder…')).toBeTruthy()
     await fireEvent.click(use)
     await waitFor(() => expect(window.dcmPluginSetProject).toHaveBeenCalledWith('/Music/Beat Project'))
     expect(calls.some(c => c.path === '/api/projects' && c.body?.path === '/Music/Beat Project')).toBe(true)
@@ -107,7 +127,7 @@ describe('PluginView', () => {
       },
     })
     render(PluginView)
-    await fireEvent.click(await screen.findByText('Choose folder…'))
+    await fireEvent.click(await screen.findByText('Choose the song’s folder…'))
     const start = await screen.findByText('Turn on versions')
     expect(screen.getByText('Turn on versions for New?')).toBeTruthy()
     await fireEvent.click(start)
@@ -164,7 +184,7 @@ describe('finding the song Live has open', () => {
     })
     render(PluginView)
     await fireEvent.click(await screen.findByRole('button', { name: 'Not this song…' }))
-    expect(await screen.findByText('Which project is this?')).toBeTruthy()
+    expect(await screen.findByText('Which song is this?')).toBeTruthy()
     expect(calls.some(c => c.path === '/api/projects' && c.body)).toBe(false)
     expect(window.dcmPluginSetProject).not.toHaveBeenCalled()
   })
@@ -178,7 +198,7 @@ describe('finding the song Live has open', () => {
       '/api/current': () => [200, saved ? { project: '', found: { set: '/M/S Project/S.als', project: '/M/S Project' } } : { project: '', found: null, untitled: true }],
     })
     render(PluginView)
-    expect(await screen.findByText(/This song isn't saved yet/)).toBeTruthy()
+    expect(await screen.findByText(/Save the song in Live first/)).toBeTruthy()
     saved = true
     await fireEvent.click(screen.getByRole('button', { name: 'Look again' }))
     expect(await screen.findByText('Turn on versions for S?')).toBeTruthy()
@@ -293,9 +313,9 @@ describe('Live has the set open', () => {
     })
     const s = new AppState()
     await s.open('/Song')
-    expect(s.toasts.map(t => t.text)).toContain('On main')
+    expect(s.toasts.map(t => t.text)).toContain('Now on main.')
     expect(calls.some(c => c.path === '/api/live-action')).toBe(true)
     await s.followHandOff()
-    expect(s.toasts.filter(t => t.text === 'On main')).toHaveLength(1)
+    expect(s.toasts.filter(t => t.text === 'Now on main.')).toHaveLength(1)
   })
 })

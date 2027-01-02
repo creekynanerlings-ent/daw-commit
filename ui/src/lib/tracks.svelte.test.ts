@@ -35,7 +35,7 @@ describe('A version’s tracks', () => {
     await waitFor(() => expect(said).toHaveBeenCalledWith('Brought back “Pad” from “drop finally hits”'))
 
     await fireEvent.click(buttons[0])
-    expect(screen.getByText(/and the tracks in it/)).toBeTruthy()
+    expect(screen.getByText(/and its tracks/)).toBeTruthy()
     bring.mockResolvedValue({ version: ver.id, set: 'Song.als', tracks: ['Drums (from drop finally hits)'], copy: true, samples: [], can_undo: true })
     await fireEvent.click(screen.getByRole('button', { name: 'Keep both' }))
     expect(bring).toHaveBeenLastCalledWith('/p', ver.id, 'Song.als', '15', true)
@@ -53,10 +53,11 @@ describe('A version’s tracks', () => {
       { id: '9', name: 'Bass', changed: { version: ver.id, time: '2026-12-20T10:00:00Z', author: 'Sam', title: 'drop finally hits' } }])
     const onpick = vi.fn()
     render(VersionTracks, { version: ver, set: 'Song.als', onpick })
-    const who = await screen.findByRole('button', { name: /last changed in “brighter pad” · .* · Sam/ })
+    const who = await screen.findByRole('button', { name: /^changed (?!here)/ }) // (when, short; the version's name and who in its help)
+    expect(who.getAttribute('aria-description')).toMatch(/Last changed in “brighter pad”, .*, by Sam/)
     await fireEvent.click(who)
     expect(onpick).toHaveBeenCalledWith(other)
-    expect((screen.getByRole('button', { name: /changed here/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'changed here' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('says when the set can’t be read', async () => {

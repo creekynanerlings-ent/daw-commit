@@ -2,6 +2,23 @@
   box-sizing: border-box;
 }
 
+/* Atkinson Hyperlegible Next (Braille Institute, SIL Open Font License:
+   fonts/OFL.txt): letters and numbers that can't be mistaken for each other,
+   at a small window's sizes. Bundled, so nothing loads from the internet. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./fonts/AtkinsonHyperlegibleNext-Regular.woff2") format("woff2");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("./fonts/AtkinsonHyperlegibleNext-Bold.woff2") format("woff2");
+  font-weight: 600 800;
+  font-display: swap;
+}
+
 /* The root keeps the browser's text size (16px unless the person changed
    it): the type scale in tokens.css is in rem, so it counts from here. */
 html {
@@ -21,8 +38,14 @@ body {
   font: var(--fs)/1.45 var(--font);
 }
 
+/* The help line (HelpLine.svelte) is a strip along the window's foot, like
+   Live's Info View: the window ends above it, so it never covers anything. */
+:root {
+  --helpline-h: 2.75rem; /* two lines of small text, growing with the text size */
+}
+
 #app {
-  height: 100%;
+  height: calc(100% - var(--helpline-h));
 }
 
 button,
@@ -130,6 +153,20 @@ code,
   background: var(--panel-3);
   border-radius: 10px;
   border: 2px solid var(--bg);
+}
+
+/* A row's buttons (a task's Rename and Remove, a file's Restore and History)
+   are quiet grey until you point at the row, Tab into it or pick it, so a
+   list reads as its names, not as rows of buttons. Dimmed, not hidden: the
+   grey still reads (4.5:1), so nobody has to hunt for them. */
+.row-tools {
+  color: var(--faint);
+}
+
+:is(li, .row):hover .row-tools,
+:is(li, .row):focus-within .row-tools,
+.row-tools.shown {
+  color: var(--text);
 }
 
 /* A task's stage colour (chips, the filter): --c. */

@@ -1,4 +1,4 @@
-// The R3V ports at work in the page: Make this the latest (keep), what a
+// The R3V ports at work in the page: Keep this one (keep), what a
 // version changed with moves (show), a file's history (log --file), the
 // project check, and the Live that saved a set.
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
@@ -12,6 +12,9 @@ import { api } from './api'
 import { app } from './state.svelte'
 import type { FileVersion, Status, Version } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const ver = (id: string, message: string, parents: string[] = []): Version =>
   ({ id, time: '2026-12-21T10:00:00Z', author: 'yi', message, parents })
 const v1 = ver('a1a1a1a1a1a1', 'first mix'), v2 = ver('b2b2b2b2b2b2', 'louder bass', [v1.id])
@@ -23,7 +26,7 @@ afterEach(() => {
   app.allVersions = []
 })
 
-describe('Make this the latest', () => {
+describe('Keep this one', () => {
   it('asks for a description, then saves this version on top of the latest', async () => {
     app.project = '/Music/Song Project'
     app.status = { project: 'Song', branch: 'main', version: v1.id, on_older_version: true, changes: [] } as Status
@@ -32,11 +35,12 @@ describe('Make this the latest', () => {
     const keep = vi.spyOn(api, 'keep').mockResolvedValue({ action: 'local', saved: ver('c3c3c3c3c3c3', 'x'), from: v1.id, to: 'c3' })
     const toast = vi.spyOn(app, 'toast')
     render(OlderVersionNotice)
-    await fireEvent.click(screen.getByRole('button', { name: 'Make this the latest' }))
+    await fireEvent.click(screen.getByRole('button', { name: 'Other choices for this version' }))
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Keep this one…' }))
     const box = screen.getByRole('textbox', { name: 'Describe the new version' }) as HTMLInputElement
     expect(box.value).toBe('Back to “first mix”')
-    expect(screen.getByText(/The newer versions stay/)).toBeTruthy()
-    await fireEvent.click(screen.getByRole('button', { name: 'Save as latest' }))
+    expect(help(/the newer versions stay/)).toBeTruthy()
+    await fireEvent.click(screen.getByRole('button', { name: 'Keep this one' }))
     expect(keep).toHaveBeenCalledWith('/Music/Song Project', 'Back to “first mix”')
     await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('ok', expect.stringMatching(/is the latest again/)))
     await vi.waitFor(() => expect(screen.queryByRole('textbox', { name: 'Describe the new version' })).toBeNull())
@@ -93,7 +97,7 @@ describe('Changes', () => {
   })
 })
 
-describe('Project check', () => {
+describe('Song check', () => {
   it('shows the sets, their Live and plugins, and missing samples first', async () => {
     app.project = '/Music/Song Project'
     vi.spyOn(api, 'check').mockResolvedValue({
@@ -135,6 +139,6 @@ describe('Found testing in Live', () => {
     render(MergeDialog, { branch: 'faster idea', onclose: () => {} })
     expect(await screen.findByText(/has nothing you don't have/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Bring in' })).toBeNull()
   })
 })

@@ -3,8 +3,9 @@
   // tabs, in the order you work: what to do, saving, which idea, looking
   // back. A tab, once opened, stays open behind the others (per song), so
   // it keeps its filters, search, open version and scroll position. The app shows it beside the project list; the plugin shows it
-  // alone. Everything that isn't the work itself (Project check, Export,
+  // alone. Everything that isn't the work itself (Song check, Export,
   // Notion, Refresh, Appearance) is in the header's ⋯ menu.
+  import { help } from './hint.svelte'
   import BackupProgress from './BackupProgress.svelte'
   import { ago, bytes } from './format'
   import BranchesView from './BranchesView.svelte'
@@ -25,6 +26,7 @@
   import { bisecting } from './bisect.svelte'
   import { bridge } from './bridge'
   import { api } from './api'
+  import { withSomethingNew } from './incoming'
   import { onArrows } from './arrows'
   import { tick, untrack } from 'svelte'
 
@@ -75,7 +77,8 @@
   }
   let tablist: HTMLElement
   const askedTab = new URLSearchParams(location.search).get('tab') as Tab | null
-  let changes = $derived(app.status?.changes.length ?? 0)
+  // (a song with no versions yet: every file is new, and the count says nothing)
+  let changes = $derived(app.status?.version ? app.status.changes.length : 0)
   let openTasks = $derived(app.tasks.filter(t => !t.done).length)
   // Reading a big song's files can take minutes: after a couple of seconds,
   // how far it's got ("1.2 GB of 2.4 GB read").
@@ -85,6 +88,14 @@
   let exporting = $state(false)
   let bisectAsk = $state(false)
   let bisectingNow = $derived(bisecting.active)
+  // A Find when it broke the engine kept: this window may have just started
+  // with the set, at the version being checked.
+  $effect(() => {
+    const p = app.project
+    // (only when the song changes: resume reads the search, and Back to
+    // latest clearing it mustn't start a resume that brings it back)
+    if (p) untrack(() => void bisecting.resume(p))
+  })
   let about = $state(false)
   let notioning = $state(false)
   let listing = $state<'' | 'milestones' | 'stages'>('')
@@ -134,25 +145,31 @@
     })
   })
 
+  // Branches with something new to bring in: the only count Branches shows.
+  let incoming = $derived.by(() => {
+    const has = withSomethingNew(app.branches, app.allVersions.length ? app.allVersions : app.versions)
+    return app.branches.filter(has).length
+  })
   let linked = $derived(!!app.notion?.link)
   let notionTrouble = $derived(!!app.notion?.link?.last_error || (linked && !app.notion?.connection.connected))
+  // Grouped by what they're for, so a glance finds the one you want.
   let menu = $derived<MenuItem[]>([
-    ...(onchange ? [{ label: 'Change project…', run: onchange }] : []),
-    { label: 'Project check', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
-    ...(app.versions.length > 2 ? [{ label: 'Find when it broke…', run: () => (bisectAsk = true),
+    ...(onchange ? [{ label: 'Change song…', group: 'Song', run: onchange, hint: 'Pick another song’s project folder for this plugin' }] : []),
+    { label: 'Song check', group: 'Song', run: () => (checking = true), hint: 'The sets, the Live that saved them, their plugins, and where the samples are' },
+    ...(app.versions.length > 2 ? [{ label: 'Find when it broke…', group: 'Song', run: () => (bisectAsk = true),
       hint: 'Something sounds wrong now that was right before: find the version that changed it' }] : []),
-    { label: 'Export…', run: () => (exporting = true), hint: 'Save the song’s versions, notes and tasks as a file, for a spreadsheet or another app' },
-    { label: !linked ? 'Notion…' : notionTrouble ? 'Notion: needs a look' : 'Notion ✓', run: () => (notioning = true),
+    { label: 'Export…', group: 'Song', run: () => (exporting = true), hint: 'Save the song’s versions, notes and tasks as a file, for a spreadsheet or another app' },
+    { label: 'Refresh', group: 'Song', run: () => void app.refresh(), hint: 'Read the project again' },
+    { label: 'Milestones…', group: 'More', run: () => (listing = 'milestones'), hint: 'The tags offered for versions: add, rename, colour' },
+    { label: 'Stages…', group: 'More', run: () => (listing = 'stages'), hint: 'The stages offered for tasks: add, rename, colour' },
+    { label: !linked ? 'Notion…' : notionTrouble ? 'Notion: needs a look' : 'Notion ✓', group: 'More', run: () => (notioning = true),
       hint: 'Link this song to its page in Notion (optional)' },
-    { label: 'Milestones…', run: () => (listing = 'milestones'), hint: 'The tags offered for versions: add, rename, colour' },
-    { label: 'Stages…', run: () => (listing = 'stages'), hint: 'The stages offered for tasks: add, rename, colour' },
-    { label: 'Refresh', run: () => void app.refresh(), hint: 'Read the project again' },
-    { label: 'About and help…', run: () => (about = true), hint: 'The version, the user guide, a problem report for a bug report' },
-    { label: 'Dark', group: 'Appearance', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
-    { label: 'Light', group: 'Appearance', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
-    { label: 'Match my computer', group: 'Appearance', checked: app.appearance === 'system', run: () => void app.setAppearance('system') },
-    { label: 'Reset tab order', group: 'Appearance', run: () => void app.setTabOrder([...TAB_ORDER]),
+    { label: 'Dark', group: 'Window', checked: app.appearance === 'dark', run: () => void app.setAppearance('dark') },
+    { label: 'Light', group: 'Window', checked: app.appearance === 'light', run: () => void app.setAppearance('light') },
+    { label: 'Match my computer', group: 'Window', checked: app.appearance === 'system', run: () => void app.setAppearance('system') },
+    { label: 'Reset tab order', group: 'Window', run: () => void app.setTabOrder([...TAB_ORDER]),
       hint: 'Changes, Tasks, Branches, History' },
+    { label: 'About and help…', group: 'Help', run: () => (about = true), hint: 'The version, the user guide, a problem report for a bug report' },
   ])
 </script>
 
@@ -161,15 +178,14 @@
     <h1>{app.current?.name ?? app.status?.project ?? ''}</h1>
     <div class="faint small sub">
       <span>on <span class="branch">{app.branch}</span></span>
-      {#if app.status?.on_older_version}<span class="past-tag">older version</span>{/if}
       {#if app.latestMilestone}
-        <span class="latest" title="The latest milestone on the way to where you are"
-          style:--c={app.colorOf('milestones', app.latestMilestone.name) || null}>⚑ {app.latestMilestone.name} · {ago(app.latestMilestone.time, app.now)}</span>
+        <span class="latest" use:help={'The latest milestone on the way to where you are'}
+          style:--c={app.colorOf('milestones', app.latestMilestone.name) || null}>⚑ {app.latestMilestone.name}, {ago(app.latestMilestone.time, app.now)}</span>
       {/if}
       {#if app.liveBlocks}
-        <span class="pill live" title={bridge.present
+        <span class="pill live" use:help={(bridge.present
           ? 'Switching, going back or merging closes the set in Live for a moment and opens it again: you’ll be asked first.'
-          : 'Save and close the set in Live before switching, going back or merging: Live would save over the files.'}>
+          : 'Save and close the set in Live before switching, going back or merging: Live would save over the files.')}>
           <span class="dot" aria-hidden="true"></span>{app.liveBlocks === '?' ? 'Live is open' : 'Open in Live'}</span>
       {/if}
       {#if linked}
@@ -202,7 +218,7 @@
   </div>
 {/if}
 {#if app.status?.recovered}
-  <div class="banner info">A switch that stopped half-way was put back: your files are as they were before it.</div>
+  <div class="banner info">A switch that stopped half-way was put back. Nothing was lost.</div>
 {/if}
 
 <BisectBar />
@@ -214,14 +230,14 @@
      Home and End move between them. -->
 <div class="tabs" role="tablist" aria-label="Project" bind:this={tablist}>
   {#each TABS as t, i (t)}
-    {@const n = t === 'tasks' ? openTasks : t === 'changes' ? changes : t === 'branches' ? app.branches.length : 0}
+    {@const n = t === 'tasks' ? openTasks : t === 'changes' ? changes : t === 'branches' ? incoming : 0}
     <button role="tab" id="tab-{t}" aria-controls="panel-{t}" aria-selected={app.tab === t} tabindex={app.tab === t ? 0 : -1}
       class:on={app.tab === t} class:dragging={dragging === t} class:land-before={landing === i && dragging !== t}
       class:land-after={landing === TABS.length && i === TABS.length - 1 && dragging !== t}
-      draggable="true" title="Drag to move it (Alt+←/→)"
+      draggable="true" use:help={'Drag to move it (Alt+←/→)'}
       ondragstart={e => { dragging = t; e.dataTransfer?.setData('text/plain', t) }} ondragend={() => { dragging = ''; landing = -1 }}
       ondragover={e => over(e, i)} ondrop={dropped} onclick={() => (app.tab = t)} onkeydown={e => tabKeys(e, t)}>
-      {NAMES[t]}{#if n}<span class="count" class:soft={t === 'branches'}>{n}<span class="sr-only">{t === 'tasks' ? ' to do' : t === 'changes' ? ' changed' : ''}</span></span>{/if}
+      {NAMES[t]}{#if n}<span class="count">{n}<span class="sr-only">{t === 'tasks' ? ' to do' : t === 'changes' ? ' changed' : ' with something new'}</span></span>{/if}
     </button>
   {/each}
 </div>
@@ -277,7 +293,9 @@
     flex: 1;
   }
 
-  .content:focus:not(:focus-visible) {
+  /* (focused only by the window, to move a screen reader there: no ring
+     around the whole tab) */
+  .content:focus {
     outline: none;
   }
 
@@ -378,15 +396,6 @@
     margin-bottom: 12px;
   }
 
-  .past-tag {
-    margin-left: 6px;
-    padding: 1px 7px;
-    border-radius: 8px;
-    font-size: var(--fs-xs);
-    color: var(--warn);
-    background: var(--warn-bg);
-    border: 1px solid var(--warn-line);
-  }
 
   .latest {
     padding: 0 6px;
@@ -446,10 +455,6 @@
     color: var(--accent-ink);
   }
 
-  .count.soft {
-    background: var(--panel-3);
-    color: var(--muted);
-  }
 
   .banner {
     padding: 9px 12px;

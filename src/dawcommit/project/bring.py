@@ -171,7 +171,7 @@ def bring(r, ref: str, path: str, track: str, keep_both: bool = False) -> dict:
     missing = [p for p in _project_samples(r, [t for t in old.tracks() if t.id in ids])
                if not os.path.exists(r.abs(p)) and p in r.load(id).file_map()]
     r._keep_paths([path, *missing])
-    merged.save(r.abs(path))
+    merged.save(r.abs(path, write=True))
     for p in missing:
         r.restore_file(p, id)
     rec = r.discarded()

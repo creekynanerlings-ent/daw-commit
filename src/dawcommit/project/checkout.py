@@ -23,11 +23,14 @@ from .repo import (
     Change,
     Dirty,
     FilesInUse,
+    LinkInPath,
     NamesCollide,
     R3VError,
+    UnsafePath,
     colliding_names,
     folds_names,
     is_set,
+    is_version_id,
     join_inside,
     now_rfc3339,
     short,
@@ -177,6 +180,9 @@ class CheckoutMixin:
         # contents to write, fetched first (before anything changes)
         need = [f.hash for f in m.files or [] if have.get(f.path) != f.hash]
         self.ensure_hashes(need)
+        # Nothing goes through a linked folder, checked before anything changes.
+        self.check_writes([p for p in have if want.get(p) is None or want[p].hash != have[p]]
+                          + [f.path for f in m.files or [] if have.get(f.path) != f.hash])
         # From here until the file is removed, a stop half-way is noticed and put
         # right next time (see recover_switch).
         with open(os.path.join(self.dir, SWITCHING_FILE), "w") as fh:
@@ -212,7 +218,7 @@ class CheckoutMixin:
                 ix.record(self.abs(dst), dst, h, want[dst].size)
                 continue
             try:
-                store_remove(self.abs(p))
+                store_remove(self.abs(p, write=True))
             except FileNotFoundError:
                 pass
             self.remove_empty_folders(p)
@@ -221,7 +227,7 @@ class CheckoutMixin:
             if have.get(f.path) == f.hash:
                 continue
             try:
-                self.export_object(f.hash, self.abs(f.path))  # write what's new or changed
+                self.export_object(f.hash, self.abs(f.path, write=True))  # write what's new or changed
             except OSError as e:
                 raise R3VError(f"{f.path}: {e}") from None
             ix.record(self.abs(f.path), f.path, f.hash, f.size)
@@ -257,12 +263,16 @@ class CheckoutMixin:
         Returns:
             False when something else is there already or the move failed.
         """
-        dst = self.abs(to)
-        if os.path.exists(dst) and os.path.normcase(self.abs(frm)) != os.path.normcase(dst):
+        try:
+            dst = self.abs(to, write=True)
+            src = self.abs(frm, write=True)
+        except LinkInPath:
+            return False
+        if os.path.exists(dst) and os.path.normcase(src) != os.path.normcase(dst):
             return False  # something is there already
         try:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            os.rename(self.abs(frm), dst)
+            os.rename(src, dst)
         except OSError:
             return False
         self.remove_empty_folders(frm)
@@ -271,7 +281,7 @@ class CheckoutMixin:
     def remove_empty_folders(self: Repo, path: str) -> None:
         """Removes the folders a removed file leaves empty, up to the
         project's."""
-        d = os.path.dirname(self.abs(path))
+        d = os.path.dirname(self.abs(path, write=True))
         while d != self.root and d.startswith(self.root):
             try:
                 os.rmdir(d)
@@ -438,8 +448,16 @@ class CheckoutMixin:
         return self.external_by_cache_path(orig, external) or self.external_by_cache_path("/" + rel, external)
 
     def external_cache_path(self: Repo, e: FileEntry) -> str:
-        """Where an external sample is put here: .r3v/external/<hash>/<name>."""
-        return os.path.join(self.dir, EXTERNAL_DIR, e.hash, e.path.rsplit("/", 1)[-1])
+        """Where an external sample is put here: .r3v/external/<hash>/<name>.
+
+        Raises:
+            UnsafePath: The entry's hash or name can't be (a crafted version:
+                a hash or name of ``..`` would lead outside .r3v).
+        """
+        name = e.path.replace("\\", "/").rsplit("/", 1)[-1]
+        if not is_version_id(e.hash):
+            raise UnsafePath(f"external sample {e.path!r}")
+        return join_inside(os.path.join(self.dir, EXTERNAL_DIR, e.hash), name)
 
     def external_by_cache_path(self: Repo, p: str, external: dict[str, FileEntry]) -> FileEntry | None:
         """The external sample a path in a ``.r3v/external`` folder is a copy of.
@@ -500,16 +518,19 @@ class CheckoutMixin:
             raise R3VError(f"version {short(id)} has no Live Set")
         self.ensure_hashes([f.hash for f in sets])
         folder = os.path.join(self.root, BACKUP_DIR)
+        # (inside the project and not through a link: a received song could
+        # ship vc-backups as a link, or a version whose date has a "/")
+        names = [f"{os.path.splitext(f.path.rsplit('/', 1)[-1])[0]} ({_safe(branch)}, {short(id)}, {m.time[:10]})"
+                 for f in sets]
+        self.check_writes([f"{BACKUP_DIR}/{n}.als" for n in names])
         check_space(folder, sum(f.size for f in sets))
         external = {e.path: e for e in m.external or []}
         written = []
-        for f in sets:
-            stem = os.path.splitext(f.path.rsplit("/", 1)[-1])[0]
-            name = f"{stem} ({_safe(branch)}, {short(id)}, {m.time[:10]})"
-            target, n = os.path.join(folder, name + ".als"), 1
+        for f, name in zip(sets, names, strict=True):
+            target, n = self.abs(f"{BACKUP_DIR}/{name}.als", write=True), 1
             while os.path.exists(target):
                 n += 1
-                target = os.path.join(folder, f"{name} {n}.als")
+                target = self.abs(f"{BACKUP_DIR}/{name} {n}.als", write=True)
             self.export_object(f.hash, target)
             relink_set(target, lambda fr: self.relink_ref(fr, external), devices=True)
             written.append(target)
@@ -640,14 +661,14 @@ class CheckoutMixin:
         f = m.file_map().get(source)
         if f is None:
             try:
-                store_remove(self.abs(path))
+                store_remove(self.abs(path, write=True))
             except FileNotFoundError:
                 pass
             self.remove_empty_folders(path)
             return
         f = FileEntry(path, f.hash, f.size)
         self.ensure_hashes([f.hash])
-        self.export_object(f.hash, self.abs(path))
+        self.export_object(f.hash, self.abs(path, write=True))
         ix = self.load_index()
         ix.record(self.abs(path), f.path, f.hash, f.size)
         if is_set(path):
@@ -701,6 +722,7 @@ class CheckoutMixin:
             keep: Keep what's thrown away first, so undo_discard can put it
                 back (only the last discard is kept).
         """
+        self.check_writes([p for c in changes for p in (c.path, c.from_) if p])
         if keep and changes:
             self._keep_discarded(changes)
         for c in changes:
@@ -727,7 +749,10 @@ class CheckoutMixin:
         self._keep_paths(paths)
 
     def _keep_paths(self: Repo, paths: list[str]) -> None:
-        """Stores the working files at paths, and records them as the last discard."""
+        """Stores the working files at paths, and records them as the last
+        discard. Refused first when one is inside a linked folder, so the
+        last discard is never lost for a change that can't be made."""
+        self.check_writes(paths)
         files: list[dict] = []
         removed: list[str] = []
         for p in paths:
@@ -778,13 +803,14 @@ class CheckoutMixin:
             if again:
                 raise R3VError(f"{again[0]} changed again since it was discarded")
         self.ensure_hashes([f["hash"] for f in rec.get("files", [])])
+        self.check_writes(sorted(paths))
         ix = self.load_index()
         for f in rec.get("files", []):
-            self.export_object(f["hash"], self.abs(f["path"]))
+            self.export_object(f["hash"], self.abs(f["path"], write=True))
             ix.record(self.abs(f["path"]), f["path"], f["hash"], f["size"])
         for p in rec.get("removed", []):
             try:
-                store_remove(self.abs(p))
+                store_remove(self.abs(p, write=True))
             except FileNotFoundError:
                 pass
             self.remove_empty_folders(p)

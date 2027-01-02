@@ -1,15 +1,18 @@
 <script lang="ts">
+  import { help } from './hint.svelte'
   import AudioPlayer from './AudioPlayer.svelte'
   import BackupDialog from './BackupDialog.svelte'
   import FileHistory from './FileHistory.svelte'
   import FileDetails from './FileDetails.svelte'
   import SetChanges from './SetChanges.svelte'
+  import SongChanges from './SongChanges.svelte'
   import UndoDialog from './UndoDialog.svelte'
   import VersionLabels from './VersionLabels.svelte'
   import VersionTracks from './VersionTracks.svelte'
+  import Menu, { type MenuItem } from './Menu.svelte'
   import { api } from './api'
   import { branchColors, layout } from './graph'
-  import { STATUS_WORD, ago, dateTime, details, formats, isMerge, short, title } from './format'
+  import { AUDIO, STATUS_WORD, ago, dateTime, details, formats, isMerge, short, songChanged, title } from './format'
   import { AppState, app } from './state.svelte'
   import { listening } from './listen.svelte'
   import type { Change, DiffFile, Version } from './types'
@@ -35,7 +38,6 @@
   let files = $state<(Change & Partial<DiffFile>)[] | null>(null)
   let fileOpen = $state('') // the file whose history shows
   let tracksOpen = $state('') // the set whose tracks show
-  const AUDIO = /\.(wav|wave|aif|aiff|aifc|mp3|flac|ogg|m4a)$/i
   let loadingDiff = $state(false)
   let undoing = $state<Version | null>(null)
   let backingUp = $state<Version | null>(null)
@@ -207,6 +209,11 @@
     if (selected && !shown.some(v => v.id === selected?.id)) selected = null // (hidden by "This branch")
   })
   let branched = $derived(new Set(shown.map(v => v.made_on || 'main')).size > 1)
+  // The filters beside the search (when, which branches, milestones, stars,
+  // hidden): folded away until asked for, and open while one is in use.
+  let filtersOpen = $state(false)
+  let filtersOn = $derived([milestones, starredOnly, when !== 'any', !every && branched, showHidden].filter(Boolean).length)
+  let showFilters = $derived(filtersOpen || filtersOn > 0)
 
   const LANE = 12 // px between lanes
   const DOT = 20 // the dot's height in a row (3px above it): level with the title
@@ -220,6 +227,18 @@
     if (p[0] && (p[0].made_on || 'main') !== on) return `Started ${on} from “${title(p[0].message) || dateTime(p[0].time)}” on ${p[0].made_on || 'main'}`
     return ''
   }
+
+  // A version's other actions, in its ⋯: Go to this version is the one to do.
+  let versionMenu = $derived.by((): MenuItem[] => {
+    const v = selected
+    if (!v) return []
+    const items: MenuItem[] = [{ label: 'Back up this version…', run: () => (backingUp = v), disabled: !!app.working,
+      hint: 'Save this version as a Live Set you can open any time' }]
+    if (v.parents.length && !app.status?.on_older_version && app.versions.some(x => x.id === v.id))
+      items.push({ label: 'Undo this version', run: () => (undoing = v), disabled: !!app.working,
+        hint: 'A new version that takes back what this one changed; everything after it stays' })
+    return items
+  })
 </script>
 
 <section class="history" class:narrow class:picked={!!selected} bind:clientWidth={width}>
@@ -227,6 +246,13 @@
   {#if scoped.length > 1 || query}
     <div class="find">
       <input type="search" aria-label="Search versions" placeholder="Search names, notes, tags…" bind:value={query} />
+      <button class="ghost filter-toggle" aria-expanded={showFilters}
+        onclick={() => (filtersOpen = !filtersOpen)}
+        use:help={filtersOn ? 'Turn the filters off to fold them away' : 'When it was saved, which branches, milestones, stars'}
+        >Filter{filtersOn ? ` (${filtersOn})` : ''}</button>
+    </div>
+    {#if showFilters}
+    <div class="find">
       <select aria-label="When it was saved" bind:value={when}>
         <option value="any">Any time</option>
         <option value="week">Past week</option>
@@ -234,6 +260,7 @@
         <option value="pick">Pick dates…</option>
       </select>
     </div>
+    {/if}
     {#if query.trim() && (searching || notYet)}
       <p class="faint search-note" role="status">
         {searching ? 'Searching…' : `Still summarizing ${notYet} version${notYet === 1 ? '' : 's'}: more may match.`}
@@ -246,7 +273,7 @@
       </div>
     {/if}
   {/if}
-  {#if (app.allVersions.length && (branched || !every)) || anyTagged || anyStarred || hiddenCount}
+  {#if showFilters && ((app.allVersions.length && (branched || !every)) || anyTagged || anyStarred || hiddenCount)}
     <div class="scope">
       {#if app.allVersions.length && (branched || !every)}
         <div class="group" role="radiogroup" aria-label="Which versions">
@@ -287,15 +314,15 @@
             <span class="title">{title(v.message) || '(no message)'}</span>
             {#if summaryOf(v)}<span class="summary faint">{summaryOf(v)}</span>{/if}
             <span class="meta faint">
-              {v.author} · {ago(v.time, app.now)}
+              {v.author}, {ago(v.time, app.now)}
               {#if v.branches?.length}
                 {#each v.branches as b}<span class="tag" style:--c="var(--lane-{colorOf(b)})">{b}</span>{/each}
               {/if}
               {#if v.id === here}<span class="tag here">you are here</span>{/if}
               {#each (v.tags ?? []).filter(t => app.isMilestone(t)) as t}<span class="milestone" style:--c={app.colorOf('milestones', t) || null}><span aria-hidden="true">⚑ </span>{t}</span>{/each}
               {#each (v.tags ?? []).filter(t => !app.isMilestone(t)) as t}<span class="word">{t}</span>{/each}
-              {#if v.tasks_done?.length}<span class="todo-count" title="Tasks ticked off in this version">✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
-              {#if v.hidden}<span class="faint"> · hidden</span>{/if}
+              {#if v.tasks_done?.length}<span class="todo-count" use:help={'Tasks ticked off in this version'}>✓ {v.tasks_done.length}<span class="sr">tasks ticked off</span></span>{/if}
+              {#if v.hidden}<span class="faint">, hidden</span>{/if}
             </span>
           </span>
         </button>
@@ -315,12 +342,12 @@
       <h2>{title(selected.message)}</h2>
       {#if details(selected.message)}<p class="body">{details(selected.message)}</p>{/if}
       <p class="faint meta">
-        {selected.author} · {dateTime(selected.time)}
+        {selected.author}, {dateTime(selected.time)}
         <span class="marks">
           <button class="ghost tiny" aria-pressed={!!current.star} disabled={!!app.working}
             onclick={() => current && mark(current, 'star', !current.star)}>{current.star ? '★ Starred' : '☆ Star'}</button>
           <button class="ghost tiny" disabled={!!app.working || (!current.hidden && current.id === here)}
-            title={current.hidden ? 'Show it in history again' : current.id === here ? 'You’re on this version' : 'Leave it out of history (nothing is deleted)'}
+            use:help={current.hidden ? 'Show it in history again' : current.id === here ? 'You’re on this version' : 'Leave it out of history (nothing is deleted)'}
             onclick={() => current && mark(current, 'hide', !current.hidden)}>{current.hidden ? 'Show in history' : 'Hide'}</button>
         </span>
       </p>
@@ -330,12 +357,7 @@
         <button class="primary" disabled={selected.id === here || !!app.working} onclick={() => selected && gotoVersion(selected)}>
           {selected.id === app.versions[0]?.id ? 'Go to latest' : 'Go to this version'}
         </button>
-        <button disabled={!!app.working} onclick={() => (backingUp = selected)}
-          title="Save this version as a Live Set you can open any time">Back up this version…</button>
-        {#if selected.parents.length && !app.status?.on_older_version && app.versions.some(v => v.id === selected?.id)}
-          <button disabled={!!app.working} onclick={() => (undoing = selected)}
-            title="A new version that takes back what this one changed; everything after it stays">Undo this version</button>
-        {/if}
+        <Menu label="More for this version" items={versionMenu} />
       </div>
       <VersionLabels version={current} part="tags" />
       <AudioPlayer />
@@ -343,35 +365,57 @@
       {#if loadingDiff}
         <p class="muted">Reading…</p>
       {:else if files && files.length}
+        {@const song = songChanged(files)}
+        {@const sets = files.filter(f => f.status !== 'deleted' && /\.als$/i.test(f.path))}
+        <!-- (to listen to: what this version added or changed; in the first version, which added
+             everything, the bounces and mixes, not every sample the song plays) -->
+        {@const sounds = files.filter(f => f.status !== 'deleted' && AUDIO.test(f.path)
+          && (!!selected?.parents.length || !/^samples\//i.test(f.path)))}
+        {#if song && !selected?.parents.length}
+          <!-- The first version added everything: saying so is enough. -->
+          <p class="muted">The first version: the song as it was then.</p>
+        {:else if song}
+          <SongChanges changes={files} details={Object.fromEntries(files.filter(f => f.details).map(f => [f.path, f.details!]))} />
+        {/if}
+        {#if sets.length || sounds.length}
+          <!-- The song's own tools: its tracks (to bring one back) and its sounds. -->
+          <div class="song-tools">
+            {#each sets as f (f.path)}
+              <button class="ghost tiny" aria-expanded={tracksOpen === f.path}
+                onclick={() => (tracksOpen = tracksOpen === f.path ? '' : f.path)}
+                use:help={"This set's tracks as they were here: bring one back into your song"}>{sets.length > 1 ? `Tracks: ${f.path.split('/').pop()}` : 'Tracks'}</button>
+            {/each}
+            {#each sounds as f (f.path)}
+              <button class="ghost tiny" disabled={listening.loading === `${selected?.id}:${f.path}`}
+                onclick={() => selected && listening.add(selected.id, title(selected.message) || dateTime(selected.time), f.path, app.project)}
+                use:help={listening.clips.length ? 'Listen to it here; with one already open, A/B compares them' : 'Listen to it here, without opening Live'}>{sounds.length > 1 ? `▶ ${f.path.split('/').pop()}` : '▶ Listen'}</button>
+            {/each}
+          </div>
+          {#each sets as f (f.path)}
+            {#if tracksOpen === f.path && selected}
+              <VersionTracks version={selected} set={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
+            {/if}
+          {/each}
+        {/if}
+        {#snippet fileRows()}
         {#each files as f (f.path)}
-          <div class="file">
+          <div class="file row">
             <div class="fname">
               <span class="st {f.status}">{STATUS_WORD[f.status] ?? f.status}</span>
               <span class="fpath">{#if f.from}<span class="faint">{f.from} → </span>{/if}{f.path}{#if f.status === 'renamed' && f.edited}<span class="faint"> (and changed)</span>{/if}</span>
               {#if f.status !== 'deleted'}
-                <button class="ghost tiny" disabled={!!app.working} onclick={() => selected && restore(selected, f.path)}
-                  title="Put this file back as it was in this version; the rest of the song stays">Restore this file</button>
+                <button class="ghost tiny row-tools" disabled={!!app.working} onclick={() => selected && restore(selected, f.path)}
+                  use:help={'Put this file back as it was in this version; the rest of the song stays'}>Restore this file</button>
               {/if}
-              <button class="ghost tiny" aria-expanded={fileOpen === f.path}
+              <button class="ghost tiny" class:row-tools={fileOpen !== f.path} aria-expanded={fileOpen === f.path}
                 onclick={() => (fileOpen = fileOpen === f.path ? '' : f.path)}>History of this file</button>
-              {#if f.status !== 'deleted' && AUDIO.test(f.path)}
-                <button class="ghost tiny" disabled={listening.loading === `${selected?.id}:${f.path}`}
-                  onclick={() => selected && listening.add(selected.id, title(selected.message) || dateTime(selected.time), f.path, app.project)}
-                  title={listening.clips.length ? 'Listen to it here; with one already open, A/B compares them' : 'Listen to it here, without opening Live'}>▶ Listen</button>
-              {/if}
-              {#if f.status !== 'deleted' && /\.als$/i.test(f.path)}
-                <button class="ghost tiny" aria-expanded={tracksOpen === f.path}
-                  onclick={() => (tracksOpen = tracksOpen === f.path ? '' : f.path)}
-                  title="This set's tracks as they were here: bring one back into your song">Tracks</button>
-              {/if}
             </div>
             {#if fileOpen === f.path}
               <FileHistory path={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
             {/if}
-            {#if tracksOpen === f.path && selected}
-              <VersionTracks version={selected} set={f.path} onpick={id => { const v = byId.get(id); if (v) void pick(v) }} />
-            {/if}
-            {#if f.details}
+            {#if song && (/\.als$/i.test(f.path) || AUDIO.test(f.path))}
+              <!-- (said above, under the song) -->
+            {:else if f.details}
               <p class="fsummary muted small">{f.details.summary}</p>
               <FileDetails details={f.details} />
             {:else}
@@ -380,16 +424,25 @@
             {/if}
           </div>
         {/each}
+        {/snippet}
+        {#if song}
+          <details class="files">
+            <summary>{files.length === 1 ? '1 file' : `${files.length} files`}</summary>
+            {@render fileRows()}
+          </details>
+        {:else}
+          {@render fileRows()}
+        {/if}
       {:else}
-        <p class="muted">{selected.parents.length ? 'No file changes.' : 'The first version: the project as it was then.'}</p>
+        <p class="muted">{selected.parents.length ? 'No file changes.' : 'The first version: the song as it was then.'}</p>
       {/if}
       <VersionLabels version={current} part="notes" />
       <details class="more">
         <summary>Details</summary>
-        <p class="faint small">Version id: <span class="mono">{selected.id}</span>{#if selected.made_on} · saved on {selected.made_on}{/if}</p>
+        <p class="faint small">Version id: <span class="mono">{selected.id}</span>{#if selected.made_on}, saved on {selected.made_on}{/if}</p>
       </details>
     {:else}
-      <p class="muted pick">Pick a version to see what it changed, go back to it, or back it up as a Live Set.</p>
+      <p class="muted pick">Pick a version to see what it changed.</p>
     {/if}
   </aside>
 </section>
@@ -409,6 +462,11 @@
     min-height: 0;
   }
 
+  .history.narrow .detail {
+    border-left: 0;
+    padding-left: 2px;
+  }
+
   .history.narrow {
     grid-template-columns: 1fr;
   }
@@ -426,10 +484,9 @@
   .versions {
     list-style: none;
     margin: 0;
-    padding: 6px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
+    padding: 4px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     overflow: auto;
     max-height: calc(100vh - 150px);
   }
@@ -506,6 +563,24 @@
   .versions li:hover .star,
   .star:focus-visible {
     opacity: 1;
+  }
+
+  .song-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 6px 0;
+  }
+
+  .files {
+    margin-top: 8px;
+  }
+
+  .files summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    padding: 4px 0;
   }
 
   .fsummary {
@@ -605,18 +680,24 @@
     font-size: var(--fs-xs);
   }
 
+  /* A branch's name: plain text after a dot of its lane colour, like a
+     track's colour in Live. (Only "you are here" and milestones are
+     badges, so they're what stands out.) */
   .tag {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     white-space: nowrap;
-    margin-left: 6px;
-    padding: 0 6px;
-    border-radius: 8px;
-    /* The branch's lane colour as the outline and a tint; the name in the
-       text colour, which reads on any tint (the lane colour on its own
-       tint doesn't reach 4.5:1). */
-    background: color-mix(in srgb, var(--c, var(--accent)) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 60%, transparent);
-    color: var(--text);
+    margin-left: 8px;
+    color: var(--muted);
+  }
+
+  .tag::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--c, var(--accent));
   }
 
   .milestone {
@@ -631,13 +712,8 @@
   }
 
   .word {
-    display: inline-block;
     white-space: nowrap;
-    margin-left: 6px;
-    padding: 0 6px;
-    border-radius: 8px;
-    background: var(--panel-3);
-    border: 1px solid var(--line);
+    margin-left: 8px;
     color: var(--muted);
   }
 
@@ -656,15 +732,19 @@
   }
 
   .tag.here {
+    padding: 0 7px;
+    border-radius: 8px;
     background: var(--accent);
     color: var(--accent-ink);
   }
 
+  .tag.here::before {
+    content: none;
+  }
+
   .detail {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    padding: 14px 16px;
+    border-left: 1px solid var(--line);
+    padding: 4px 4px 14px 18px;
     overflow: auto;
     max-height: calc(100vh - 150px);
   }

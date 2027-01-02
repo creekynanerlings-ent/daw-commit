@@ -4,6 +4,7 @@
   // move it by dragging or Alt+↑/↓; give it a stage (Recording, Mixing...).
   // Ticking and removing say so with Undo. Changes go to the engine
   // (dcm task) through app.task, which shows them at once.
+  import { help } from './hint.svelte'
   import { fade } from 'svelte/transition'
   import { ago, title } from './format'
   import { app } from './state.svelte'
@@ -133,7 +134,7 @@
 </script>
 
 {#snippet stagePick(t: Task)}
-  <select class="chip" class:empty={!t.stage} style:--c={tint(t.stage)} aria-label="Stage of “{t.text}”"
+  <select class="chip" class:empty={!t.stage} class:row-tools={!t.stage} style:--c={tint(t.stage)} aria-label="Stage of “{t.text}”"
     value={t.stage ?? ''} onchange={e => setStage(t, (e.currentTarget as HTMLSelectElement).value)}>
     <option value="">{t.stage ? 'No stage' : '+ Stage'}</option>
     {#each stages as s}<option value={s}>{s}</option>{/each}
@@ -148,7 +149,7 @@
     ondragleave={() => { if (over === t.id) over = null }}
     ondrop={e => drop(e, t)}>
     {#if !t.done}
-      <span class="grip" draggable="true" aria-hidden="true" title="Drag to move (or Alt+↑/↓)"
+      <span class="grip" draggable="true" aria-hidden="true" use:help={'Drag to move (or Alt+↑/↓)'}
         ondragstart={e => { dragging = t.id; e.dataTransfer?.setData('text/plain', t.text) }}
         ondragend={() => (dragging = over = null)}>⠿</span>
     {/if}
@@ -177,7 +178,7 @@
         <span class="notin faint small" title="Notion left this stage out: {sync.stages_left_out[t.stage]}"
           aria-label="“{t.stage}” isn't in Notion: {sync.stages_left_out[t.stage]}">Not in Notion</span>
       {/if}
-      <span class="tools">
+      <span class="tools row-tools">
         <button class="ghost tiny" aria-label="Rename the task “{t.text}”" onclick={() => startEdit(t)}>Rename</button>
         <button class="ghost tiny" aria-label="Remove the task “{t.text}”" onclick={() => remove(t)}>Remove</button>
       </span>
@@ -190,19 +191,22 @@
     <p class="sync faint" role="status">
       {#if app.notionSyncing}Syncing with Notion…
       {:else if sync.last_error}<span class="warn">Notion: {sync.last_error.message}</span>
-      {:else if sync.synced_at}Synced with Notion · {ago(sync.synced_at, app.now)}
+      {:else if sync.synced_at}Synced with Notion, {ago(sync.synced_at, app.now)}
       {:else}Linked to Notion{/if}
-      {#if app.notion?.waiting}<span> · {app.notion.waiting} waiting to send</span>{/if}
+      {#if app.notion?.waiting}<span>, {app.notion.waiting} waiting to send</span>{/if}
       <button class="ghost tiny" disabled={app.notionSyncing} onclick={() => app.syncNotion()}>Sync now</button>
     </p>
   {/if}
 
   <form class="add" onsubmit={add}>
     <input aria-label="New task" placeholder="Add a task, e.g. “kick too loud in the drop”" bind:value={text} />
-    <select class="chip" class:empty={!newStage} style:--c={tint(newStage)} aria-label="Stage for the new task" bind:value={newStage}>
-      <option value="">{filter ? `Stage: ${filter}` : '+ Stage'}</option>
-      {#each stages as s}<option value={s}>{s}</option>{/each}
-    </select>
+    {#if app.tasks.length}
+      <!-- (stages come in once there's a task: a first task is just words) -->
+      <select class="chip" class:empty={!newStage} style:--c={tint(newStage)} aria-label="Stage for the new task" bind:value={newStage}>
+        <option value="">{filter ? `Stage: ${filter}` : '+ Stage'}</option>
+        {#each stages as s}<option value={s}>{s}</option>{/each}
+      </select>
+    {/if}
     <button type="submit" class="primary" disabled={!text.trim()}>Add</button>
   </form>
 
@@ -221,7 +225,7 @@
     <ul class="list" aria-label="To do" bind:this={list}>
       {#each shown as t, i (t.id)}{@render row(t, i)}{/each}
     </ul>
-    <p class="hint faint">Click a task to tick it off. Drag ⠿ or press Alt+↑/↓ to move it.</p>
+    <p class="hint faint" use:help={'Drag ⠿, or press Alt+↑/↓, to move a task.'}>Click a task to tick it off.</p>
   {:else if filter}
     <p class="empty muted">Nothing left to do for {filter}.</p>
   {:else if done.length}
@@ -229,8 +233,7 @@
   {:else}
     <div class="empty">
       <p class="lead">No tasks yet</p>
-      <p class="muted">Add what’s left to do on the song, e.g. “re-record the second verse” or “check the mix on headphones”.
-        Tasks are for the whole song: they stay the same on every branch and version.</p>
+      <p class="muted" use:help={'Tasks are for the whole song: the same on every branch and version.'}>Add what’s left to do, like “re-record verse 2”.</p>
     </div>
   {/if}
 
@@ -314,10 +317,9 @@
   .list {
     list-style: none;
     margin: 0;
-    padding: 4px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
+    padding: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
 
   li {

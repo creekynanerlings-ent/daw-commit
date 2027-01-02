@@ -337,6 +337,15 @@ export type Choice = 'ours' | 'theirs' | 'both'
 
 /** The engine moving Live off the set, rewriting the files and opening the
  * set again (an action from the plug-in while Live has the set open). */
+/** Before a hand-off: what Live will do that the musician should know. */
+export interface HandOffAhead {
+  set: string
+  saved_with: string // "Ableton Live 12.3.1"
+  live: string // the running Live, "12.4.17"
+  older: boolean // saved by an older Live: it offers Save As… instead of saving over it
+  window_gone: boolean // the version it goes to has no DAW Commit on a track
+}
+
 export interface HandOff {
   action: string
   state: 'closing' | 'working' | 'reopening' | 'done' | 'failed' | 'cancelled'
@@ -403,4 +412,15 @@ export interface ProjectCheck {
     missing: string[]
     external: { path: string; size: number }[]
   }
+}
+
+/** The search as the engine keeps it between windows (each step has Live
+ * reopen the set, and the plug-in's window starts again with it). */
+export interface BisectSaved {
+  list: Version[]
+  bad: number
+  good: number
+  skipped: string[]
+  at: string | null // the id being checked
+  broke: string | null // the answer, once found
 }

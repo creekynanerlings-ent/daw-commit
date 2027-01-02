@@ -21,11 +21,23 @@ want every part of the plug-in's window to work for them. Our aim is
 - **Listening works without the mouse.** The player's play button, its
   position slider (which says "1:05 of 3:20") and A / B are ordinary
   controls, and Find when it broke says each step's question out loud.
+- **Few words on screen, the rest on demand.** What a control does shows
+  in the help line along the window's foot when you point at it or reach
+  it with Tab, and a screen reader hears the same words as the control's
+  description. A line of text with more to say is in the Tab order too,
+  and a button that's turned off says why in a tooltip. Tests fail when a line goes over 15 words or a dialog over
+  40 (`ui/src/test-words.ts`).
 - **Text follows your computer's text size,** and the window rearranges
   itself when it's small or the text is large.
 - **Colours are easy to read.** Text and controls meet WCAG AA contrast in
   both the dark and the light window, and the window can follow your
-  computer's dark or light setting (**⋯ → Appearance**).
+  computer's dark or light setting (**⋯ → Window**).
+- **A typeface made to be read easily:** Atkinson Hyperlegible Next,
+  from the Braille Institute, whose letters and numbers can't be mistaken
+  for each other (l, I and 1; 0 and O). It's built in, so it works offline.
+- **Row buttons are dimmed, never hidden:** a task's or a file's buttons
+  are grey until you point at the row or Tab to it, and the grey still meets
+  the contrast rule.
 - **Less motion** when your computer asks for reduced motion.
 - **The user guide's pictures** all have alt text that says what they show.
 - **Checked automatically:** an accessibility check (axe) runs in the tests
@@ -50,6 +62,9 @@ We'd rather tell you than have you find out:
   loads, hasn't been checked.
 - **Live's own windows**, such as the Plug-Ins list, the device's wrench
   and the "Save changes?" question, are Ableton's, not ours.
+- **The help line's words reach a screen reader as a description**
+  (`aria-description`). VoiceOver and NVDA read it, but some older screen
+  readers don't: they hear only the control's name.
 - **A few steps in the user guide** point at a picture. The words say what
   to do, but some say it more clearly with the picture.
 

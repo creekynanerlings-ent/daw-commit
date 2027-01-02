@@ -8,6 +8,9 @@ import { api } from './api'
 import { app } from './state.svelte'
 import type { Status, Version } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const v: Version = { id: 'abc1234567ff', time: '2026-12-21T10:00:00Z', author: 'yi', message: 'decreased bass', parents: ['p'] }
 
 function setup(bytes = 3_744_000_000) {
@@ -41,7 +44,7 @@ describe('BackupDialog', () => {
     expect(screen.getByText('Just save the set')).toBeTruthy()
     expect(screen.getByText('Save and collect all')).toBeTruthy()
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Open it in Live afterwards' }))
-    expect(screen.getByText(/If Live asks to save it, choose/)).toBeTruthy()
+    expect(screen.getByText(/If Live asks to save, choose/)).toBeTruthy()
     await fireEvent.click(screen.getByRole('button', { name: 'Back up' }))
     await vi.waitFor(() => expect(closed).toHaveBeenCalled())
     expect(backup).toHaveBeenCalledWith('/Music/Song Project', v.id, false)
@@ -51,10 +54,11 @@ describe('BackupDialog', () => {
   it('says how much collecting copies, and warns when it is a lot', async () => {
     setup()
     render(BackupDialog, { ref: 'idea', id: v.id, message: v.message, branch: 'idea', onclose: () => {} })
-    expect((await screen.findByText(/^Copies the project/)).textContent?.replace(/\s+/g, ' ')).toBe("Copies the project's 1 file and 94 samples from outside it · about 3.7 GB")
-    expect(screen.queryByText(/a lot to copy/)).toBeNull()
+    expect((await screen.findByText(/^About /)).textContent).toBe('About 3.7 GB')
+    expect(screen.queryByText(/Big: it takes/)).toBeNull()
     await fireEvent.click(screen.getByText('Save and collect all'))
-    expect(screen.getByText(/a lot to copy/)).toBeTruthy()
+    expect(screen.getByText(/Big: it takes/)).toBeTruthy()
+    expect(help(/Google Drive, Dropbox or iCloud/)).toBeTruthy()
   })
 
   it('starts collecting in the background and closes; the banner shows progress, then the set opens', async () => {
@@ -71,7 +75,7 @@ describe('BackupDialog', () => {
     render(BackupDialog, { ref: 'idea', id: v.id, message: v.message, branch: 'idea', onclose: closed })
     render(BackupProgress)
     await fireEvent.click(screen.getByText('Save and collect all'))
-    expect(screen.getByText(/you can close this and keep working/)).toBeTruthy()
+    expect(help(/close this and keep working/)).toBeTruthy()
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Open it in Live afterwards' }))
     await fireEvent.click(screen.getByRole('button', { name: 'Back up' }))
     await vi.waitFor(() => expect(closed).toHaveBeenCalled())
@@ -116,7 +120,8 @@ describe('where Back up is', () => {
     vi.spyOn(api, 'diff').mockResolvedValue([])
     render(HistoryView)
     await fireEvent.click(screen.getByText('decreased bass'))
-    expect(await screen.findByRole('button', { name: 'Back up this version…' })).toBeTruthy()
+    await fireEvent.click(await screen.findByRole('button', { name: 'More for this version' }))
+    expect(await screen.findByRole('menuitem', { name: 'Back up this version…' })).toBeTruthy() // (in the version's ⋯)
     expect(screen.queryByRole('button', { name: 'Open as a copy' })).toBeNull()
   })
 

@@ -1,9 +1,12 @@
-import { render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen } from '@testing-library/svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 import BranchesView from './BranchesView.svelte'
 import OlderVersionNotice from './OlderVersionNotice.svelte'
 import { app } from './state.svelte'
 import type { Status } from './types'
+
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
 
 function on(older: boolean) {
   app.status = { project: 'Song', branch: 'main', version: 'aaaaaaaaaa', on_older_version: older, changes: [] } as Status
@@ -19,19 +22,21 @@ describe('on an older version', () => {
     app.branches = []
   })
 
-  it('says why merging waits, and offers both ways on', () => {
+  it('says why merging waits, and offers both ways on', async () => {
     on(true)
     render(OlderVersionNotice)
-    expect(screen.getByText(/You're on an older version of main/)).toBeTruthy()
-    expect(screen.getByText(/merging.*need the latest version/)).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toMatch(/Listening to/)
+    expect(help(/An older version of main\..*merging.*need the latest/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back to latest' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Start a branch from here' })).toBeTruthy()
+    await fireEvent.click(screen.getByRole('button', { name: 'Other choices for this version' })) // (the rest in its ⋯)
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Start a branch from here…' }))
+    expect(screen.getByRole('textbox', { name: 'Branch to start from this version' })).toBeTruthy()
   })
 
   it('greys out Merge and Switch, saying why', () => {
     on(true)
     render(BranchesView)
-    const merge = screen.getByRole('button', { name: 'Merge into main' }) as HTMLButtonElement
+    const merge = screen.getByRole('button', { name: 'Bring into main' }) as HTMLButtonElement
     expect(merge.disabled).toBe(true)
     expect(merge.title).toMatch(/older version/)
     expect((screen.getByRole('button', { name: 'Switch' }) as HTMLButtonElement).disabled).toBe(true)
@@ -40,6 +45,6 @@ describe('on an older version', () => {
   it('leaves them on at the latest version', () => {
     on(false)
     render(BranchesView)
-    expect((screen.getByRole('button', { name: 'Merge into main' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'Bring into main' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

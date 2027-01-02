@@ -65,8 +65,16 @@ the change that adds it.
 
 ## bisect
 - **Find when it broke** — ⋯ › Find when it broke…, pick fine and wrong,
-  Start; answer each step — Live reopens each version; ends on "It broke
-  in …"; Back to latest.
+  Start; answer each step — "Opening … in Live…" until Live has reopened
+  the version, then the question; the window that opens with the song
+  carries on with the same search (add DAW Commit again at a version
+  without it: it resumes); ends on "It broke in …"; Back to latest.
+- **Hand-off warnings** — switch to a branch or go to a version saved
+  before DAW Commit was on a track — the dialog says "This window closes
+  and doesn't come back"; with a set last saved by an older Live, it says
+  Live may offer Save As…; choose Cancel in Live's question — the blue bar
+  goes away by itself ("Live kept the set open: nothing changed"), no Stop
+  needed.
 
 ## labels
 - **Milestone** — + Milestone on a version — ⚑ chip, shown in the header.
@@ -89,15 +97,20 @@ the change that adds it.
   fold a heading.
 - **Switch with Live open** — Switch; answer Live — Live reopens the song as
   it is on that branch; unsaved changes parked, back on return.
-- **Merge** — Merge into main — the dialog; after it, main has the idea's
-  change.
+- **Bring in** — Bring into main — the dialog (its note folded); after it,
+  main has the idea's change.
 
 ## window
 - **Tab order** — drag a tab; ⋯ › Reset tab order — kept after reopening;
   back to Changes, Tasks, Branches, History.
-- **Dark and light** — ⋯ › Appearance — the window follows.
+- **Dark and light** — ⋯ › Window › Dark / Light — the window follows.
+- **The new look** — open each tab beside Live — graphite like Live's own window, the Atkinson font; Changes is one line with **● Save version** (+ Details, next task, milestone folds out); History shows only the search and **Filter**; a version's Back up and Undo are in its ⋯; a task's or file's buttons are grey until you point at the row.
+- **Easy without help** — a new song, a change, an older version — first run: the found song is one big Use “…” button; a new song shows only **● Save first version**, then one line about ⌘S; Changes says what changed in the song first, with the files folded under it; an older version is one amber line (**Back to latest**, the rest in its ⋯); the switch message says where your unsaved change waits; Branches shows a count only when a branch has something new.
+- **A copied song** — copy a song's folder (with DAW Commit on a track), open the copy in Live, open the plug-in — it offers **Turn on versions** for the copy, not the other song's versions; Change song… offers the song Live has open.
+- **Branch group** — Branches tab: a **Group** box (starting as *idea*), a "/", and a **Name** box, no Kind menu; type *vocals* and *take 2* — "It will be called “vocals/take 2”", it's made and listed under **vocals**, and *vocals* is suggested in the Group box next time; a "/" in either box says "Use the two boxes" and Start branch waits.; the next branch starts with the group the last one had; the **+** on a group's heading fills in that group and puts the cursor in Name.
 - **Small window / large text** — make the plug-in window small — nothing
   cut off.
+- **Less to read, and the help line** — open the plug-in window and go through each tab, the ⋯ menu and its dialogs: each shows a few short lines. Point at a button or line, or Tab to it: the strip along the window's foot says what it does, and clears when you leave. In the hand-off dialog a warning's **How?** opens the user guide in the browser at "Answer Live when it closes your song". With Live's text bigger (or the Mac's larger text), the strip still shows two whole lines.
 
 ## drives
 - **External drive** — a copy of the demo song on an exFAT drive (ask

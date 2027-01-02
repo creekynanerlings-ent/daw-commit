@@ -6,6 +6,9 @@ import { api } from './api'
 import { app } from './state.svelte'
 import type { Project, Version } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const tick = () => new Promise(r => setTimeout(r, 0))
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -40,6 +43,7 @@ describe('HistoryView: stars and hiding', () => {
     history([v('b', { star: true }), v('a')])
     await fireEvent.click(screen.getByRole('button', { name: 'Star “Take a”' }))
     expect(star).toHaveBeenCalledWith('/p', 'a'.padEnd(64, '0'), false)
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter' })) // (folded until asked for)
     await fireEvent.click(screen.getByRole('button', { name: '★ Starred' }))
     expect(screen.queryByText('Take a')).toBeNull()
     expect(screen.getByText('Take b')).toBeTruthy()
@@ -48,6 +52,7 @@ describe('HistoryView: stars and hiding', () => {
   it('leaves hidden versions out until “Show hidden”', async () => {
     history([v('b'), v('a', { hidden: true })])
     expect(screen.queryByText('Take a')).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter' })) // (folded until asked for)
     await fireEvent.click(screen.getByRole('button', { name: 'Show hidden (1)' }))
     expect(screen.getByText('Take a')).toBeTruthy()
   })
@@ -113,6 +118,7 @@ describe('HistoryView: finding a version', () => {
   it('filters by when it was saved', async () => {
     app.now = new Date('2026-12-28T12:00:00Z')
     history([v('new', { time: '2026-12-27T10:00:00Z' }), v('old', { time: '2026-11-01T10:00:00Z' })])
+    await fireEvent.click(screen.getByRole('button', { name: 'Filter' })) // (folded until asked for)
     const when = screen.getByRole('combobox', { name: 'When it was saved' })
     await fireEvent.change(when, { target: { value: 'week' } })
     expect(screen.queryByText('Take old')).toBeNull()
@@ -176,8 +182,8 @@ describe('Sidebar: where each project is at', () => {
     const names = () => screen.getAllByRole('button').map(b => b.textContent ?? '').filter(t => /Old idea|Midnight/.test(t) && !t.startsWith('×'))
     expect(names()[0]).toMatch(/^Midnight Drive/)
     const line = screen.getByRole('button', { name: /^Midnight Drive/ }).querySelector('.where')?.textContent ?? ''
-    expect(line).toMatch(/^main · Dec 25, 2026 · Mix · ☐ 2/)
-    expect(screen.getByTitle('Changes not saved as a version yet')).toBeTruthy()
+    expect(line).toMatch(/^main, Dec 25, 2026, Mix, ☐ 2/)
+    expect(help(/^Changes not saved as a version yet/)).toBeTruthy()
     await fireEvent.change(screen.getByRole('combobox', { name: 'Order of the projects' }), { target: { value: 'oldest' } })
     expect(names()[0]).toMatch(/^Old idea/)
   })

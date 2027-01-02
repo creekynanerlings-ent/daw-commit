@@ -128,6 +128,15 @@ def test_plug_in_values_and_sealed_settings():
     assert "~ device Vital (Vst3): plugin state changed (opaque)" in ours, ours
 
 
+def test_daw_commits_own_device_changing_is_left_out():
+    # (the plug-in keeps which song it shows: nothing a musician changed)
+    ours_name = lambda x: x.replace('<Name Value="Vital" />', '<Name Value="DAW Commit" />')  # noqa: E731
+    b, c = raw("SampleAbletonProject_v2.als"), raw("SampleAbletonProject_v3.als")
+    assert '<Name Value="Vital" />' in b
+    _, ours = lines(ours_name(b), ours_name(c))
+    assert not [line for line in ours if "DAW Commit" in line], ours
+
+
 def test_a_live_device_value_before_and_after():
     a = raw("Split-B.als")
     m = re.search(r"<Amp\b.*?</Amp>", a, re.S)

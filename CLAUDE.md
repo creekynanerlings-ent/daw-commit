@@ -140,7 +140,14 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
 - **User-facing text** (the UI, `docs/user-guide.md`, the release notes) is
   for musicians:
   - Use plain words, and the same terms everywhere: version, branch, park,
-    milestone, stage, project check.
+    milestone, stage, song check.
+  - **Little to read in the window.** Show only what the next step needs;
+    the why, options and edge cases go in the help line (`use:help`, from
+    `lib/hint.svelte.ts`: shown along the window's foot, like Live's Info
+    View), a tooltip for a short name or value, a fold, or a **How?**
+    (`HowLink`) to the guide. A message is one line; one main button per
+    dialog. Every window test fails when a line goes over 15 words or a
+    dialog over 40 (`ui/src/test-words.ts`).
   - Don't use "commit", which only the CLI says.
   - The guide is in four parts (Start here, How to, Reference, How it
     works). Each How-to section follows one pattern: when you'd do it,
@@ -167,3 +174,13 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
   release), or one area.
 - **A new feature gets a line in `.claude/skills/live-test/features.md`**
   (its steps in Live and what you should see), in the same change.
+- **Before a UI change is built, check the design with `/frontend-design`:**
+  a new screen, dialog, control or layout, or a change to how one looks or
+  works, goes through it first, to see that it's viable for musicians and
+  fits the window (low to read, one main button). Say what it suggested
+  and what you're taking from it. Fixing a word or a bug in the UI doesn't
+  need it.
+- **After any code change, review it before it's done:** run
+  `/security-review` and `/code-review` on the branch, fix what they find
+  (or say why not), and say what they found. Docs-only changes (the guide,
+  the README, skills) don't need them.

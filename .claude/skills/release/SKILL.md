@@ -156,7 +156,7 @@ git switch -c release/v<version>
 
    - **For musicians** comes first: plain words, no code names or command
      flags, what it means in Live. Use the words the user guide uses
-     (version, branch, park, project check).
+     (version, branch, park, song check).
    - Leave out a heading that would be empty. Keep **Compatibility**,
      **Privacy** and **Installing** always.
 3. **Bring the user guide up to date** (`docs/user-guide.md`). It's for
@@ -185,7 +185,7 @@ git switch -c release/v<version>
      needed, a message that's gone) are updated too. Remove anything the
      release takes away.
    - Keep the guide's words: version, branch, park, milestone, stage,
-     project check. Don't use "simply", "just", "easy" or "obviously".
+     song check. Don't use "simply", "just", "easy" or "obviously".
 4. **Retake the screenshots the release changed** (`docs/images/`).
    - **Find them:** list the files the release changed under `ui/src/`
      (`git diff --stat <last>..HEAD -- ui/src`), and for each picture the

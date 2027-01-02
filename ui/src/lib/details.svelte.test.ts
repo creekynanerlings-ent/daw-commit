@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import ChangeList from './ChangeList.svelte'
 import type { Change, FileDetails } from './types'
 
+// what a control says in the help line at the window's foot (hint.svelte.ts)
+const help = (t: RegExp) => [...document.querySelectorAll('[aria-description]')].find(e => t.test(e.getAttribute('aria-description') ?? ''))
+
 const changes: Change[] = [
   { path: 'Night Bus.als', status: 'modified', set_changes: ['~ AudioTrack "Drums" (id 8)', '    ~ device Compressor: params Threshold'] },
   { path: 'Samples/Recorded/Vocal take.wav', status: 'modified' },
@@ -31,7 +34,7 @@ describe('what changed in each file', () => {
     for (const r of rows) expect(r.hasAttribute('disabled')).toBe(false)
     await fireEvent.click(rows[0])
     expect(screen.getByText('Compressor: Threshold −12 → −18')).toBeTruthy()
-    expect(screen.getByText(/add them in Live with the plug-in's Configure button/)).toBeTruthy()
+    expect(help(/plug-in's Configure button/)).toBeTruthy()
     await fireEvent.click(rows[1])
     expect(screen.getByText('Used by Vocals in Night Bus.als')).toBeTruthy()
     await fireEvent.click(rows[2])

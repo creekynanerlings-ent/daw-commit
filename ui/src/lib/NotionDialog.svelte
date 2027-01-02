@@ -3,6 +3,7 @@
   // link the song to its page, and its choices. Under Advanced: a personal
   // access token instead, and templates of your own. Nothing reaches Notion
   // until you connect.
+  import { help } from './hint.svelte'
   import Modal from './Modal.svelte'
   import { api } from './api'
   import { app } from './state.svelte'
@@ -171,44 +172,44 @@
   {#if !n}
     <p class="muted">Looking…</p>
   {:else if !connected}
-    <p class="muted small">Link this song to its page in Notion: its <b>Studio Tasks</b> become the song's tasks here,
-      ticking one off ticks it in Notion, and each version you save adds a note to the song's page. Optional: nothing
-      is sent to Notion until you connect.</p>
+    <p class="muted small">Keep this song's tasks in step with its Notion page. Off until you connect.</p>
     {#if signInUrl}
-      <p class="small" role="status">Finish in your browser: choose the workspace and click <b>Allow</b>. Didn't
-        open? <a href={signInUrl} target="_blank" rel="noreferrer">Open Notion's sign-in</a>.</p>
+      <p class="small" role="status">Finish in your browser: click <b>Allow</b>.
+        <a href={signInUrl} target="_blank" rel="noreferrer">Open it again</a></p>
       <button class="ghost" onclick={() => (signInUrl = '')}>Cancel</button>
     {:else}
-      <button class="primary" disabled={!!busy} onclick={connect}>Connect with Notion</button>
+      <button class="primary" disabled={!!busy} onclick={connect}
+        use:help={"Opens Notion's sign-in in your browser. Its Studio Tasks become this song's tasks, and each version you save adds a note to the song's page."}>Connect with Notion</button>
     {/if}
   {:else if link}
-    <p class="small">This song is linked to <b>{link.title}</b> in {link.workspace || workspace}.
-      {#if link.synced_at}<span class="faint">Last synced {when(link.synced_at)}.</span>{/if}</p>
-    {#if n.waiting}<p class="small faint">{n.waiting} change{n.waiting === 1 ? '' : 's'} waiting to go to Notion.</p>{/if}
+    <p class="small">Linked to <b>{link.title}</b>{#if link.synced_at}<span class="faint">, synced {when(link.synced_at)}</span>{/if}</p>
+    {#if n.waiting}<p class="small faint">{n.waiting} to send</p>{/if}
     {#if link.last_error}<p class="small error" role="alert">Sync paused: {link.last_error.message}</p>{/if}
     <div class="row">
       <button class="primary" disabled={!!busy || app.notionSyncing} onclick={() => app.syncNotion()}>
         {app.notionSyncing ? 'Syncing…' : 'Sync now'}</button>
-      <button class="ghost" disabled={!!busy} onclick={unlink}>Unlink</button>
+      <button class="ghost" disabled={!!busy} onclick={unlink}
+        use:help={'Stops syncing this song. Nothing is deleted, here or in Notion.'}>Unlink</button>
     </div>
-    <fieldset>
-      <legend class="small">What goes to Notion</legend>
-      <label class="small"><input type="checkbox" checked disabled /> Tasks: added, ticked off and renamed</label>
-      <label class="small"><input type="checkbox" checked={link.comments} disabled={!!busy}
-        onchange={e => setChoice({ comments: (e.target as HTMLInputElement).checked })} />
-        A comment on the song's page for each version you save</label>
-      <label class="small"><input type="checkbox" checked={link.milestones} disabled={!!busy}
-        onchange={e => setChoice({ milestones: (e.target as HTMLInputElement).checked })} />
-        Milestone tags move the song's card (Mix → Mixing, Master → Mastering, Released → Released)</label>
-    </fieldset>
+    <details>
+      <summary class="small">What goes to Notion</summary>
+      <fieldset>
+        <label class="small"><input type="checkbox" checked disabled /> Tasks</label>
+        <label class="small" use:help={"Each version you save adds a comment to the song's page."}><input type="checkbox"
+          checked={link.comments} disabled={!!busy}
+          onchange={e => setChoice({ comments: (e.target as HTMLInputElement).checked })} /> A note for each version</label>
+        <label class="small" use:help={"Mix moves the card to Mixing, Master to Mastering, Released to Released."}><input
+          type="checkbox" checked={link.milestones} disabled={!!busy}
+          onchange={e => setChoice({ milestones: (e.target as HTMLInputElement).checked })} /> Milestones move the card</label>
+      </fieldset>
+    </details>
   {:else}
-    <p class="small">Connected to <b>{workspace}</b>.</p>
+    <p class="small">Connected to <b>{workspace}</b></p>
     {#if found === false}
       <p class="small">{templateName} isn't in {workspace} yet.</p>
       {#if !profile}
-        <p class="small muted">DAW Commit can make it for you: a <b>Music Projects</b> page with Music Projects &amp;
-          Releases, Studio Tasks and Assets &amp; Tools, ready for your songs.</p>
-        <button class="primary" disabled={!!busy} onclick={makeTemplate}>Make Music Projects in Notion</button>
+        <button class="primary" disabled={!!busy} onclick={makeTemplate}
+          use:help={'Makes a Music Projects page with Music Projects & Releases, Studio Tasks and Assets & Tools.'}>Make Music Projects in Notion</button>
       {/if}
     {:else if songs}
       {@const match = songs.find(s => s.match)}
@@ -216,15 +217,15 @@
         <p class="small">Is this song <b>{match.title}</b> in Notion?</p>
         <button class="primary" disabled={!!busy} onclick={() => linkTo(match.id)}>Link to {match.title}</button>
       {:else if !asking}
-        <p class="small">There's no page called {suggested} in {templateName}.</p>
+        <p class="small">No page called {suggested} yet.</p>
         <button class="primary" disabled={!!busy} onclick={() => (asking = true)}>Create {suggested}…</button>
       {/if}
       {#if asking}
         <div class="ask" role="alertdialog" aria-label="Create the song in Notion">
-          <p class="small">Create <b>{suggested}</b> in {templateName}? It gets Status <b>Idea</b> and Project Type
-            <b>Song</b>; everything else is left empty.</p>
+          <p class="small">Create <b>{suggested}</b> in {templateName}?</p>
           <div class="row">
-            <button class="primary" disabled={!!busy} onclick={() => linkTo('', true)}>Create {suggested}</button>
+            <button class="primary" disabled={!!busy} onclick={() => linkTo('', true)}
+              use:help={'A new page with Status Idea and Project Type Song; the rest left empty.'}>Create {suggested}</button>
             <button class="ghost" onclick={() => (asking = false)}>Cancel</button>
           </div>
         </div>
@@ -253,8 +254,7 @@
     <section class="advanced">
       {#if !connected}
         <form onsubmit={useToken}>
-          <label class="small" for="notion-token">Connect with a personal access token instead (make one at
-            notion.so/developers/tokens; it acts as you, for up to a year)</label>
+          <label class="small" for="notion-token" use:help={'Make one at notion.so/developers/tokens. It acts as you, for up to a year.'}>Or use a personal access token</label>
           <div class="row">
             <input id="notion-token" type="password" autocomplete="off" bind:value={token} placeholder="ntn_…" />
             <button type="submit" disabled={!!busy || !token.trim()}>Connect</button>
@@ -269,12 +269,11 @@
       </select>
       <details>
         <summary class="small">Make your own template</summary>
-        <p class="small muted">Name your databases and properties. Start from Music Projects, change the names to
-          yours, and save it with a new name. Anything you leave out isn't used.</p>
         <textarea rows="10" aria-label="Your template (JSON)" bind:value={mine}
           placeholder={JSON.stringify(profiles[0] ?? {}, null, 1)}></textarea>
         <div class="row">
-          <button class="ghost" onclick={() => (mine = JSON.stringify({ ...(profiles[0] ?? {}), name: 'My template' }, null, 1))}>Start from Music Projects</button>
+          <button class="ghost" onclick={() => (mine = JSON.stringify({ ...(profiles[0] ?? {}), name: 'My template' }, null, 1))}
+            use:help={"Copies Music Projects here: change the names to your databases' and properties', and save it under a new name."}>Start from Music Projects</button>
           <button disabled={!!busy || !mine.trim()} onclick={saveMine}>Save template</button>
         </div>
         {#if connected}
@@ -321,10 +320,6 @@
     gap: 4px;
   }
 
-  legend {
-    color: var(--muted);
-    margin-bottom: 4px;
-  }
 
   .ask {
     border: 1px solid var(--line);

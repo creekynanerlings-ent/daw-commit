@@ -1,6 +1,7 @@
 <script lang="ts">
   // Which button to choose in Live's "Save changes before closing?" prompt
   // during a hand-off: a small copy of Live's prompt with that button marked.
+  import { help } from './hint.svelte'
   import { saveAdvice } from './state.svelte'
 
   let { action, set, compact = false }: { action: string; set: string; compact?: boolean } = $props()
@@ -10,24 +11,16 @@
 </script>
 
 <div class="advice" class:compact>
-  <p class="lead">
-    {#if compact}
-      If Live asks <q>Save changes to “{set}”?</q>, choose <b>{label}</b>.
-    {:else}
-      Live may now ask <q>Save changes to “{set}” before closing?</q> Choose <b>{label}</b>.
-    {/if}
+  <p class="lead" use:help={`${advice.why} Live asks even if you changed nothing; the answer is the same. Cancel in Live stops here, and nothing changes.`}>
+    When Live asks to save “{set}”, choose <b>{label}</b>.
   </p>
-  <div class="live" aria-hidden="true" title="Live's buttons, for reference: the choice is made in Live">
+  <div class="live" aria-hidden="true">
     <span class="in-live">In Live:</span>
     <span class="btn" class:pick={advice.pick === 'dont'}>Don’t Save</span>
     <span class="gap"></span>
     <span class="btn">Cancel</span>
     <span class="btn" class:pick={advice.pick === 'save'}>Save</span>
   </div>
-  <p class="why">{advice.why} Live asks even if you changed nothing; the answer is the same.</p>
-  {#if !compact}
-    <p class="why"><b>Cancel</b> in Live stops here, and nothing changes.</p>
-  {/if}
 </div>
 
 <style>
@@ -43,10 +36,6 @@
     margin: 0 0 8px;
   }
 
-  q {
-    quotes: none;
-    font-style: italic;
-  }
 
   .live {
     display: flex;
@@ -92,15 +81,7 @@
     font-weight: 400;
   }
 
-  .why {
-    margin: 0;
-    font-size: var(--fs-sm);
-    color: var(--muted);
-  }
 
-  .why + .why {
-    margin-top: 4px;
-  }
 
   .compact .lead {
     margin-bottom: 6px;

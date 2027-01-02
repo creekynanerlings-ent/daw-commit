@@ -4,7 +4,7 @@
 import { api, ApiError } from './api'
 import { bridge } from './bridge'
 import { ink } from './colors'
-import type { Appearance, TabName, BackupJob, Progress, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, Live, Move, NotionInfo, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
+import type { Appearance, TabName, BackupJob, Progress, ListItem, ListKind, ListResult, BackupResult, Branch, HandOff, HandOffAhead, Live, Move, NotionInfo, Parked, Project, Status, Task, TaskOp, UpdateInfo, Version } from './types'
 
 /** What a file-rewriting action asks the engine when Live has the set open. */
 export interface Handover {
@@ -16,6 +16,7 @@ export interface Asking {
   what: string
   set: string
   action: Handover['action']
+  ahead?: HandOffAhead | null // what to warn about (the engine's look before it starts)
   answer: (yes: boolean) => void
 }
 
@@ -377,11 +378,21 @@ export class AppState {
   /** Asks, then has the engine take the action through Live (livehandoff). */
   async handOver(what: string, set: string, h: Handover): Promise<void> {
     const name = set && set !== '?' ? set.replace(/\.als$/i, '') : 'the set'
-    const yes = await new Promise<boolean>(answer => (this.asking = { what, set: name, action: h.action, answer }))
+    const b = h.body as { branch?: string; ref?: string }
+    if (this.asking) return // (one question at a time: a second click waits for this one)
+    const yes = await new Promise<boolean>(answer => {
+      const q = { what, set: name, action: h.action, ahead: null, answer }
+      this.asking = q
+      // (the dialog shows at once; the engine's warnings fill in when it has read the set)
+      void api.liveActionAhead(this.project, h.action, b.branch ?? '', b.ref ?? '').then(
+        ahead => { if (this.asking?.answer === answer) this.asking = { ...q, ahead } }, () => {})
+    })
     this.asking = null
     if (!yes) return
     try {
-      this.handoff = await api.liveAction(this.project, h.action, h.body)
+      const started = await api.liveAction(this.project, h.action, h.body)
+      // (the engine names the set once its thread starts: until then, the one asked about)
+      this.handoff = started.set ? started : { ...started, set: set && set !== '?' ? set : '' }
     } catch (e) {
       const err = e as ApiError
       this.toast('error', err.message, err.hint)
@@ -424,7 +435,7 @@ export class AppState {
     if ((h.action === 'switch' || h.action === 'goto') && r) return AppState.moveNote(r as Move)
     if (h.action === 'merge') return r?.action === 'up-to-date' ? 'Nothing new to merge' : 'Merged'
     if (h.action === 'undo') return 'Took that version back'
-    if (h.action === 'discard') return h.result?.result?.undone ? 'Put back' : 'Discarded'
+    if (h.action === 'discard') return h.result?.result?.undone ? 'Put back as it was' : 'Discarded'
     if (h.action === 'parked') return 'Done with the parked changes'
     return 'Done'
   }
@@ -665,11 +676,12 @@ export class AppState {
 
   /** What a switch or goto did with changes not committed, said plainly. */
   static moveNote(m: Move): string {
-    const parts = [`On ${m.branch}${m.older ? ' (an older version)' : ''}`]
-    if (m.parked) parts.push(`your changes (${m.parked.files} file${m.parked.files === 1 ? '' : 's'}) are parked until you come back`)
-    if (m.restored) parts.push(`the changes parked here are back${m.restored.merged ? ', merged with what came since' : ''}`)
-    if (m.waiting) parts.push('changes parked here need a decision: see Parked')
-    return parts.join(' · ')
+    const parts = [`Now on ${m.branch}${m.older ? ', an older version' : ''}`]
+    const n = (p: Parked) => (p.files === 1 ? 'change' : `changes (${p.files} files)`)
+    if (m.parked) parts.push(`Your unsaved ${n(m.parked)} ${m.parked.files === 1 ? 'waits' : 'wait'} on ${m.parked.branch}`)
+    if (m.restored) parts.push(`Your changes here are back${m.restored.merged ? ', with what came since' : ''}`)
+    if (m.waiting) parts.push('Changes waiting here need a look: see Parked changes')
+    return parts.join('. ') + '.'
   }
 
   /** Live has a set of this project open: the name, "?" or "". */

@@ -2,6 +2,7 @@
   // What changed in one file, unfolded: a Live Set's changes track by track,
   // or a sample's length and the tracks that play it, a text file's lines,
   // a file's size (the engine's project/details.py says what).
+  import { help } from './hint.svelte'
   import SetChanges from './SetChanges.svelte'
   import type { FileDetails } from './types'
 
@@ -15,10 +16,8 @@
 {#if details.set?.length}
   <SetChanges lines={details.set} />
   {#if sealed}
-    <p class="tip faint">
-      DAW Commit can't see which settings changed inside a plug-in. To see them here, add them in Live with the
-      plug-in's Configure button: they then show with their values.
-    </p>
+    <p class="tip faint" use:help={"DAW Commit can't see inside a plug-in. Add its settings in Live with the plug-in's Configure button, and they show here with their values."}>
+      Plug-in settings: add them with Configure in Live.</p>
   {/if}
 {:else if lines.length}
   <ul class="lines">

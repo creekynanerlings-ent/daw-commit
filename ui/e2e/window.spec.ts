@@ -50,3 +50,18 @@ test('a window with the wrong token says it is out of date', async ({ page, song
   await page.goto(`/?view=plugin&project=${encodeURIComponent(song)}#t=not-the-token`)
   await expect(page.getByText('This window is out of date.').first()).toBeVisible()
 })
+
+test('the help line says what a control does, and clears after a click', async ({ page, song }) => {
+  await open(page, song)
+  const line = page.locator('.helpline')
+  await tab(page, 'History').click()
+  await page.mouse.move(5, 5) // (away from everything)
+  await expect(line).toHaveText('') // (a click's focus doesn't keep the tab's text there)
+  await tab(page, 'Tasks').hover()
+  await expect(line).toHaveText(/Drag to move it/)
+  await page.mouse.move(5, 5)
+  await expect(line).toHaveText('')
+  await tab(page, 'History').focus()
+  await page.keyboard.press('ArrowLeft') // (the keyboard's focus shows it)
+  await expect(line).toHaveText(/Alt\+/)
+})

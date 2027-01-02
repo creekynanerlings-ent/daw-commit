@@ -3,6 +3,7 @@
   // in the Live set. The first time, it asks which: the project whose set is
   // open in Live, or a folder picked in the system's dialog; a folder not
   // tracked yet can be, there and then.
+  import { help } from './hint.svelte'
   import ProjectMain from './ProjectMain.svelte'
   import { ApiError, api } from './api'
   import { bridge } from './bridge'
@@ -25,16 +26,32 @@
     start()
   })
 
+  // (a folder named two ways: a trailing slash, or Windows' case)
+  const same = (a: string, b: string) => {
+    const n = (p: string) => p.replace(/[\\/]+$/, '').replace(/\\/g, '/')
+    return n(a) === n(b) || n(a).toLowerCase() === n(b).toLowerCase() && /^[a-z]:/i.test(a)
+  }
+
   async function start() {
     await app.loadProjects()
     const bound = await bridge.project()
-    if (bound && (await use(bound, false))) return
-    await look()
+    const s = await songInLive()
+    // The song the plugin remembers is saved in the set, so a copied song
+    // folder (or a version saved before the plugin was told) remembers
+    // another song: the one Live has open wins, and it asks.
+    const open = s.project || s.found?.project || ''
+    if (bound && (!open || same(open, bound)) && (await use(bound, false))) return
+    show(s)
   }
+
+  const songInLive = () => api.liveSong().catch(() => ({ project: '', found: null, untitled: false }))
 
   /** Asks the engine which song Live has open. */
   async function look() {
-    const s = await api.liveSong().catch(() => ({ project: '', found: null, untitled: false }))
+    show(await songInLive())
+  }
+
+  function show(s: Awaited<ReturnType<typeof songInLive>>) {
     suggested = s.project
     found = s.project ? null : (s.found ?? null)
     untitled = !s.project && !found && !!s.untitled
@@ -107,7 +124,7 @@
 
   function change() {
     pending = ''
-    step = 'choose'
+    void look() // (the song Live has open first, as on the first run)
   }
 </script>
 
@@ -123,11 +140,11 @@
         {#if found.versions}
           <h1>Show the versions of {found.name || name(found.project)}?</h1>
           <p class="muted">{found.project}</p>
-          <p class="muted">This is the song open in Live, and it has versions already. The plugin remembers it in the song.</p>
+          <p class="muted">The song open in Live, with versions already.</p>
         {:else}
           <h1>Turn on versions for {found.name || name(found.project)}?</h1>
           <p class="muted">{found.project}</p>
-          <p class="muted">This is the song open in Live. DAW Commit adds a hidden <code>.r3v</code> folder there, where your versions are kept. The plugin remembers it in the song.</p>
+          <p class="muted" use:help={'DAW Commit adds a hidden .r3v folder there, where your versions are kept. The plugin remembers the song.'}>The song open in Live.</p>
         {/if}
         <div class="buttons">
           <button onclick={() => { found = null; step = 'choose' }}>Not this song…</button>
@@ -136,29 +153,34 @@
       {:else if step === 'track'}
         <h1>Turn on versions for {name(pending)}?</h1>
         <p class="muted">{pending}</p>
-        <p class="muted">DAW Commit adds a hidden <code>.r3v</code> folder there, where your versions are kept. Then you save your first version from the Changes tab.</p>
+        <p class="muted" use:help={'DAW Commit adds a hidden .r3v folder there, where your versions are kept.'}>Then save your first version in Changes.</p>
         <div class="buttons">
           <button onclick={change}>Back</button>
           <button class="primary" disabled={busy} onclick={track}>{busy ? 'Starting…' : 'Turn on versions'}</button>
         </div>
       {:else}
-        <h1>Which project is this?</h1>
+        {@const others = app.projects.filter(p => !p.missing && p.path !== suggested)}
+        <h1>Which song is this?</h1>
         {#if untitled}
-          <p class="note">This song isn't saved yet. Save it in Live (⌘S / Ctrl+S), then click <strong>Look again</strong>.</p>
+          <p class="note">Save the song in Live first (⌘S / Ctrl+S), then <strong>Look again</strong>.</p>
         {/if}
-        <p class="muted">Pick the Live project folder this set belongs to (the one with “Ableton Project Info” in it). The plugin remembers it in the set.</p>
+        <!-- The songs it knows, each one click; finding another folder is the
+             quieter way. -->
         <div class="choices">
           {#if suggested}
-            <button class="primary" onclick={() => use(suggested)}>Use {name(suggested)} <span class="faint">(open in Live)</span></button>
+            <button class="primary song" onclick={() => use(suggested)}>Use “{name(suggested)}”</button>
           {/if}
-          {#if bridge.present}
-            <button class:primary={!suggested} onclick={choose}>Choose folder…</button>
-          {/if}
-          <button onclick={look}>Look again</button>
-          {#each app.projects.filter(p => !p.missing && p.path !== suggested) as p}
-            <button onclick={() => use(p.path)}>{p.name}{#if p.last}<span class="faint"> · {p.branch} · {ago(p.last.time, app.now)}</span>{/if}</button>
+          {#each others as p}
+            <button class="song" class:primary={!suggested && others.length === 1} onclick={() => use(p.path)}>Use “{p.name}”{#if p.last}{" "}<span class="faint small">on {p.branch}, {ago(p.last.time, app.now)}</span>{/if}</button>
           {/each}
         </div>
+        <p class="ways">
+          {#if bridge.present}
+            <button class="ghost" class:primary={!suggested && !others.length} onclick={choose}
+              use:help={'The folder with “Ableton Project Info” in it. The plugin remembers it in the set.'}>Choose the song’s folder…</button>
+          {/if}
+          <button class="ghost" onclick={look} use:help={'Look for the song Live has open again'}>Look again</button>
+        </p>
       {/if}
       {#if error}<p class="error">{error}</p>{/if}
     </div>
@@ -186,13 +208,14 @@
     justify-items: center;
   }
 
+  /* The mark: the round dot of Save version, like Live's record button. */
   .logo {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: linear-gradient(135deg, var(--purple-2), var(--purple-5));
-    box-shadow: 0 0 0 4px var(--accent-soft);
-    margin-bottom: 6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 6px var(--accent-soft);
+    margin-bottom: 10px;
   }
 
   h1 {
@@ -204,13 +227,36 @@
     margin: 0;
   }
 
-  .choices,
   .note {
     margin: 4px 0;
     padding: 8px 12px;
     border-radius: 8px;
     background: var(--mod-soft);
     color: var(--text);
+  }
+
+  .choices {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    min-width: min(320px, 100%);
+  }
+
+  .song {
+    font-size: var(--fs-lg);
+    padding: 10px 18px;
+  }
+
+  .ways {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 6px;
+    font-size: var(--fs-sm);
+  }
+
+  .ways .ghost {
+    color: var(--muted);
   }
 
   .buttons {
