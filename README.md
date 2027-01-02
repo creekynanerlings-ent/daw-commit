@@ -98,7 +98,7 @@ box, the history (search it, star or hide versions, go back to a version, bring
 back one file, or back it up as a set), branches and merges with a choice for
 each setting both sides changed.
 
-![The app's project list: Midnight Drive on main with its Mix milestone, Night Bus on faster chorus with unsaved changes](docs/images/projects-status.png)
+![The app's project list: Midnight Drive on main and Night Bus on faster chorus, each with unsaved changes](docs/images/projects-status.png)
 
 ## Inside Live: the plug-in
 

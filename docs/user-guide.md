@@ -94,8 +94,8 @@ This guide has four parts:
   both kinds of Mac.
 - The installer file, from the
   [Releases page](https://github.com/creekynanerlings-ent/daw-commit/releases):
-  - Mac: **DAW Commit 0.4.0.pkg**
-  - Windows: **DAW Commit 0.4.0 Setup.exe**
+  - Mac: **DAW Commit 0.5.0.pkg**
+  - Windows: **DAW Commit 0.5.0 Setup.exe**
 - A song saved as a **Live project**: a folder with your `.als` file and a
   folder called **Ableton Project Info** inside it. Live makes this folder
   the first time you save a song, so if you've saved your song once, you
@@ -105,7 +105,7 @@ This guide has four parts:
 
 Before you start, **quit Ableton Live**.
 
-1. Double-click `DAW Commit 0.4.0.pkg`.
+1. Double-click `DAW Commit 0.5.0.pkg`.
 2. If your Mac says the installer **"can't be opened"** or is from an
    **"unidentified developer"**: this is expected, because the installer
    isn't signed yet. To open it:
@@ -126,7 +126,7 @@ to install.
 
 Before you start, **close Ableton Live**.
 
-1. Double-click `DAW Commit 0.4.0 Setup.exe`.
+1. Double-click `DAW Commit 0.5.0 Setup.exe`.
 2. If Windows shows **"Windows protected your PC"**: click **More info**,
    then **Run anyway**. This appears because the installer isn't signed
    yet.
@@ -283,7 +283,7 @@ you try something risky.
    it, and a text file (your lyrics, say) shows the lines you added and
    removed.
 
-   ![Changes lists Midnight Drive.als; clicked open it shows Tempo 124 → 126 BPM](images/changes-detail.png)
+   ![Changes says Tempo 124 → 126 BPM first; under 1 file, Midnight Drive.als says the same](images/changes-detail.png)
 
    **If nothing shows up**, save in Live again, then wait 5 seconds or
    click **⋯** → **Refresh**.
@@ -441,7 +441,7 @@ saved it.
    You should see **In short**, a one-line summary like *"Tempo 120 → 128
    BPM, Bass down 6 dB"*, and the full list under **What it changed**.
 
-   ![A version clicked in History, with Go to this version, Back up this version and Undo this version highlighted](images/history-version.png)
+   ![A version clicked in History: In short, and Go to this version highlighted, with ⋯ beside it for Back up and Undo](images/history-version.png)
 
 **If the search box says "Still summarizing … versions: more may match"**,
 wait: on a long history the plugin works out each version's summary in the
@@ -454,7 +454,7 @@ Two more ways to find versions:
 - **History of this file**, next to any file, lists every version that
   added, changed, moved or deleted that file.
 
-  ![History of this file lists each version that added or changed Midnight Drive.als](images/history-file.png)
+  ![History of this file, open under Bounces/Mix v2.aif: the version that added it, and when](images/history-file.png)
 
 To keep a version out of the list, click it, then **Hide**. Nothing is
 deleted: **Show hidden** brings hidden ones back, and **Show in history**
@@ -513,7 +513,7 @@ going back to the whole version.
 1. In **History**, click the version that has the file as you want it.
 2. Click **Restore this file** next to the file.
 
-   ![A version clicked in History: In short: Bass down 14 dB, and Restore this file next to Midnight Drive.als](images/history-restore.png)
+   ![A version clicked in History: In short: 1 new sample, Bass down 14 dB, and Restore this file next to Midnight Drive.als](images/history-restore.png)
 
    You should see a message saying the file is back. The rest of the song
    stays as it is now. A file you deleted since comes back too.
@@ -580,7 +580,7 @@ kept with that version.
    You should see the player, with **▶** (play), the position and the
    waveform.
 
-   ![The player in History, with A: Mix v1 bounced and B: Mix v2: brighter top, play, the waveform and the time](images/history-listen.png)
+   ![The player in History: Ready to play: Mix v2.aif, with ▶ (play), the waveform and the time](images/history-listen.png)
 
 3. To compare, click another version and click **▶ Listen** next to its
    file. The first is now **A** and the second **B**. Click **A** or **B**
@@ -608,12 +608,14 @@ started to sound muddy, and who saved it.
 1. In **History**, click a version (the latest, to start from today).
 2. Under **What it changed**, click **Tracks** next to your song's set.
 
-   Each track says **last changed in** a version, how long ago, and who
-   saved it. **changed here** means this version changed it.
+   Each track says how many versions before this one it last changed, like
+   **changed 3 versions before**. **changed here** means this version
+   changed it. Hover over it to see when, and who saved it.
 
-   ![A version's tracks, each with "changed here" or "last changed in" a version, when and by whom, and Bring back…](images/history-tracks.png)
+   ![A version's tracks, each with "changed here" or "changed 3 versions before", and Bring back…](images/history-tracks.png)
 
-3. Click **last changed in…** to open that version and see what it changed.
+3. Click **changed … versions before** to open that version and see what it
+   changed.
 
 - It follows the versions that led to the one you picked, as **This
   branch** does in History. A track changed on another branch shows the
@@ -645,7 +647,7 @@ it, as when you go to a version.
    Live…". Then you should see "*A version*: is it fine here?" at the top
    of the window. Play the song in Live, then answer.
 
-   ![The Find when it broke bar: Checking "Added a vocal chop": play the song in Live. Is it fine here? with It's fine here, It's wrong here, Can't tell (skip) and Stop](images/history-broke.png)
+   ![The Find when it broke bar: "Bass line in the chorus": is it fine here? with It's fine here, It's wrong here, Can't tell (skip) and Stop](images/history-broke.png)
 
 4. Play the song in Live (or [listen to its bounce](#listen-to-a-version)),
    then click **It's fine here** or **It's wrong here**. If you can't tell
@@ -840,7 +842,7 @@ a version are kept.
 
    You should see what goes back.
 
-   ![Undo Bass a bit quieter: a new version takes back what it changed in 1 file, with Undo it](images/undo-dialog.png)
+   ![Undo Bass a bit quieter: it takes back what that version changed in 2 files, with Undo it](images/undo-dialog.png)
 
 3. If a later version changed the same setting again, choose for each one:
    - **Keep current**: leave it as it is now.
@@ -957,7 +959,7 @@ Merge a branch to bring its changes into your main song.
    choose. Each setting gets one row, grouped by track, with a button for
    each branch showing its value. Click the value you want.
 
-   ![Merge faster chorus into main: the Bass track's Mixer Volume is -14.0 dB on main and -6.0 dB on faster chorus](images/merge-dialog.png)
+   ![Bring faster chorus into main: Tempo is 126 BPM on main and 128 BPM on faster chorus, and the Bass track's Mixer Volume is -14.0 dB on main and -6.0 dB on faster chorus](images/merge-dialog.png)
 
    - To pick one branch for every setting at once, use
      **Take everything from** at the top.
@@ -996,7 +998,7 @@ While your song is open, Live closes it for a moment and opens it again.
      kept: combined, or set aside until you come back.
    - **Don't Save** for Discard. You're throwing those changes away anyway.
 
-   ![The blue bar while waiting for Live: If Live asks Save changes, choose Save](images/handoff-bar.png)
+   ![The blue bar while waiting for Live: When Live asks to save Midnight Drive, choose Save](images/handoff-bar.png)
 
    Live often asks even when you didn't change anything. Click the same
    button.
@@ -1139,7 +1141,7 @@ or duplicate Music Projects yourself first: DAW Commit only makes it after
    You should see the window change straight away. It's kept for every song
    on this computer.
 
-![The ⋯ menu: Change song, Song check, Export, Notion, Milestones, Stages, Refresh, About and help, and Appearance with Dark, Light and Match my computer](images/more-menu.png)
+![The ⋯ menu: Change song, Song check, Find when it broke, Export and Refresh; Milestones, Stages and Notion; Dark, Light, Match my computer and Reset tab order; About and help](images/more-menu.png)
 
 ![The Tasks tab in the light window](images/appearance-light.png)
 
@@ -1246,8 +1248,10 @@ to Changes, Tasks, Branches, History.
 
 **The ⋯ menu** at the top right:
 
-- **Change song…**: pick another song's project folder for this
-  plugin, as in [step 4 of the tutorial](#add-the-plugin-to-the-song).
+- **Change song…**: show another song in this plugin. It looks for the
+  song Live has open first, as in
+  [step 4 of the tutorial](#add-the-plugin-to-the-song); **Not this song…**
+  lets you choose its folder.
 - **Song check**: the songs in the project, the Live that saved them,
   their plugins, and where the samples are. See
   [Check the project](#check-the-project-plugins-samples-which-live).
