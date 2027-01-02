@@ -174,3 +174,7 @@ Mac, and `%LOCALAPPDATA%\DAW Commit\engine.log` on Windows.
   release), or one area.
 - **A new feature gets a line in `.claude/skills/live-test/features.md`**
   (its steps in Live and what you should see), in the same change.
+- **After any code change, review it before it's done:** run
+  `/security-review` and `/code-review` on the branch, fix what they find
+  (or say why not), and say what they found. Docs-only changes (the guide,
+  the README, skills) don't need them.
